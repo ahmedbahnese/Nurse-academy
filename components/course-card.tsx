@@ -10,7 +10,7 @@ export function CourseCard({ course }: { course: Course }) {
         <span className="course-category"><CourseCardLabels category={course.category} /></span>
       </Link>
       <div className="course-body">
-        <div className="course-meta"><CourseCardLabels level={course.level} /></div>
+        <div className="course-meta"><span className="sample-course-badge">Demo / تجريبي</span><CourseCardLabels level={course.level} /></div>
         <h3 className="course-title"><Link href={`/courses/${course.slug}`}><CourseCardLabels title={course.title} /></Link></h3>
         <p className="course-description"><CourseCardLabels description={course.description} /></p>
         <div className="course-bottom">

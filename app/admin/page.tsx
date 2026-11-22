@@ -1,0 +1,25 @@
+import type { Metadata } from "next";
+import { AdminPanel } from "@/components/admin-panel";
+import { requireRole } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
+import type { AdminUser, AppRole, ManagedCourse } from "@/lib/supabase/types";
+
+export const metadata: Metadata = { title: "إدارة المنصة | Nurse Academy", robots: { index: false, follow: false } };
+export const dynamic = "force-dynamic";
+
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
+  await requireRole("admin");
+  const supabase = await createClient();
+  const [{ data: profiles }, { data: roles }, { data: courses }, { data: assignments }] = await Promise.all([
+    supabase.from("profiles").select("id,email,display_name,preferred_language,created_at").order("created_at", { ascending: false }),
+    supabase.from("user_roles").select("user_id,role"),
+    supabase.from("courses").select("*").order("updated_at", { ascending: false }),
+    supabase.from("course_teachers").select("course_id,teacher_id")
+  ]);
+  const roleMap = new Map<string, AppRole[]>();
+  for (const item of roles ?? []) roleMap.set(item.user_id, [...(roleMap.get(item.user_id) ?? []), item.role as AppRole]);
+  const users = (profiles ?? []).map((profile) => ({ ...profile, roles: roleMap.get(profile.id) ?? [] })) as AdminUser[];
+  const params = await searchParams;
+
+  return <section className="section admin-page"><AdminPanel users={users} courses={(courses ?? []) as ManagedCourse[]} assignments={assignments ?? []} status={params.status} /></section>;
+}

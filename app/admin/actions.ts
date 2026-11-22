@@ -1,0 +1,129 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { requireRole } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
+import type { CourseStatus } from "@/lib/supabase/types";
+
+function value(formData: FormData, key: string) {
+  const item = formData.get(key);
+  return typeof item === "string" ? item.trim() : "";
+}
+
+function validUuid(value: string) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
+function validStatus(value: string): value is CourseStatus {
+  return value === "draft" || value === "published" || value === "archived";
+}
+
+function courseFields(formData: FormData) {
+  const fields = {
+    title_ar: value(formData, "title_ar").slice(0, 160),
+    title_en: value(formData, "title_en").slice(0, 160),
+    slug: value(formData, "slug").toLowerCase(),
+    description_ar: value(formData, "description_ar").slice(0, 5000),
+    description_en: value(formData, "description_en").slice(0, 5000),
+    category_ar: value(formData, "category_ar").slice(0, 100),
+    category_en: value(formData, "category_en").slice(0, 100),
+    level_ar: value(formData, "level_ar").slice(0, 80),
+    level_en: value(formData, "level_en").slice(0, 80),
+    status: value(formData, "status")
+  };
+  if (!fields.title_ar || !fields.title_en || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(fields.slug) || !validStatus(fields.status)) return null;
+  return { ...fields, status: fields.status as CourseStatus };
+}
+
+export async function createCourseAction(formData: FormData) {
+  const admin = await requireRole("admin");
+  const fields = courseFields(formData);
+  if (!fields) redirect("/admin?status=invalid-course");
+  const supabase = await createClient();
+  const { error } = await supabase.from("courses").insert({ ...fields, created_by: admin.id });
+  if (error) redirect("/admin?status=course-error");
+  revalidatePath("/admin");
+  revalidatePath("/catalog");
+  redirect("/admin?status=course-saved");
+}
+
+export async function updateCourseAction(formData: FormData) {
+  await requireRole("admin");
+  const id = value(formData, "course_id");
+  const fields = courseFields(formData);
+  if (!validUuid(id) || !fields) redirect("/admin?status=invalid-course");
+  const supabase = await createClient();
+  const { error } = await supabase.from("courses").update(fields).eq("id", id);
+  if (error) redirect("/admin?status=course-error");
+  revalidatePath("/admin");
+  revalidatePath("/catalog");
+  revalidatePath(`/courses/${fields.slug}`);
+  redirect("/admin?status=course-saved");
+}
+
+export async function deleteCourseAction(formData: FormData) {
+  await requireRole("admin");
+  const id = value(formData, "course_id");
+  if (!validUuid(id)) redirect("/admin?status=invalid-course");
+  const supabase = await createClient();
+  const { error } = await supabase.from("courses").delete().eq("id", id);
+  if (error) redirect("/admin?status=course-error");
+  revalidatePath("/admin");
+  revalidatePath("/catalog");
+  redirect("/admin?status=course-deleted");
+}
+
+export async function updateUserRoleAction(formData: FormData) {
+  const admin = await requireRole("admin");
+  const userId = value(formData, "user_id");
+  const role = value(formData, "role");
+  if (!validUuid(userId) || userId === admin.id || (role !== "student" && role !== "teacher")) {
+    redirect("/admin?status=role-error");
+  }
+
+  const supabase = await createClient();
+  const [{ data: targetRoles }, { data: target }] = await Promise.all([
+    supabase.from("user_roles").select("role").eq("user_id", userId),
+    supabase.from("profiles").select("id").eq("id", userId).maybeSingle()
+  ]);
+  if (!target || (targetRoles ?? []).some((row) => row.role === "admin")) redirect("/admin?status=role-error");
+
+  const { error: addError } = await supabase.from("user_roles").upsert({ user_id: userId, role, assigned_by: admin.id }, { onConflict: "user_id,role" });
+  if (addError) redirect("/admin?status=role-error");
+  const otherRole = role === "teacher" ? "student" : "teacher";
+  const { error: removeError } = await supabase.from("user_roles").delete().eq("user_id", userId).eq("role", otherRole);
+  if (removeError) redirect("/admin?status=role-error");
+  revalidatePath("/admin");
+  revalidatePath("/dashboard");
+  redirect("/admin?status=role-saved");
+}
+
+export async function saveCourseTeachersAction(formData: FormData) {
+  const admin = await requireRole("admin");
+  const courseId = value(formData, "course_id");
+  const teacherIds = [...new Set(formData.getAll("teacher_ids").filter((item): item is string => typeof item === "string" && validUuid(item)))];
+  if (!validUuid(courseId) || teacherIds.length > 100) redirect("/admin?status=assignment-error");
+
+  const supabase = await createClient();
+  if (teacherIds.length) {
+    const { data: approved } = await supabase.from("user_roles").select("user_id").eq("role", "teacher").in("user_id", teacherIds);
+    if ((approved ?? []).length !== teacherIds.length) redirect("/admin?status=assignment-error");
+    const { error } = await supabase.from("course_teachers").upsert(
+      teacherIds.map((teacher_id) => ({ course_id: courseId, teacher_id, assigned_by: admin.id })),
+      { onConflict: "course_id,teacher_id" }
+    );
+    if (error) redirect("/admin?status=assignment-error");
+  }
+
+  const { data: existing } = await supabase.from("course_teachers").select("teacher_id").eq("course_id", courseId);
+  const removedIds = (existing ?? []).map((row) => row.teacher_id).filter((id) => !teacherIds.includes(id));
+  if (removedIds.length) {
+    const { error } = await supabase.from("course_teachers").delete().eq("course_id", courseId).in("teacher_id", removedIds);
+    if (error) redirect("/admin?status=assignment-error");
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/dashboard");
+  redirect("/admin?status=assignment-saved");
+}

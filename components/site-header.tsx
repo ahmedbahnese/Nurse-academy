@@ -9,13 +9,14 @@ export function SiteHeader() {
   const pathname = usePathname();
   const { locale, toggleLocale } = useLanguage();
   const copy = locale === "ar"
-    ? { catalog: "الدورات", academies: "الأكاديميات", instructors: "المدرسون", join: "انضم كمدرس", cta: "استكشف السوق", lang: "English" }
-    : { catalog: "Courses", academies: "Academies", instructors: "Instructors", join: "Teach with us", cta: "Explore marketplace", lang: "العربية" };
+    ? { catalog: "الدورات", academies: "الأكاديميات", instructors: "المدرسون", join: "انضم كمدرس", account: "حسابي / الدخول", cta: "استكشف السوق", lang: "English" }
+    : { catalog: "Courses", academies: "Academies", instructors: "Instructors", join: "Teach with us", account: "Account / Sign in", cta: "Explore marketplace", lang: "العربية" };
 
   const nav = [
     { href: "/catalog", label: copy.catalog },
     { href: "/academies", label: copy.academies },
-    { href: "/instructors", label: copy.instructors }
+    { href: "/instructors", label: copy.instructors },
+    { href: "/login", label: copy.account }
   ];
 
   return (
