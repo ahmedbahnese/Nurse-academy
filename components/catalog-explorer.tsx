@@ -1,13 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
 import { courses, demoCategories, demoLevels, type Localized } from "@/lib/demo-data";
 import { useLanguage } from "@/components/language-provider";
 import { CourseCard } from "@/components/course-card";
+import { ManagedCourseCard } from "@/components/managed-course-card";
 import type { ManagedCourse } from "@/lib/supabase/types";
 
-export function CatalogExplorer({ initialQuery = "", managedCourses = [] }: { initialQuery?: string; managedCourses?: ManagedCourse[] }) {
+export function CatalogExplorer({ initialQuery = "", managedCourses = [], coursesLoadError = false }: { initialQuery?: string; managedCourses?: ManagedCourse[]; coursesLoadError?: boolean }) {
   const { locale } = useLanguage();
   const [query, setQuery] = useState(initialQuery);
   const [categoryKey, setCategoryKey] = useState("all");
@@ -51,19 +51,22 @@ export function CatalogExplorer({ initialQuery = "", managedCourses = [] }: { in
   return (
     <section className="section">
       <div className="container">
+        {coursesLoadError && <div className="data-status data-status-error" role="alert">{localeCopy ? "تعذر تحميل الدورات المنشورة الآن. بطاقات العينات أدناه توضيحية فقط." : "Published courses could not be loaded. Sample cards below are illustrative only."}</div>}
         <div className="demo-banner"><span className="demo-icon" aria-hidden="true">i</span><span><strong>{localeCopy ? "تمييز المحتوى" : "Content labels"}{" "}</strong>{localeCopy ? "تُوسم عينات العرض بأنها تجريبية، أما الدورات المنشورة فتأتي من قاعدة البيانات." : "Sample entries are labeled as demos; published courses are loaded from the database."}</span></div>
         <div className="search-box" style={{ marginTop: 22 }}><span className="search-icon" aria-hidden="true">⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={localeCopy ? "ابحث بالعنوان أو الموضوع" : "Search by title or topic"} aria-label={localeCopy ? "بحث الدورات" : "Search courses"} /></div>
         <div className="catalog-filters">
           <FilterGroup id="category-filter" label={localeCopy ? "التصنيف" : "Category"} items={categoryOptions} value={categoryKey} onChange={setCategoryKey} />
           <FilterGroup id="level-filter" label={localeCopy ? "المستوى" : "Level"} items={levelOptions} value={levelKey} onChange={setLevelKey} />
         </div>
-        {hasResults ? <div className="course-grid">
-          {filteredManaged.map((course) => <article className="course-card" key={`db-${course.id}`}>
-            <Link href={`/courses/${course.slug}`} className="course-cover cover-teal"><span className="cover-icon" aria-hidden="true">N</span><span className="course-category">{localeCopy ? (course.category_ar || "دورة منشورة") : (course.category_en || "Published course")}</span></Link>
-            <div className="course-body"><div className="course-meta">{localeCopy ? (course.level_ar || "مستوى غير محدد") : (course.level_en || "Level not specified")}</div><h3 className="course-title"><Link href={`/courses/${course.slug}`}>{localeCopy ? course.title_ar : course.title_en}</Link></h3><p className="course-description">{localeCopy ? course.description_ar : course.description_en}</p><div className="course-bottom"><span className="course-instructor">{localeCopy ? "منشورة في Nurse Academy" : "Published on Nurse Academy"}</span><Link className="course-open" href={`/courses/${course.slug}`}>{localeCopy ? "عرض الدورة ←" : "View course →"}</Link></div></div>
-          </article>)}
-          {filtered.map((course) => <CourseCard key={`demo-${course.slug}`} course={course} />)}
-        </div> : <div className="empty-state"><h2>{localeCopy ? "لا توجد نتائج مطابقة" : "No matching courses"}</h2><p>{localeCopy ? "جرّب كلمة بحث أو تصنيفًا آخر." : "Try another search term, category, or level."}</p></div>}
+        {filteredManaged.length > 0 && <section className="catalog-results" aria-labelledby="published-results-title">
+          <div className="catalog-results-heading"><div><span className="section-kicker">{localeCopy ? "من قاعدة البيانات" : "From the database"}</span><h2 id="published-results-title">{localeCopy ? "الدورات المنشورة" : "Published courses"}</h2></div><span className="count-pill">{filteredManaged.length}</span></div>
+          <div className="course-grid">{filteredManaged.map((course) => <ManagedCourseCard key={`db-${course.id}`} course={course} locale={locale} />)}</div>
+        </section>}
+        {filtered.length > 0 && <section className="catalog-results" aria-labelledby="sample-results-title">
+          <div className="catalog-results-heading"><div><span className="section-kicker">{localeCopy ? "أمثلة الواجهة" : "Interface previews"}</span><h2 id="sample-results-title">{localeCopy ? "بطاقات تجريبية" : "Demo cards"}</h2></div><span className="sample-course-badge">{localeCopy ? "تجريبي" : "Demo"}</span></div>
+          <div className="course-grid">{filtered.map((course) => <CourseCard key={`demo-${course.slug}`} course={course} />)}</div>
+        </section>}
+        {!hasResults && <div className="empty-state"><h2>{localeCopy ? "لا توجد نتائج مطابقة" : "No matching courses"}</h2><p>{localeCopy ? "جرّب كلمة بحث أو تصنيفًا آخر." : "Try another search term, category, or level."}</p></div>}
       </div>
     </section>
   );

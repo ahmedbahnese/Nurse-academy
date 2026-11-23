@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 export default async function CatalogPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q = "" } = await searchParams;
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("courses")
     .select("id,title_ar,title_en,slug,description_ar,description_en,category_ar,category_en,level_ar,level_en,status,created_at,updated_at")
     .eq("status", "published")
@@ -33,7 +33,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
         title={{ ar: "اكتشف الدورات", en: "Explore courses" }}
         description={{ ar: "دورات منشورة من نيرس أكاديمي، إلى جانب أمثلة واجهة موسومة بأنها تجريبية.", en: "Published Nurse Academy courses alongside clearly labeled sample entries." }}
       />
-      <CatalogExplorer initialQuery={q} managedCourses={(data ?? []) as ManagedCourse[]} />
+      <CatalogExplorer initialQuery={q} managedCourses={(data ?? []) as ManagedCourse[]} coursesLoadError={Boolean(error)} />
     </>
   );
 }
