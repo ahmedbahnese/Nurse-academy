@@ -29,6 +29,8 @@ export const metadata: Metadata = {
     images: [
       {
         url: OG_IMAGE_PATH,
+        width: 1200,
+        height: 630,
         alt: "رسم تعليمي بهوية Nurse Academy لمشاركة صفحات تعليم التمريض"
       }
     ]

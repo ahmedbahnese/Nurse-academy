@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const SITE_NAME = "Nurse Academy";
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://nurse-academy-two.vercel.app").replace(/\/+$/, "");
-export const OG_IMAGE_PATH = "/manus-storage/async-images/V6YwZDSoVnJtJeoesgBXmF/image-1.webp";
+export const OG_IMAGE_PATH = "/og-image.png";
 
 export const DEFAULT_DESCRIPTION =
   "اكتشف دورات تعليمية في التمريض من نيرس أكاديمي. تصفح كتالوج الدورات المنشورة ومحتوى المعاينة مع توضيح العينات التجريبية.";
@@ -84,6 +84,8 @@ export function createSeoMetadata({
             images: [
               {
                 url: OG_IMAGE_PATH,
+                width: 1200,
+                height: 630,
                 alt: "رسم تعليمي بهوية Nurse Academy لمشاركة صفحات تعليم التمريض"
               }
             ]

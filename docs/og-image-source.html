@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <title>Nurse Academy — Social Preview</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      background: #f1f4f8;
+      color: #173b65;
+      font-family: "Noto Sans Arabic", "Noto Naskh Arabic", Arial, sans-serif;
+      min-height: 100vh;
+      padding: 38px;
+    }
+    main {
+      background: linear-gradient(115deg, #ffffff 0%, #ffffff 56%, #f5f9fc 56%, #e8f3f6 100%);
+      border: 1px solid #dce5ed;
+      border-radius: 30px;
+      box-shadow: 0 22px 60px rgba(23, 59, 101, .10);
+      display: grid;
+      gap: 38px;
+      grid-template-columns: 1.08fr .92fr;
+      min-height: calc(100vh - 76px);
+      overflow: hidden;
+      padding: 58px 64px;
+    }
+    .copy { align-self: center; display: flex; flex-direction: column; gap: 25px; }
+    .brand { align-items: center; direction: ltr; display: flex; gap: 15px; width: fit-content; }
+    .mark { align-items: center; background: #173b65; border-radius: 16px; color: white; display: flex; height: 58px; justify-content: center; width: 58px; }
+    .brand-name { color: #173b65; font-family: Arial, sans-serif; font-size: 27px; font-weight: 800; letter-spacing: -.7px; }
+    .brand-line { color: #258a9b; font-family: Arial, sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 2px; margin-top: 4px; }
+    .eyebrow { align-items: center; background: #e5f3f3; border-radius: 99px; color: #247f8e; display: inline-flex; font-size: 17px; font-weight: 700; gap: 9px; padding: 10px 17px; width: fit-content; }
+    .dot { background: #258a9b; border-radius: 50%; height: 8px; width: 8px; }
+    h1 { font-size: 47px; font-weight: 800; line-height: 1.5; margin: 0; max-width: 610px; }
+    p { color: #52677d; font-size: 22px; line-height: 1.8; margin: 0; max-width: 590px; }
+    .visual { align-items: center; display: flex; justify-content: center; position: relative; }
+    .orbit { align-items: center; background: rgba(255,255,255,.78); border: 1px solid #d7e7ea; border-radius: 50%; display: flex; height: 330px; justify-content: center; position: relative; width: 330px; }
+    .orbit::before, .orbit::after { border: 1px solid #d7e7ea; border-radius: 50%; content: ""; position: absolute; }
+    .orbit::before { height: 405px; width: 405px; }
+    .orbit::after { height: 250px; width: 250px; }
+    .symbol { align-items: center; background: #173b65; border: 12px solid #e6f1f3; border-radius: 42px; box-shadow: 0 18px 45px rgba(23,59,101,.16); color: white; display: flex; height: 170px; justify-content: center; position: relative; width: 170px; z-index: 1; }
+    .badge { align-items: center; background: white; border: 1px solid #dbe5ed; border-radius: 18px; box-shadow: 0 12px 32px rgba(23,59,101,.12); color: #173b65; display: flex; font-size: 17px; font-weight: 700; gap: 10px; padding: 14px 17px; position: absolute; z-index: 2; }
+    .badge svg { color: #258a9b; flex: none; }
+    .badge-a { left: 5px; top: 65px; }
+    .badge-b { bottom: 49px; right: -5px; }
+    .foot { color: #6b8094; font-family: Arial, sans-serif; font-size: 15px; letter-spacing: .4px; }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="copy">
+      <div class="brand">
+        <div class="mark" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 48 48" fill="none"><path d="M11 37V11h5.8L31 29V11h6v26h-5.7L17 19v18h-6Z" fill="white"/><path d="M36 34v8M32 38h8" stroke="#53C7C8" stroke-width="3" stroke-linecap="round"/></svg></div>
+        <div><div class="brand-name">Nurse Academy</div><div class="brand-line">LEARN · CARE · EXCEL</div></div>
+      </div>
+      <div class="eyebrow"><span class="dot"></span> منصة تعلم التمريض</div>
+      <h1>معرفة تمريضية<br>تنمّي أثر الرعاية</h1>
+      <p>مساحة تعليمية لاكتشاف محتوى ودورات التمريض المنشورة والتعلّم بخطوات واضحة.</p>
+      <div class="foot">تعلّم صحي · Nurse Academy</div>
+    </section>
+    <section class="visual" aria-hidden="true">
+      <div class="orbit">
+        <div class="symbol"><svg width="94" height="94" viewBox="0 0 48 48" fill="none"><path d="M11 37V11h5.8L31 29V11h6v26h-5.7L17 19v18h-6Z" fill="white"/><path d="M36 34v8M32 38h8" stroke="#53C7C8" stroke-width="3" stroke-linecap="round"/></svg></div>
+        <div class="badge badge-a"><svg width="23" height="23" viewBox="0 0 24 24" fill="none"><path d="M12 21s-8-4.7-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6.3-8 11-8 11Z" stroke="currentColor" stroke-width="1.8"/><path d="M8 12h2.3l1.2-2.2 1.7 4.4 1.2-2.2H17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg> تمريض وتعلّم</div>
+        <div class="badge badge-b"><svg width="23" height="23" viewBox="0 0 24 24" fill="none"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5v-13A2.5 2.5 0 0 1 6.5 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 7h8M8 11h7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg> تعلّم مستمر</div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
