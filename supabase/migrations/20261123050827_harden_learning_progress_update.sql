@@ -1,10 +1,4 @@
--- مسودة للمراجعة فقط — لا تُشغّل قبل موافقة المالك.
--- تصلح WITH CHECK لسياسة learning_progress_update كي تبقى الصفوف الجديدة
--- خاصة بالطالب المصادق عليه ولدرس منشور في دورة منشورة مسجل بها.
--- لا تغيّر الصفوف الموجودة ولا تسمح للطالب بتغيير تقدم مستخدم آخر.
-
-begin;
-
+-- Keep a student's updated progress tied to their own eligible enrollment.
 alter policy learning_progress_update
   on public.learning_progress
   with check (
@@ -30,5 +24,3 @@ alter policy learning_progress_update
       )
     )
   );
-
-commit;
