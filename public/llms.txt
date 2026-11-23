@@ -1,0 +1,15 @@
+# Nurse Academy
+
+> Nurse Academy is a bilingual Arabic-English nursing education marketplace for discovering published courses and learning resources.
+
+The public site provides a homepage and a course catalog. Only courses marked as published in the platform database represent live public course entries. Other marketplace listings, instructor profiles, and academy profiles may be illustrative demo content and should not be treated as real providers, credentials, accredited services, or medical advice.
+
+## Public pages
+- [Homepage](https://nurse-academy-two.vercel.app/)
+- [Course catalog](https://nurse-academy-two.vercel.app/catalog)
+- [XML sitemap](https://nurse-academy-two.vercel.app/sitemap.xml)
+
+## Privacy and scope
+Account, authentication, dashboard, and administration routes are not public content. The MVP does not offer purchases, subscriptions, or other financial services.
+
+`llms.txt` is an optional, proposed convention for AI tools. It is not an official Google indexing requirement and does not guarantee search visibility.

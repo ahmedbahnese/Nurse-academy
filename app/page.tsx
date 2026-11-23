@@ -33,7 +33,7 @@ export default function HomePage() {
               <Link href="/catalog" className="button button-primary">{ar ? "استكشف الدورات" : "Explore courses"}</Link>
               <Link href="/join" className="button button-secondary">{ar ? "للمدرسين والأكاديميات" : "For instructors and academies"}</Link>
             </div>
-            <p className="hero-note"><span className="demo-icon">i</span>{ar ? "نسخة معاينة ببيانات تجريبية — لا توجد عمليات تسجيل أو شراء فعلية." : "Preview with sample data — no real registration or purchases."}</p>
+            <p className="hero-note"><span className="demo-icon">i</span>{ar ? "معاينة لبيانات السوق؛ تسجيل الطلاب متاح، ولا تتوفر عمليات شراء." : "Marketplace listings include demos; student accounts are available, but purchases are not offered."}</p>
           </div>
           <div className="hero-visual" aria-hidden="true">
             <div className="hero-card">
@@ -53,7 +53,7 @@ export default function HomePage() {
 
       <section className="section">
         <div className="container">
-          <div className="demo-banner"><span className="demo-icon">i</span><span><strong>{ar ? "ما الذي تراه هنا؟" : "What is this?"}</strong>{ar ? "واجهة MVP تجريبية لتجربة السوق. الأسماء والمقررات أمثلة افتراضية، ولا تُرسل النماذج أو تحفظ أي بيانات." : "An MVP interface prototype for exploring the marketplace. Names and courses are fictional samples; forms do not submit or store information."}</span></div>
+          <div className="demo-banner"><span className="demo-icon">i</span><span><strong>{ar ? "ما الذي تراه هنا؟" : "What is this?"}</strong>{ar ? "تتضمن واجهة السوق بيانات توضيحية؛ أسماء المدرسين والأكاديميات والدورات غير المنشورة عينات افتراضية. تسجيل حساب الطالب متاح، ولا تتضمن المنصة شراءً أو اعتمادًا تعليميًا." : "The marketplace includes illustrative data: instructor and academy names, and unpublished courses, are samples. Student accounts are available; purchases and accredited learning services are not offered."}</span></div>
           <div className="section-head" style={{ marginTop: 43 }}>
             <div><span className="section-kicker">{ar ? "ابدأ الاستكشاف" : "Start exploring"}</span><h2 className="section-title">{ar ? "دورات مختارة للمعاينة" : "Courses to preview"}</h2><p className="section-copy">{ar ? "أمثلة توضح طريقة عرض محتوى الدورة والمدرس والجهة الناشرة." : "Sample listings showing how a course, instructor, and publishing academy might appear."}</p></div>
             <Link className="text-link" href="/catalog">{ar ? "عرض كل الدورات ←" : "Browse all courses →"}</Link>

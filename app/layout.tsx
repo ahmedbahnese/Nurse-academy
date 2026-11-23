@@ -1,36 +1,79 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { JsonLd } from "@/components/json-ld";
 import { LanguageProvider } from "@/components/language-provider";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { DEFAULT_DESCRIPTION, DEFAULT_KEYWORDS, OG_IMAGE_PATH, SITE_NAME, SITE_URL } from "@/lib/seo";
 import "./globals.css";
 
+const DEFAULT_TITLE = "تعليم التمريض والدورات الصحية | Nurse Academy";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: "نيرس أكاديمي | Nurse Academy",
+    default: DEFAULT_TITLE,
     template: "%s | Nurse Academy"
   },
-  description:
-    "اكتشف دورات تمريض تجريبية من مدرسين وأكاديميات متعددة في Nurse Academy.",
-  keywords: ["تعليم التمريض", "دورات تمريض", "Nurse Academy", "تعلم صحي", "أكاديميات تمريض"],
-  applicationName: "Nurse Academy",
+  description: DEFAULT_DESCRIPTION,
+  keywords: DEFAULT_KEYWORDS,
+  applicationName: SITE_NAME,
+  alternates: { canonical: "/" },
   openGraph: {
     type: "website",
-    siteName: "Nurse Academy",
-    title: "نيرس أكاديمي | Nurse Academy",
-    description: "سوق تعليمي تجريبي متعدد المدرسين والأكاديميات."
+    siteName: SITE_NAME,
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+    url: "/",
+    locale: "ar_SA",
+    images: [
+      {
+        url: OG_IMAGE_PATH,
+        alt: "رسم تعليمي بهوية Nurse Academy لمشاركة صفحات تعليم التمريض"
+      }
+    ]
   },
   twitter: {
-    card: "summary",
-    title: "نيرس أكاديمي | Nurse Academy",
-    description: "سوق تعليمي تجريبي متعدد المدرسين والأكاديميات."
-  }
+    card: "summary_large_image",
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+    images: [OG_IMAGE_PATH]
+  },
+  robots: { index: true, follow: true }
+};
+
+const globalStructuredData = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "EducationalOrganization",
+      "@id": `${SITE_URL}/#organization`,
+      name: SITE_NAME,
+      url: SITE_URL,
+      logo: `${SITE_URL}/nurse-academy-logo.svg`,
+      description: DEFAULT_DESCRIPTION
+    },
+    {
+      "@type": "WebSite",
+      "@id": `${SITE_URL}/#website`,
+      url: SITE_URL,
+      name: SITE_NAME,
+      inLanguage: ["ar", "en"],
+      publisher: { "@id": `${SITE_URL}/#organization` },
+      potentialAction: {
+        "@type": "SearchAction",
+        target: `${SITE_URL}/catalog?q={search_term_string}`,
+        "query-input": "required name=search_term_string"
+      }
+    }
+  ]
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="ar" dir="rtl" suppressHydrationWarning>
       <body>
+        <JsonLd data={globalStructuredData} />
         <LanguageProvider>
           <div className="site-frame">
             <SiteHeader />

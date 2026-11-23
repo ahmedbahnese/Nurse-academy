@@ -3,8 +3,15 @@ import { AdminPanel } from "@/components/admin-panel";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import type { AdminUser, AppRole, ManagedCourse } from "@/lib/supabase/types";
+import { createSeoMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = { title: "إدارة المنصة | Nurse Academy", robots: { index: false, follow: false } };
+export const metadata: Metadata = createSeoMetadata({
+  title: "إدارة منصة التعليم التمريضي",
+  description: "لوحة خاصة لإدارة الدورات والمستخدمين في Nurse Academy؛ الوصول مخصص للمسؤولين الموثقين.",
+  path: "/admin",
+  index: false,
+  follow: false
+});
 export const dynamic = "force-dynamic";
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {

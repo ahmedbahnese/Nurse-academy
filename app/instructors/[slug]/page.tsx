@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { courses, instructors, getInstructor } from "@/lib/demo-data";
 import { PageHero } from "@/components/page-hero";
 import { ProfileDetails } from "@/components/profile-details";
+import { createSeoMetadata } from "@/lib/seo";
 
 type PageProps = { params: Promise<{ slug: string }> };
 
@@ -13,8 +14,26 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const instructor = getInstructor(slug);
-  if (!instructor) return { title: "المدرس غير موجود", robots: { index: false, follow: false } };
-  return { title: instructor.name.ar, description: instructor.description.ar };
+  const path = `/instructors/${slug}`;
+  if (!instructor) {
+    return createSeoMetadata({
+      title: "المدرس غير موجود",
+      description: "تعذر العثور على ملف المدرس المطلوب. عد إلى دليل المدرسين في Nurse Academy.",
+      path,
+      index: false,
+      follow: false,
+      canonical: false,
+      includeSocial: false
+    });
+  }
+  return createSeoMetadata({
+    title: `ملف مدرس تمريض: ${instructor.name.ar}`,
+    description: `${instructor.description.ar} الملف توضيحي ولا يثبت هوية أو مؤهلًا مهنيًا.`,
+    path,
+    keywords: ["مدرس تمريض تجريبي", instructor.specialty.ar, "تعليم صحي"],
+    index: false,
+    follow: true
+  });
 }
 
 export default async function InstructorPage({ params }: PageProps) {

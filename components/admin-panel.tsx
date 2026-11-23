@@ -17,15 +17,34 @@ export function AdminPanel({ users, courses, assignments, status = "" }: { users
 
   const notice = status === "course-saved" ? copy.updated : status === "course-deleted" ? copy.deleted : status === "role-saved" ? copy.roleSaved : status === "assignment-saved" ? copy.assignSaved : status ? (status.startsWith("invalid") ? copy.invalid : copy.error) : "";
   const teachers = users.filter((user) => user.roles.includes("teacher") && !user.roles.includes("admin"));
+  const students = users.filter((user) => user.roles.includes("student"));
+  const publishedCourses = courses.filter((course) => course.status === "published");
   const statuses = ["draft", "published", "archived"] as const;
   const localStatus = (value: string) => ar ? ({ draft: "مسودة", published: "منشورة", archived: "مؤرشفة" }[value] ?? value) : value;
 
   return (
-    <div className="container">
-      <div className="admin-heading"><div><p className="section-kicker">ADMINISTRATION</p><h1 className="page-title">{copy.title}</h1></div><Link className="button button-secondary" href="/dashboard">{ar ? "حسابي" : "My account"}</Link></div>
+    <div className="container admin-console">
+      <aside className="admin-sidebar" aria-label={ar ? "التنقل الإداري" : "Administration navigation"}>
+        <Link href="/" className="learning-brand"><span className="learning-brand-mark" aria-hidden="true">N</span><span><strong>Nurse Academy</strong><small>LEARN · CARE · EXCEL</small></span></Link>
+        <p className="learning-nav-label">{ar ? "إدارة المنصة" : "PLATFORM ADMIN"}</p>
+        <nav className="learning-nav">
+          <a href="#overview"><span aria-hidden="true">▦</span>{ar ? "نظرة عامة" : "Overview"}</a>
+          <a href="#users"><span aria-hidden="true">♙</span>{ar ? "المستخدمون" : "Users"}</a>
+          <a href="#courses"><span aria-hidden="true">▤</span>{ar ? "الدورات" : "Courses"}</a>
+        </nav>
+        <div className="admin-sidebar-bottom"><Link className="button button-secondary button-small" href="/dashboard">{ar ? "العودة إلى حسابي" : "Back to account"}</Link></div>
+      </aside>
+      <div className="admin-console-main">
+      <div className="admin-heading" id="overview"><div><p className="section-kicker">{ar ? "إدارة المنصة" : "PLATFORM ADMINISTRATION"}</p><h1 className="page-title">{copy.title}</h1><p className="page-description">{ar ? "إدارة المستخدمين والدورات الحالية." : "Manage current users and courses."}</p></div></div>
+      <div className="admin-stat-grid" aria-label={ar ? "ملخص أعداد قاعدة البيانات" : "Database count summary"}>
+        <article className="admin-stat-card"><span aria-hidden="true">♙</span><div><small>{ar ? "الطلاب" : "Students"}</small><strong>{students.length}</strong></div></article>
+        <article className="admin-stat-card"><span aria-hidden="true">♧</span><div><small>{ar ? "المدرسون" : "Instructors"}</small><strong>{teachers.length}</strong></div></article>
+        <article className="admin-stat-card"><span aria-hidden="true">▤</span><div><small>{ar ? "إجمالي الدورات" : "Total courses"}</small><strong>{courses.length}</strong></div></article>
+        <article className="admin-stat-card"><span aria-hidden="true">✓</span><div><small>{ar ? "الدورات المنشورة" : "Published courses"}</small><strong>{publishedCourses.length}</strong></div></article>
+      </div>
       {notice && <p className="form-message" role="status">{notice}</p>}
 
-      <section className="admin-section" aria-labelledby="users-title">
+      <section className="admin-section" id="users" aria-labelledby="users-title">
         <div className="admin-section-heading"><div><p className="section-kicker">01</p><h2 id="users-title">{copy.users} <span className="count-pill">{users.length}</span></h2></div></div>
         {users.length ? <div className="admin-list">
           {users.map((user) => {
@@ -39,7 +58,7 @@ export function AdminPanel({ users, courses, assignments, status = "" }: { users
         </div> : <div className="empty-state">{copy.emptyUsers}</div>}
       </section>
 
-      <section className="admin-section" aria-labelledby="courses-title">
+      <section className="admin-section" id="courses" aria-labelledby="courses-title">
         <div className="admin-section-heading"><div><p className="section-kicker">02</p><h2 id="courses-title">{copy.courses} <span className="count-pill">{courses.length}</span></h2></div></div>
         <form action={createCourseAction} className="admin-course-form detail-card">
           <h3>{copy.add}</h3>
@@ -89,6 +108,7 @@ export function AdminPanel({ users, courses, assignments, status = "" }: { users
           })}
         </div> : <div className="empty-state">{copy.emptyCourses}</div>}
       </section>
+      </div>
     </div>
   );
 }

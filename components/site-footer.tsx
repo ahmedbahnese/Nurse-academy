@@ -20,7 +20,7 @@ export function SiteFooter() {
           <Link href="/instructors">{ar ? "المدرسون" : "Instructors"}</Link>
           <Link href="/join">{ar ? "انضم إلينا" : "Join us"}</Link>
         </div>
-        <div className="footer-note">{ar ? "هذا نموذج واجهة ببيانات توضيحية فقط. لا توجد حسابات فعلية أو تسجيل أو حفظ بيانات أو بيع أو خدمات تعليمية معتمدة." : "This interface is a prototype with illustrative sample data. There are no real accounts, submissions, data storage, sales, or accredited learning services."}</div>
+        <div className="footer-note">{ar ? "تسجيل حساب الطالب متاح. ملفات الأكاديميات والمدرسين والدورات غير المنشورة بيانات توضيحية؛ لا تتوفر مشتريات أو خدمات تعليمية معتمدة." : "Student account registration is available. Academy and instructor profiles, and unpublished courses, are illustrative samples; purchases and accredited learning services are not offered."}</div>
       </div>
     </footer>
   );

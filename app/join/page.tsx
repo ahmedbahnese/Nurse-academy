@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
 import { PageHero } from "@/components/page-hero";
 import { JoinOptions } from "@/components/join-options";
+import { createSeoMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "انضم إلى السوق",
-  description: "معاينة واجهات الانضمام للمدرسين والأكاديميات في Nurse Academy."
-};
+export const metadata: Metadata = createSeoMetadata({
+  title: "مسار الانضمام للمدرسين والأكاديميات",
+  description: "تعرف على معاينات مسارات المدرسين والأكاديميات في Nurse Academy. هذه الواجهات استكشافية ولا تنشئ عضوية أو ملفًا فعليًا.",
+  path: "/join",
+  keywords: ["الانضمام إلى سوق التعليم", "مدرسو التمريض", "معاينة أكاديمية"],
+  index: false,
+  follow: true
+});
 
 export default function JoinPage() {
   return (
