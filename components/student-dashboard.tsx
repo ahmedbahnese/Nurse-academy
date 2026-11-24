@@ -203,6 +203,8 @@ export function StudentDashboard(props: Props) {
         <nav className="student-nav" aria-label={ar ? "التنقل" : "Navigation"}>
           <Link href="/dashboard" aria-current="page"><Icon name="dashboard" />{labels.dashboard}</Link>
           <Link href="/catalog"><Icon name="book" />{labels.courses}</Link>
+          <Link href="/opportunities"><Icon name="star" />{ar ? "الفرص والمنح" : "Opportunities"}</Link>
+          <Link href="/certificates/verify"><Icon name="certificate" />{ar ? "تحقق من شهادة" : "Verify certificate"}</Link>
           <a href="#student-progress"><Icon name="chart" />{labels.progress}</a>
           <span className="student-nav-disabled" aria-disabled="true" title={ar ? "لا يوجد نظام رسائل في المنصة حاليًا" : "Messaging is not available in the current platform schema"}><Icon name="message" />{labels.messages}<small>{ar ? "غير متاح" : "Unavailable"}</small></span>
           <a href="#student-profile"><Icon name="settings" />{labels.settings}</a>
