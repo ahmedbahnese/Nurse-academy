@@ -115,3 +115,13 @@
 - اكتُشف أن Vercel حظر deployment الخاص بـ `f76c621` قبل البناء بسبب بريد Git author غير المطابق (`BLOCKED`). عولج ذلك بالتزامات متابعة ببريد GitHub noreply الصحيح دون إعادة كتابة التاريخ أو force-push؛ دفع `f67f390` بعد جلب `origin/main` بلا تقدم بعيد جديد.
 - [x] deployment الإنتاج `dpl_9KJwRdMgVtkGeKUzRHVSgoq96zxE` أصبح `READY` ومصدره `f67f390be8eee3cee7f6db81c31dfa6376bca16a`، ونطاق `https://nurse-academy-two.vercel.app` مربوط به. أعاد الموقع 200 للصفحة الرئيسية و`/manus-routes.json` الذي يتضمن مساري الدرس والدعم؛ يعيد المساران المحميان 307 إلى `/login` دون جلسة طالب.
 - [ ] لقطات Desktop وMobile للوحة بعد مصادقة طالب ومراجعة تفاعلية لم تُنجز؛ بيئة الاختبار لا تملك جلسة طالب، ولم تُنشأ جلسة أو بيانات وهمية.
+
+## 10. Instructor Dashboard — 2026-11-24
+
+- [x] أُضيف المسار المحمي `/dashboard/instructor` فوق أحدث `origin/main`، ويشترط دور `teacher` عبر `requireRole` من الخادم.
+- [x] تقرأ اللوحة إسنادات المدرس ودوراته الحقيقية من `course_teachers` و`courses` ضمن نطاق حسابه، مع حالات empty/error واضحة، ومن دون Demo data أو أرقام ثابتة.
+- [x] أُضيف تصميم Lavender متجاوب للـ Desktop وMobile مع دعم RTL/LTR، وبطاقات تعرض حالة الدورة وتصنيفها وروابط الدورات المنشورة فقط.
+- [x] وظائف إنشاء وتعديل المحتوى وتحليلات الطلاب والامتحانات والرسائل والتصدير غير مفعلة عمدًا؛ تُعرض كميزات لاحقة لأن workflows الخادمية وسياسات RLS الخاصة بها لم تُعتمد.
+- [x] نجحت `pnpm typecheck` و`pnpm build` و`git diff --check` وفحص route manifest. لا يوجد lint script مستقل، وBuild ينفذ فحص Lint/الأنواع المدمج.
+- [x] اختُبرت `/login` بحالة 200، و`/manus-routes.json` بحالة 200، وأعادت `/dashboard` و`/dashboard/instructor` تحويلًا 307 إلى `/login` دون جلسة.
+- [ ] لا يبدأ في هذا الـ commit Academy Manager أو Platform Admin أو Content Management أو Scholarships أو Nurse AI.
