@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "درس الدورة | Nurse Academy"
 type Props = { params: Promise<{ slug: string; lessonSlug: string }>; searchParams: Promise<{ status?: string }> };
 type CourseSection = { id: string; position: number; title_ar: string; title_en: string };
 type CourseLesson = { id: string; section_id: string; slug: string; position: number; title_ar: string; title_en: string; summary_ar: string; summary_en: string; content_ar: string; content_en: string; duration_minutes: number | null };
-type CourseResource = { id: string; title_ar: string; title_en: string; resource_type: string; external_url: string | null };
+type CourseResource = { id: string; title_ar: string; title_en: string; resource_type: string; external_url: string | null; storage_path: string | null };
 
 export default async function EnrolledLessonPage({ params, searchParams }: Props) {
   const user = await requireUser();
@@ -43,7 +43,7 @@ export default async function EnrolledLessonPage({ params, searchParams }: Props
 
   const [{ data: ownProgress }, { data: resourceRows }] = await Promise.all([
     supabase.from("learning_progress").select("id,progress_percent,completed_at,updated_at").eq("student_id", user.id).eq("lesson_id", lesson.id).order("updated_at", { ascending: false }).limit(1).maybeSingle(),
-    supabase.from("lesson_resources").select("id,title_ar,title_en,resource_type,external_url").eq("lesson_id", lesson.id).order("position", { ascending: true }).limit(100)
+    supabase.from("lesson_resources").select("id,title_ar,title_en,resource_type,external_url,storage_path").eq("lesson_id", lesson.id).order("position", { ascending: true }).limit(100)
   ]);
   const completed = Boolean(ownProgress?.completed_at || Number(ownProgress?.progress_percent ?? 0) >= 100);
   const ar = user.preferredLanguage !== "en";
@@ -54,7 +54,9 @@ export default async function EnrolledLessonPage({ params, searchParams }: Props
   const resources = (resourceRows ?? []) as CourseResource[];
   const safeResources = resources.map((resource) => {
     let href: string | null = null;
-    if (resource.external_url) {
+    if (resource.storage_path) {
+      href = `/api/resources/${resource.id}`;
+    } else if (resource.external_url) {
       try {
         const parsed = new URL(resource.external_url);
         if (parsed.protocol === "https:" || parsed.protocol === "http:") href = parsed.href;

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { randomUUID } from "node:crypto";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
@@ -76,4 +77,32 @@ export async function updateLessonPositionAction(formData: FormData) {
   if (error) back(courseId, "lesson-error");
   revalidatePath(`/dashboard/instructor/courses/${courseId}`);
   back(courseId, "lesson-reordered");
+}
+
+export async function uploadLessonResourceAction(formData: FormData) {
+  await requireRole("teacher");
+  const courseId = text(formData, "course_id", 80);
+  const lessonId = text(formData, "lesson_id", 80);
+  const file = formData.get("file");
+  if (!uuid(courseId) || !uuid(lessonId) || !(file instanceof File) || file.size === 0 || file.size > 50 * 1024 * 1024) back(courseId, "file-invalid");
+  const allowed = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp", "audio/mpeg", "audio/wav", "video/mp4", "video/webm"]);
+  if (!allowed.has(file.type)) back(courseId, "file-type-invalid");
+  const supabase = await createClient();
+  const { data: lesson } = await supabase.from("course_lessons").select("id,section_id").eq("id", lessonId).maybeSingle();
+  if (!lesson) back(courseId, "forbidden");
+  const { data: section } = await supabase.from("course_sections").select("id,course_id").eq("id", lesson.section_id).eq("course_id", courseId).maybeSingle();
+  if (!section) back(courseId, "forbidden");
+  const safeName = file.name.toLowerCase().replace(/[^a-z0-9._-]+/g, "-").slice(-120) || "resource";
+  const storagePath = `course/${courseId}/${lessonId}-${randomUUID()}-${safeName}`;
+  const upload = await supabase.storage.from("course-resources").upload(storagePath, file, { contentType: file.type, upsert: false });
+  if (upload.error) back(courseId, "file-upload-error");
+  const resourceType = file.type.startsWith("video/") ? "video" : "file";
+  const result = await supabase.from("lesson_resources").insert({ lesson_id: lessonId, title_ar: file.name.slice(0, 160), title_en: file.name.slice(0, 160), resource_type: resourceType, storage_path: storagePath, is_public: false, position: 0 });
+  if (result.error) {
+    await supabase.storage.from("course-resources").remove([storagePath]);
+    back(courseId, "resource-save-error");
+  }
+  revalidatePath(`/dashboard/instructor/courses/${courseId}`);
+  revalidatePath(`/courses/${courseId}`);
+  back(courseId, "resource-saved");
 }
