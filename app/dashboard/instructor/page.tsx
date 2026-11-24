@@ -91,7 +91,7 @@ export default async function InstructorDashboardPage() {
                   <div className="instructor-course-card-top"><span className={`instructor-status instructor-status-${course.status}`}>{course.status === "published" ? (isEnglish ? "Published" : "منشورة") : course.status === "draft" ? (isEnglish ? "Draft" : "مسودة") : (isEnglish ? "Archived" : "مؤرشفة")}</span><span aria-hidden="true">✦</span></div>
                   <h3>{isEnglish ? course.title_en : course.title_ar}</h3>
                   <p>{isEnglish ? (course.category_en || course.category_ar || "Nursing education") : (course.category_ar || course.category_en || "تعليم التمريض")}</p>
-                  <div className="instructor-course-card-footer"><span>{isEnglish ? "Read-only overview" : "عرض للقراءة فقط"}</span>{course.status === "published" && <Link href={`/courses/${course.slug}`}>{isEnglish ? "View course →" : "عرض الدورة ←"}</Link>}</div>
+                  <div className="instructor-course-card-footer"><Link href={`/dashboard/instructor/courses/${course.id}`}>{isEnglish ? "Open builder →" : "فتح المنشئ ←"}</Link>{course.status === "published" && <Link href={`/courses/${course.slug}`}>{isEnglish ? "View course →" : "عرض الدورة ←"}</Link>}</div>
                 </article>
               ))}
             </div>
