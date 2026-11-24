@@ -125,3 +125,10 @@
 - [x] نجحت `pnpm typecheck` و`pnpm build` و`git diff --check` وفحص route manifest. لا يوجد lint script مستقل، وBuild ينفذ فحص Lint/الأنواع المدمج.
 - [x] اختُبرت `/login` بحالة 200، و`/manus-routes.json` بحالة 200، وأعادت `/dashboard` و`/dashboard/instructor` تحويلًا 307 إلى `/login` دون جلسة.
 - [ ] لا يبدأ في هذا الـ commit Academy Manager أو Platform Admin أو Content Management أو Scholarships أو Nurse AI.
+
+## 11. Platform Architecture Audit — 2026-11-24
+
+- [x] فُحص المستودع والإصدار المنشور ومشروع Supabase الحالي دون إنشاء مشروع بديل أو تنفيذ migration.
+- [x] وُثقت الجداول والسياسات والبيانات الفعلية وفجوة migrations في `docs/PLATFORM_AUDIT_2026-11-24.md`.
+- [x] ثُبتت ألوان هوية Lavender المعتمدة على لوحة المدرس فقط، مع إبقاء لوحة الطالب والموقع العام دون تغيير بصري شامل.
+- [ ] لا تُنفذ امتحانات أو واجبات أو شهادات أو CMS أو Media Manager أو صلاحيات Academy Staff قبل اعتماد مخططها وRLS الخاص بها.
