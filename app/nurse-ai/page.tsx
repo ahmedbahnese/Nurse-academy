@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { NurseAiHub } from "@/components/nurse-ai-hub";
-import { requireRole } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createSeoMetadata } from "@/lib/seo";
 
@@ -16,7 +16,7 @@ export const metadata: Metadata = createSeoMetadata({
 export const dynamic = "force-dynamic";
 
 export default async function NurseAiPage() {
-  const user = await requireRole("student");
+  const user = await requireUser();
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("courses")

@@ -27,6 +27,23 @@ export async function saveAccountProfileAction(formData: FormData): Promise<{ ok
   return { ok: true };
 }
 
+export async function updatePreferredLanguageAction(language: "ar" | "en"): Promise<boolean> {
+  const user = await requireUser();
+  if (language !== "ar" && language !== "en") return false;
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("profiles")
+    .update({ preferred_language: language })
+    .eq("id", user.id);
+  if (error) return false;
+
+  revalidatePath("/account/settings");
+  revalidatePath("/dashboard");
+  revalidatePath("/admin");
+  return true;
+}
+
 export async function changeAccountPasswordAction(formData: FormData): Promise<{ ok: boolean }> {
   await requireUser();
   const password = field(formData, "new_password");

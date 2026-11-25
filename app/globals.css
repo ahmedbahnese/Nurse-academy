@@ -1060,3 +1060,110 @@ main { flex: 1; }
 .admin-profile-shortcuts a:hover { color: var(--blue); }
 @media(max-width:1180px) { .admin-console { grid-template-columns: 210px minmax(0,1fr); } .admin-profile-column { position: static; grid-column: 1 / -1; grid-template-columns: repeat(3,minmax(0,1fr)); padding-top: 0; } }
 @media(max-width:740px) { .admin-console { display: block; padding: 0; } .admin-console .admin-sidebar { min-height: 0; height: auto; border-radius: 0; } .admin-profile-column { grid-template-columns: 1fr; margin: 0 14px 20px; } .admin-console-main { padding: 22px 14px 24px; } }
+
+/* Shared controls and right-rail completion for all role dashboards. */
+.dashboard-actions { flex: 0 0 auto; align-items: center; gap: 9px; margin: 0 0 0 auto; }
+.dashboard-icon-action { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid transparent; border-radius: 10px; color: #777487; background: transparent; cursor: pointer; }
+.dashboard-icon-action:hover, .dashboard-icon-action[aria-expanded="true"] { border-color: var(--student-line, #eceaf2); color: var(--student-purple, var(--blue)); background: var(--student-lavender, #f4f2ff); }
+.dashboard-notifications-wrap, .dashboard-theme-wrap { position: relative; display: grid; place-items: center; }
+.dashboard-notifications-panel, .dashboard-theme-menu { position: absolute; z-index: 60; top: calc(100% + 8px); inset-inline-end: 0; width: min(260px, calc(100vw - 30px)); padding: 10px; border: 1px solid var(--student-line, var(--line)); border-radius: 13px; color: var(--student-ink, var(--ink)); background: var(--student-surface, var(--surface)); box-shadow: 0 14px 35px rgba(37,34,66,.16); }
+.dashboard-notifications-panel strong { display: block; padding: 5px 7px; font-size: 11px; }
+.dashboard-notifications-panel p { margin: 2px 7px 6px; color: var(--student-muted, var(--muted)); font-size: 10px; line-height: 1.7; }
+.dashboard-theme-menu { display: grid; gap: 3px; }
+.dashboard-theme-menu button { display: flex; justify-content: space-between; align-items: center; min-height: 35px; padding: 0 9px; border: 0; border-radius: 8px; color: var(--student-ink, var(--ink)); background: transparent; cursor: pointer; text-align: start; font-size: 10px; }
+.dashboard-theme-menu button:hover, .dashboard-theme-menu button.is-selected { color: var(--student-purple, var(--blue)); background: var(--student-lavender, var(--soft-blue)); }
+.dashboard-account-link { display: block; overflow: hidden; padding: 0; border: 2px solid #fff; }
+.dashboard-scroll-controls { position: fixed; z-index: 45; inset-inline-end: 18px; bottom: 18px; display: grid; gap: 7px; }
+.dashboard-scroll-controls button { display: grid; width: 38px; height: 38px; place-items: center; border: 1px solid var(--student-line, var(--line)); border-radius: 12px; color: var(--student-purple, var(--navy)); background: var(--student-surface, var(--surface)); box-shadow: 0 5px 18px rgba(37,34,66,.12); cursor: pointer; font-size: 20px; }
+.dashboard-scroll-controls button:hover { color: #fff; background: var(--student-purple, var(--navy)); }
+.student-sidebar-support-links { display: grid; gap: 7px; margin-top: auto; }
+.student-sidebar-support-links .student-support-card { margin-top: 0; }
+.student-sidebar-support-links .student-ai-support-card { background: linear-gradient(135deg,#f7f5ff,#eeecff); }
+.student-sidebar .student-sidebar-footer { margin-top: 13px; }
+.admin-sidebar-support-links { display: grid; gap: 5px; margin-top: auto; padding: 12px 0 0; border-top: 1px solid #e6ebf2; }
+.admin-sidebar-support-links a { display: flex; align-items: center; min-height: 37px; padding: 0 11px; border-radius: 10px; color: #64748a; font-size: 11px; font-weight: 700; }
+.admin-sidebar-support-links a:hover { color: var(--navy); background: #edf3fb; }
+.admin-console .admin-sidebar-bottom { margin-top: 10px; }
+.admin-console .admin-profile-column { grid-template-columns: 1fr; }
+.admin-console .admin-empty-side-card { justify-items: start; text-align: start; }
+.admin-empty-side-card p { margin: 0; color: #75859a; font-size: 10px; line-height: 1.7; }
+.admin-empty-side-card > a { color: var(--blue); font-size: 10px; font-weight: 800; }
+.admin-load-error { margin: 10px 0; border-color: #e7b9bd; color: #974b55; background: #fff8f8; font-size: 11px; line-height: 1.8; }
+.admin-topbar .dashboard-actions { margin-inline-start: 0; }
+.admin-topbar .student-search { flex: 0 1 340px; }
+.student-offers-section { margin-top: 17px; }
+.student-offers-empty { display: grid; gap: 9px; padding: 12px; border: 1px solid var(--student-line, #efedf4); border-radius: 13px; background: var(--student-surface, #fff); }
+.student-offers-empty p { margin: 0; color: var(--student-muted, #9793a2); font-size: 8px; line-height: 1.7; }
+.student-offers-empty a { display: inline-flex; align-items: center; gap: 5px; justify-self: start; color: var(--student-purple, #695bd6); font-size: 9px; font-weight: 800; }
+@media (max-width: 1180px) { .admin-console .admin-profile-column { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+@media (max-width: 740px) {
+  .student-sidebar-support-links { display: flex; gap: 6px; overflow-x: auto; margin-top: 8px; }
+  .student-sidebar-support-links .student-support-card { flex: 1 0 165px; padding: 8px; }
+  .student-sidebar .student-sidebar-footer { display: none; }
+  .admin-sidebar-support-links { display: flex; gap: 6px; overflow-x: auto; margin-top: 8px; padding: 8px 0 0; }
+  .admin-sidebar-support-links a { flex: 0 0 auto; min-height: 34px; }
+  .admin-console .admin-sidebar-bottom { display: none; }
+  .admin-topbar { flex-wrap: wrap; padding: 11px 0; }
+  .admin-topbar .student-search { order: 3; flex: 1 0 100%; width: 100%; }
+  .admin-console .admin-profile-column { grid-template-columns: 1fr; }
+  .dashboard-actions { gap: 3px; }
+}
+
+/* Dark appearance must cover the dashboard surfaces as well as the shared site shell. */
+:root[data-theme="dark"] .student-dashboard .student-sidebar,
+:root[data-theme="dark"] .student-dashboard .student-main,
+:root[data-theme="dark"] .student-dashboard .student-profile-column,
+:root[data-theme="dark"] .student-dashboard .student-profile-card,
+:root[data-theme="dark"] .student-dashboard .student-badges-card,
+:root[data-theme="dark"] .student-dashboard .student-badges-empty,
+:root[data-theme="dark"] .student-dashboard .student-course-card,
+:root[data-theme="dark"] .student-dashboard .student-profile-menu,
+:root[data-theme="dark"] .student-dashboard .student-profile-modal,
+:root[data-theme="dark"] .student-dashboard .student-empty { color: var(--student-ink); background: var(--student-surface); border-color: var(--student-line); }
+:root[data-theme="dark"] .student-dashboard .student-main { background: var(--student-content); }
+:root[data-theme="dark"] .student-dashboard .student-page-title,
+:root[data-theme="dark"] .student-dashboard .student-section-header h2,
+:root[data-theme="dark"] .student-dashboard .student-badges-heading h2,
+:root[data-theme="dark"] .student-dashboard .student-profile-card-body > h2,
+:root[data-theme="dark"] .student-dashboard .student-course-title-row h3,
+:root[data-theme="dark"] .student-dashboard .student-empty h3,
+:root[data-theme="dark"] .student-dashboard .student-profile-menu-user strong { color: var(--student-ink); }
+:root[data-theme="dark"] .student-dashboard .student-profile-card-body,
+:root[data-theme="dark"] .student-dashboard .student-course-card-body,
+:root[data-theme="dark"] .student-dashboard .student-profile-menu { color: var(--student-ink); }
+:root[data-theme="dark"] .student-dashboard .student-course-card-body,
+:root[data-theme="dark"] .student-dashboard .student-profile-menu button { background: var(--student-surface); }
+:root[data-theme="dark"] .student-dashboard .student-course-description,
+:root[data-theme="dark"] .student-dashboard .student-profile-email,
+:root[data-theme="dark"] .student-dashboard .student-empty p,
+:root[data-theme="dark"] .student-dashboard .student-data-note,
+:root[data-theme="dark"] .student-dashboard .student-badges-empty p { color: var(--student-muted); }
+:root[data-theme="dark"] .student-dashboard .student-offers-empty { background: var(--student-surface); border-color: var(--student-line); }
+:root[data-theme="dark"] .student-dashboard .student-offers-empty p { color: var(--student-muted); }
+:root[data-theme="dark"] .admin-console { color: #e8edf5; background: #111a27; }
+:root[data-theme="dark"] .admin-console .admin-sidebar,
+:root[data-theme="dark"] .admin-console .admin-section,
+:root[data-theme="dark"] .admin-console .admin-stat-card,
+:root[data-theme="dark"] .admin-console .admin-profile-card,
+:root[data-theme="dark"] .admin-console .admin-course-form,
+:root[data-theme="dark"] .admin-console .admin-user-card { color: #e8edf5; background: #1a2534; border-color: #334153; }
+:root[data-theme="dark"] .admin-console .admin-heading .page-title,
+:root[data-theme="dark"] .admin-console .admin-section-heading h2,
+:root[data-theme="dark"] .admin-console .admin-course-card-heading h3,
+:root[data-theme="dark"] .admin-console .admin-stat-card strong,
+:root[data-theme="dark"] .admin-console .admin-profile-card h2,
+:root[data-theme="dark"] .admin-console .admin-profile-card h3,
+:root[data-theme="dark"] .admin-console .admin-profile-card dd,
+:root[data-theme="dark"] .admin-console .admin-user-info strong { color: #d9e8fa; }
+:root[data-theme="dark"] .admin-console .admin-role-preview { color: #e8edf5; background: #1a2534; border-color: #334153; }
+:root[data-theme="dark"] .admin-console .admin-course-card { background: #14202d; }
+:root[data-theme="dark"] .admin-console .detail-card,
+:root[data-theme="dark"] .admin-console .form-field input,
+:root[data-theme="dark"] .admin-console .form-field textarea,
+:root[data-theme="dark"] .admin-console .form-field select,
+:root[data-theme="dark"] .admin-console .inline-admin-form select { color: #e8edf5; background: #172331; border-color: #3a4b5e; }
+:root[data-theme="dark"] .admin-console .dashboard-notifications-panel,
+:root[data-theme="dark"] .admin-console .dashboard-theme-menu { color: #e8edf5; background: #1a2534; border-color: #334153; }
+:root[data-theme="dark"] .admin-console .admin-empty-side-card p,
+:root[data-theme="dark"] .admin-console .admin-profile-card > p { color: #aab7c7; }
+:root[data-theme="dark"] .admin-console .admin-load-error { color: #f2c6cc; background: #38242a; border-color: #69434a; }

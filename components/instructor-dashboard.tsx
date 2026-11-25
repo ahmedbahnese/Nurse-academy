@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { AccountAvatar } from "@/components/account-avatar";
 import { signOutAction } from "@/app/auth/actions";
-import { saveInstructorProfileAction, updateInstructorLanguageAction } from "@/app/dashboard/instructor-actions";
+import { updateInstructorLanguageAction } from "@/app/dashboard/instructor-actions";
+import { DashboardActions, DashboardScrollButtons } from "@/components/dashboard-controls";
 import { useLanguage } from "@/components/language-provider";
 
 export type InstructorDashboardCourse = {
@@ -80,11 +81,6 @@ export function InstructorDashboard({ userId, displayName, email, locale: initia
   const [filter, setFilter] = useState<CourseFilter>("all");
   const [sort, setSort] = useState<"updated" | "title">("updated");
   const [query, setQuery] = useState("");
-  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
-  const [profileModalOpen, setProfileModalOpen] = useState(false);
-  const [profileMessage, setProfileMessage] = useState("");
-  const [profileError, setProfileError] = useState("");
-  const [pending, startTransition] = useTransition();
   const [languagePending, startLanguageTransition] = useTransition();
   const en = locale === "en";
   const name = displayName.trim() || email.split("@")[0] || (en ? "Instructor" : "المدرّس");
@@ -132,21 +128,6 @@ export function InstructorDashboard({ userId, displayName, email, locale: initia
     });
   }
 
-  function saveProfile(formData: FormData) {
-    setProfileError("");
-    setProfileMessage("");
-    startTransition(async () => {
-      const result = await saveInstructorProfileAction(formData);
-      if (!result.ok) {
-        setProfileError(result.message || (en ? "Could not save your profile." : "تعذر حفظ الملف الشخصي."));
-        return;
-      }
-      setProfileMessage(en ? "Profile updated." : "تم تحديث الملف الشخصي.");
-      setProfileModalOpen(false);
-      router.refresh();
-    });
-  }
-
   const labels = {
     dashboard: en ? "Dashboard" : "لوحة المدرّس",
     courses: en ? "My Courses" : "دوراتي",
@@ -183,6 +164,10 @@ export function InstructorDashboard({ userId, displayName, email, locale: initia
         <nav className="student-nav" aria-label={en ? "Instructor navigation" : "تنقل المدرّس"}>
           {navigation.map((item, index) => <Link key={item.label} href={item.href} aria-current={index === 0 ? "page" : undefined}><Icon name={item.icon} />{item.label}</Link>)}
         </nav>
+        <div className="student-sidebar-support-links">
+          <Link href="/dashboard/support" className="student-support-card"><span className="student-support-art" aria-hidden="true"><em><Icon name="question" size={18} /></em></span><span><strong>{en ? "Support" : "الدعم"}</strong><small>{en ? "Account and platform help" : "مساعدة الحساب والمنصة"}</small></span><Icon name="arrow" size={16} /></Link>
+          <Link href="/nurse-ai" className="student-support-card student-ai-support-card"><span className="student-support-art" aria-hidden="true"><em><Icon name="question" size={18} /></em></span><span><strong>{en ? "AI Support" : "الدعم الذكي"}</strong><small>{en ? "Nurse AI guide" : "مساعد Nurse AI"}</small></span><Icon name="arrow" size={16} /></Link>
+        </div>
         <div className="student-sidebar-footer">
           <AccountAvatar userId={userId} name={name} className="student-avatar student-avatar-small" />
           <span className="student-mini-profile"><strong>{name}</strong><small>{en ? "Instructor" : "مدرّس"}</small></span>
@@ -194,13 +179,7 @@ export function InstructorDashboard({ userId, displayName, email, locale: initia
         <header className="student-topbar">
           <div className="student-greeting"><span>{en ? "INSTRUCTOR WORKSPACE" : "مساحة المدرّس"}</span><strong>{en ? `Hello, ${name}` : `مرحبًا، ${name}`}</strong></div>
           <label className="student-search instructor-search"><Icon name="search" size={18} /><span className="sr-only">{labels.search}</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={labels.search} /></label>
-          <div className="student-top-actions">
-            <button className="student-language" type="button" onClick={toggleLanguage} disabled={languagePending} aria-label={en ? "التغيير إلى العربية" : "Switch language to English"}><Icon name="globe" size={16} /><span>{en ? "English" : "العربية"}</span><small aria-hidden="true">⌄</small></button>
-            <div className="student-profile-menu-wrap">
-              <button className="student-avatar student-avatar-top" type="button" aria-haspopup="menu" aria-expanded={profileMenuOpen} aria-label={en ? "Profile menu" : "قائمة الملف الشخصي"} onClick={() => setProfileMenuOpen((open) => !open)}><AccountAvatar userId={userId} name={name} className="account-avatar-nested" /></button>
-              {profileMenuOpen && <div className="student-profile-menu" role="menu"><div className="student-profile-menu-user"><strong>{name}</strong><span>{en ? "Instructor" : "مدرّس"}</span></div><button type="button" role="menuitem" onClick={() => { setProfileMenuOpen(false); setProfileModalOpen(true); }}><Icon name="profile" size={16} />{labels.profile}</button><form action={signOutAction}><button type="submit" role="menuitem"><Icon name="logout" size={16} />{en ? "Sign out" : "تسجيل الخروج"}</button></form></div>}
-            </div>
-          </div>
+          <DashboardActions userId={userId} name={name} locale={locale} languagePending={languagePending} onToggleLanguageAction={toggleLanguage} />
         </header>
 
         <h1 className="student-page-title">{labels.dashboard}</h1>
@@ -253,7 +232,6 @@ export function InstructorDashboard({ userId, displayName, email, locale: initia
             <article className="instructor-unavailable-card"><span className="instructor-unavailable-icon"><Icon name="message" /></span><div><h3>{en ? "Messages & exams" : "الرسائل والامتحانات"}</h3><p>{en ? "Exam and assignment tables exist, but no safe learner workflow or data is available yet. Answer-key exposure and grading permissions must be fixed before release." : "جداول الامتحانات والواجبات موجودة، لكن لا توجد بيانات أو رحلة تعلم آمنة مكتملة بعد. يجب إصلاح كشف الإجابات وصلاحيات التصحيح قبل الإطلاق."}</p></div><span className="instructor-unavailable-label"><Icon name="lock" size={13} />{en ? "Unavailable" : "غير متاح"}</span></article>
           </div>
         </section>
-        {profileMessage && <p className="student-profile-toast" role="status">{profileMessage}</p>}
         <p className="student-data-note">{en ? "Student records and other instructors’ assignments remain protected by Supabase RLS." : "تظل سجلات الطلاب وإسنادات المدرسين الآخرين محمية بسياسات Supabase RLS."}</p>
       </main>
 
@@ -271,12 +249,12 @@ export function InstructorDashboard({ userId, displayName, email, locale: initia
             </div>
           </div>
         </section>
+        <section className="student-badges-section" aria-labelledby="instructor-achievements-title"><div className="student-badges-heading"><div><span className="student-overline">{en ? "ACHIEVEMENTS" : "الإنجازات"}</span><h2 id="instructor-achievements-title">{en ? "My achievements" : "إنجازاتي"}</h2></div></div><div className="student-badges-empty"><span className="student-badges-empty-icon"><Icon name="check" size={18} /></span><p>{en ? "Achievement records are not available for this account yet; no sample badges are shown." : "لا توجد سجلات إنجازات فعلية لهذا الحساب حتى الآن؛ لا نعرض شارات تجريبية."}</p></div></section>
+        <section className="student-offers-section" aria-labelledby="instructor-offers-title"><div className="student-badges-heading"><div><span className="student-overline">{en ? "CURRENTLY AVAILABLE" : "المتاح فعليًا"}</span><h2 id="instructor-offers-title">{en ? "Offers" : "العروض"}</h2></div></div><div className="student-offers-empty"><p>{en ? "No offers are published in this dashboard yet; sample promotions are not shown." : "لا توجد عروض منشورة في هذه اللوحة حاليًا؛ لا نعرض عروضًا تجريبية."}</p><Link href="/opportunities">{en ? "Browse published opportunities" : "استعرض الفرص المنشورة"}<Icon name="arrow" size={13} /></Link></div></section>
         <section className="student-privacy-note"><Icon name="lock" size={15} /><p>{en ? "Access is limited to this instructor’s assigned courses. Other instructors’ and student records are not shown." : "يقتصر الوصول على الدورات المسندة لهذا المدرّس. لا تُعرض سجلات المدرسين الآخرين أو الطلاب."}</p></section>
       </aside>
 
-      {profileModalOpen && <div className="student-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setProfileModalOpen(false); }}><section className="student-profile-modal" role="dialog" aria-modal="true" aria-labelledby="instructor-profile-modal-title"><div className="student-modal-heading"><div><span className="student-overline">{en ? "YOUR ACCOUNT" : "حسابك"}</span><h2 id="instructor-profile-modal-title">{en ? "Edit instructor profile" : "تعديل ملف المدرّس"}</h2></div><button type="button" className="student-icon-button" aria-label={en ? "Close" : "إغلاق"} onClick={() => setProfileModalOpen(false)}><Icon name="close" size={17} /></button></div>
-        <form action={saveProfile} className="student-profile-form"><label><span>{en ? "Display name" : "الاسم الظاهر"}</span><input name="display_name" defaultValue={displayName} maxLength={80} required autoComplete="name" /></label><label><span>{en ? "Email" : "البريد الإلكتروني"}</span><input value={email} readOnly dir="ltr" /></label><label><span>{en ? "Interface language" : "لغة الواجهة"}</span><select name="preferred_language" defaultValue={locale}><option value="ar">العربية</option><option value="en">English</option></select></label>{profileError && <p className="student-form-error" role="alert">{profileError}</p>}<div className="student-modal-actions"><button type="button" className="student-outline-button" onClick={() => setProfileModalOpen(false)}>{en ? "Cancel" : "إلغاء"}</button><button type="submit" className="student-primary-button" disabled={pending}>{pending ? (en ? "Saving…" : "جارٍ الحفظ…") : (en ? "Save changes" : "حفظ التغييرات")}</button></div></form>
-      </section></div>}
+      <DashboardScrollButtons locale={locale} />
     </div>
   );
 }

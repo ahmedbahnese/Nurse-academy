@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { AccountAvatar } from "@/components/account-avatar";
 import { signOutAction } from "@/app/auth/actions";
-import { saveStudentProfileAction, updateStudentLanguageAction } from "@/app/dashboard/actions";
+import { updateStudentLanguageAction } from "@/app/dashboard/actions";
+import { DashboardActions, DashboardScrollButtons } from "@/components/dashboard-controls";
 import { useLanguage } from "@/components/language-provider";
 
 type Locale = "ar" | "en";
@@ -76,11 +77,6 @@ export function StudentDashboard(props: Props) {
   const [sort, setSort] = useState<SortOrder>("progress-desc");
   const [favorites, setFavorites] = useState<string[]>([]);
   const [favoritesLoaded, setFavoritesLoaded] = useState(false);
-  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
-  const [profileModalOpen, setProfileModalOpen] = useState(false);
-  const [profileError, setProfileError] = useState("");
-  const [profileSaved, setProfileSaved] = useState(false);
-  const [pending, startTransition] = useTransition();
   const [languagePending, startLanguageTransition] = useTransition();
   const ar = locale === "ar";
   const safeName = displayName.trim() || email.split("@")[0] || (ar ? "الطالب" : "Student");
@@ -145,21 +141,6 @@ export function StudentDashboard(props: Props) {
     setFavorites((current) => current.includes(courseId) ? current.filter((id) => id !== courseId) : [...current, courseId]);
   }
 
-  function saveProfile(formData: FormData) {
-    setProfileError("");
-    setProfileSaved(false);
-    startTransition(async () => {
-      const result = await saveStudentProfileAction(formData);
-      if (!result.ok) {
-        setProfileError(result.message || (ar ? "تعذر حفظ التعديلات." : "Could not save changes."));
-        return;
-      }
-      setProfileSaved(true);
-      setProfileModalOpen(false);
-      router.refresh();
-    });
-  }
-
   const labels = {
     dashboard: ar ? "لوحة التحكم" : "Dashboard",
     courses: ar ? "الدورات" : "Courses",
@@ -200,13 +181,19 @@ export function StudentDashboard(props: Props) {
           <Link href="/certificates/verify"><Icon name="certificate" />{ar ? "تحقق من شهادة" : "Verify certificate"}</Link>
           <a href="#student-progress"><Icon name="chart" />{labels.progress}</a>
           <Link href="/account/settings"><Icon name="settings" />{labels.settings}</Link>
-          <Link href="/nurse-ai"><Icon name="life" />Nurse AI</Link>
         </nav>
-        <Link href="/dashboard/support" className="student-support-card">
-          <span className="student-support-art" aria-hidden="true"><i /><b /><em><Icon name="life" size={19} /></em></span>
-          <span><strong>{labels.support}</strong><small>{ar ? "نحن هنا لمساعدتك" : "How can we help?"}</small></span>
-          <Icon name="arrow" size={16} />
-        </Link>
+        <div className="student-sidebar-support-links">
+          <Link href="/dashboard/support" className="student-support-card">
+            <span className="student-support-art" aria-hidden="true"><i /><b /><em><Icon name="life" size={19} /></em></span>
+            <span><strong>{labels.support}</strong><small>{ar ? "نحن هنا لمساعدتك" : "How can we help?"}</small></span>
+            <Icon name="arrow" size={16} />
+          </Link>
+          <Link href="/nurse-ai" className="student-support-card student-ai-support-card">
+            <span className="student-support-art" aria-hidden="true"><em><Icon name="star" size={18} /></em></span>
+            <span><strong>{ar ? "الدعم الذكي" : "AI Support"}</strong><small>{ar ? "مساعد Nurse AI" : "Nurse AI guide"}</small></span>
+            <Icon name="arrow" size={16} />
+          </Link>
+        </div>
         <div className="student-sidebar-footer">
           <AccountAvatar userId={userId} name={safeName} className="student-avatar student-avatar-small" />
           <span className="student-mini-profile"><strong>{safeName}</strong><small>{ar ? "طالب" : "Student"}</small></span>
@@ -221,13 +208,7 @@ export function StudentDashboard(props: Props) {
             <label className="sr-only" htmlFor="student-course-search">{labels.searchPlaceholder}</label>
             <Icon name="search" size={18} /><input id="student-course-search" name="q" placeholder={labels.searchPlaceholder} />
           </form>
-          <div className="student-top-actions">
-            <button className="student-language" type="button" onClick={toggleLanguage} disabled={languagePending} aria-label={ar ? "Switch language to English" : "تغيير اللغة إلى العربية"}><Icon name="globe" size={16} /><span>{ar ? "العربية" : "English"}</span><small aria-hidden="true">⌄</small></button>
-            <div className="student-profile-menu-wrap">
-              <button className="student-avatar student-avatar-top" type="button" aria-haspopup="menu" aria-expanded={profileMenuOpen} aria-label={ar ? "قائمة الملف الشخصي" : "Profile menu"} onClick={() => setProfileMenuOpen((open) => !open)}><AccountAvatar userId={userId} name={safeName} className="account-avatar-nested" /></button>
-              {profileMenuOpen && <div className="student-profile-menu" role="menu"><div className="student-profile-menu-user"><strong>{safeName}</strong><span>{ar ? "طالب" : "Student"}</span></div><button type="button" role="menuitem" onClick={() => { setProfileMenuOpen(false); setProfileModalOpen(true); }}><Icon name="person" size={16} />{ar ? "ملفي الشخصي" : "My Profile"}</button><form action={signOutAction}><button type="submit" role="menuitem"><Icon name="logout" size={16} />{ar ? "تسجيل الخروج" : "Logout"}</button></form></div>}
-            </div>
-          </div>
+          <DashboardActions userId={userId} name={safeName} locale={locale} languagePending={languagePending} onToggleLanguageAction={toggleLanguage} />
         </header>
 
         <h1 className="student-page-title">{labels.dashboard}</h1>
@@ -263,7 +244,6 @@ export function StudentDashboard(props: Props) {
             </article>;
           })}</div>}
         </section>
-        {profileSaved && <p className="student-profile-toast" role="status">{ar ? "تم حفظ الملف الشخصي." : "Profile saved."}</p>}
         <p className="student-data-note">{ar ? "تعرض اللوحة تسجيلات هذا الحساب وبيانات المحتوى المتاحة فقط." : "This dashboard shows only this account’s enrollments and available course data."}</p>
       </div>
 
@@ -285,12 +265,11 @@ export function StudentDashboard(props: Props) {
         <section className="student-badges-section" aria-labelledby="student-badges-title"><div className="student-badges-heading"><div><span className="student-overline">{ar ? "إنجازاتك" : "ACHIEVEMENTS"}</span><h2 id="student-badges-title">{labels.badges}</h2></div></div>
           <div className="student-badges-empty"><span className="student-badges-empty-icon"><Icon name="star" size={18} /></span><p>{ar ? "الشارات غير متاحة بعد؛ لا توجد سجلات شارات فعلية لعرضها." : "Badges are not available yet; there are no persisted badge records to show."}</p></div>
         </section>
+        <section className="student-offers-section" aria-labelledby="student-offers-title"><div className="student-badges-heading"><div><span className="student-overline">{ar ? "المتاح فعليًا" : "CURRENTLY AVAILABLE"}</span><h2 id="student-offers-title">{ar ? "العروض" : "Offers"}</h2></div></div><div className="student-offers-empty"><p>{ar ? "لا توجد عروض منشورة في هذه اللوحة حاليًا؛ لن نعرض خصومات أو عروضًا تجريبية." : "No offers are published in this dashboard yet; sample discounts are not shown."}</p><Link href="/opportunities">{ar ? "استعرض الفرص المنشورة" : "Browse published opportunities"}<Icon name="arrow" size={13} /></Link></div></section>
         <section className="student-privacy-note"><Icon name="heart" size={15} /><p>{ar ? "بياناتك التعليمية خاصة بحسابك وتخضع لصلاحيات المنصة." : "Your learning records are private to your account and protected by platform access rules."}</p></section>
       </aside>
 
-      {profileModalOpen && <div className="student-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setProfileModalOpen(false); }}><section className="student-profile-modal" role="dialog" aria-modal="true" aria-labelledby="student-profile-modal-title"><div className="student-modal-heading"><div><span className="student-overline">{ar ? "حسابك" : "YOUR ACCOUNT"}</span><h2 id="student-profile-modal-title">{ar ? "تعديل الملف الشخصي" : "Edit profile"}</h2></div><button type="button" className="student-icon-button" aria-label={ar ? "إغلاق" : "Close"} onClick={() => setProfileModalOpen(false)}><Icon name="close" size={17} /></button></div>
-        <form action={saveProfile} className="student-profile-form"><label><span>{ar ? "الاسم الظاهر" : "Display name"}</span><input name="display_name" defaultValue={displayName} maxLength={80} required autoComplete="name" /></label><label><span>{ar ? "البريد الإلكتروني" : "Email"}</span><input value={email} readOnly dir="ltr" /></label><label><span>{ar ? "لغة الواجهة" : "Interface language"}</span><select name="preferred_language" defaultValue={locale}><option value="ar">العربية</option><option value="en">English</option></select></label>{profileError && <p className="student-form-error" role="alert">{profileError}</p>}{profileSaved && <p className="student-form-success" role="status">{ar ? "تم حفظ الملف." : "Profile saved."}</p>}<div className="student-modal-actions"><button type="button" className="student-outline-button" onClick={() => setProfileModalOpen(false)}>{ar ? "إلغاء" : "Cancel"}</button><button type="submit" className="student-primary-button" disabled={pending}>{pending ? (ar ? "جارٍ الحفظ..." : "Saving...") : (ar ? "حفظ التغييرات" : "Save changes")}</button></div></form>
-      </section></div>}
+      <DashboardScrollButtons locale={locale} />
     </div>
   );
 }
