@@ -1,5 +1,5 @@
+import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { SITE_URL } from "@/lib/seo";
 
 function privateRedirect(path: string) {
@@ -14,11 +14,32 @@ export async function GET(request: NextRequest) {
     return privateRedirect("/login?error=confirmation");
   }
 
-  const supabase = await createClient();
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!supabaseUrl || !supabaseKey) {
+    return privateRedirect("/login?error=configuration");
+  }
+
+  const response = privateRedirect("/dashboard");
+  const supabase = createServerClient(supabaseUrl, supabaseKey, {
+    cookieOptions: { sameSite: "none", secure: true },
+    cookies: {
+      getAll() {
+        return request.cookies.getAll();
+      },
+      setAll(cookiesToSet) {
+        cookiesToSet.forEach(({ name, value, options }) => {
+          request.cookies.set(name, value);
+          response.cookies.set(name, value, { ...options, sameSite: "none", secure: true });
+        });
+      }
+    }
+  });
+
   const { error } = await supabase.auth.exchangeCodeForSession(code);
   if (error) {
     return privateRedirect("/login?error=confirmation");
   }
 
-  return privateRedirect("/dashboard");
+  return response;
 }

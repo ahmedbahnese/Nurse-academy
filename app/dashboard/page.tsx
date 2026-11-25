@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import type { ManagedCourse } from "@/lib/supabase/types";
-import { signOutAction } from "@/app/auth/actions";
 import { StudentDashboard } from "@/components/student-dashboard";
+import { InstructorDashboard, type InstructorDashboardCourse } from "@/components/instructor-dashboard";
 import { createSeoMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = createSeoMetadata({
-  title: "لوحة الطالب",
-  description: "لوحة تعلم خاصة تعرض الدورات والتقدم المسجلين لحساب الطالب الحالي.",
+  title: "لوحة الحساب",
+  description: "مساحة حساب خاصة تعرض أدوات وبيانات المستخدم المصرح بها فقط.",
   path: "/dashboard",
   index: false,
   follow: false
@@ -130,21 +130,43 @@ async function loadStudentDashboard(userId: string) {
   };
 }
 
+async function loadInstructorDashboard(userId: string) {
+  const supabase = await createClient();
+  const { data: assignmentRows, error: assignmentError } = await supabase
+    .from("course_teachers")
+    .select("course_id")
+    .eq("teacher_id", userId)
+    .limit(500);
+
+  if (assignmentError) return { courses: [] as InstructorDashboardCourse[], loadError: true };
+  const courseIds = [...new Set((assignmentRows ?? []).map((row) => row.course_id as string))];
+  if (courseIds.length === 0) return { courses: [] as InstructorDashboardCourse[], loadError: false };
+
+  const { data: courseRows, error: courseError } = await supabase
+    .from("courses")
+    .select("id,title_ar,title_en,slug,category_ar,category_en,level_ar,level_en,status,updated_at")
+    .in("id", courseIds)
+    .order("updated_at", { ascending: false })
+    .limit(500);
+
+  return {
+    courses: (courseRows ?? []) as InstructorDashboardCourse[],
+    loadError: Boolean(courseError)
+  };
+}
+
 export default async function DashboardPage() {
   const user = await requireUser();
+  if (user.roles.includes("admin")) redirect("/admin");
+  if (user.roles.includes("teacher")) {
+    const data = await loadInstructorDashboard(user.id);
+    return <InstructorDashboard userId={user.id} email={user.email} displayName={user.displayName} locale={user.preferredLanguage} {...data} />;
+  }
+
   if (user.roles.includes("student")) {
     const data = await loadStudentDashboard(user.id);
     return <StudentDashboard userId={user.id} email={user.email} displayName={user.displayName} locale={user.preferredLanguage} {...data} />;
   }
 
-  // Preserve the existing instructor-only account view outside the student-dashboard redesign scope.
-  const supabase = await createClient();
-  const { data: assignments } = await supabase.from("course_teachers").select("course_id").eq("teacher_id", user.id).limit(500);
-  const ids = (assignments ?? []).map((row) => row.course_id);
-  const { data: assignedCourses } = ids.length
-    ? await supabase.from("courses").select("id,title_ar,title_en,slug,status").in("id", ids).order("updated_at", { ascending: false }).limit(500)
-    : { data: [] as Pick<ManagedCourse, "id" | "title_ar" | "title_en" | "slug" | "status">[] };
-  const name = user.displayName || user.email.split("@")[0];
-  const en = user.preferredLanguage === "en";
-  return <div className="learning-dashboard" dir={en ? "ltr" : "rtl"}><aside className="learning-sidebar"><Link href="/" className="learning-brand"><span className="learning-brand-mark" aria-hidden="true">N</span><span><strong>Nurse Academy</strong><small>LEARN · CARE · EXCEL</small></span></Link><p className="learning-nav-label">{en ? "LEARNING SPACE" : "مساحة التعلم"}</p><nav className="learning-nav"><Link href="/dashboard" aria-current="page">▦ {en ? "Overview" : "نظرة عامة"}</Link><Link href="/catalog">▤ {en ? "Course catalog" : "كتالوج الدورات"}</Link>{user.roles.includes("admin") && <Link href="/admin">⚙ {en ? "Administration" : "الإدارة"}</Link>}</nav><div className="learning-sidebar-bottom"><span className="learning-avatar" aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span><span className="learning-user-mini"><strong>{name}</strong><small>{en ? "Instructor" : "مدرس"}</small></span><form action={signOutAction}><button type="submit" className="icon-button" aria-label={en ? "Sign out" : "تسجيل الخروج"}>↗</button></form></div></aside><div className="learning-main"><header className="learning-topbar"><span>{user.email}</span><Link className="button button-secondary button-small" href="/catalog">{en ? "Explore courses" : "استكشف الدورات"}</Link></header><section className="learning-welcome"><div><span className="learning-overline">NURSE ACADEMY · LEARN. CARE. EXCEL.</span><h1>{en ? `Welcome back, ${name}` : `مرحبًا بعودتك، ${name}`}</h1><p>{en ? "Your instructor workspace" : "مساحة المدرس الخاصة بك"}</p></div><div className="learning-welcome-icon" aria-hidden="true">✚</div></section><section className="learning-course-column"><div className="learning-section-heading"><h2>{en ? "Courses assigned to you" : "الدورات المسندة إليك"}</h2><span className="learning-count">{assignedCourses?.length ?? 0}</span></div>{assignedCourses?.length ? <div className="learning-course-list">{assignedCourses.map((course) => <article className="learning-course-card" key={course.id}><span className="learning-course-icon" aria-hidden="true">✚</span><div className="learning-course-copy"><h3>{en ? course.title_en : course.title_ar}</h3><p>{en ? course.title_ar : course.title_en}</p></div></article>)}</div> : <div className="learning-state"><h3>{en ? "No assigned courses yet" : "لا توجد دورات مسندة بعد"}</h3><p>{en ? "Courses assigned to your instructor account will appear here." : "ستظهر هنا الدورات التي يسندها المدير إلى حسابك كمدرس."}</p></div>}</section></div></div>;
+  redirect("/");
 }

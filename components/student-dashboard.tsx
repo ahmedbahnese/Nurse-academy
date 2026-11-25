@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
+import { AccountAvatar } from "@/components/account-avatar";
 import { signOutAction } from "@/app/auth/actions";
 import { saveStudentProfileAction, updateStudentLanguageAction } from "@/app/dashboard/actions";
 import { useLanguage } from "@/components/language-provider";
@@ -205,7 +206,8 @@ export function StudentDashboard(props: Props) {
           <Link href="/catalog"><Icon name="book" />{labels.courses}</Link>
           <a href="#student-progress"><Icon name="chart" />{labels.progress}</a>
           <span className="student-nav-disabled" aria-disabled="true" title={ar ? "لا يوجد نظام رسائل في المنصة حاليًا" : "Messaging is not available in the current platform schema"}><Icon name="message" />{labels.messages}<small>{ar ? "غير متاح" : "Unavailable"}</small></span>
-          <a href="#student-profile"><Icon name="settings" />{labels.settings}</a>
+          <Link href="/account/settings"><Icon name="settings" />{labels.settings}</Link>
+          <Link href="/nurse-ai"><Icon name="life" />Nurse AI</Link>
         </nav>
         <Link href="/dashboard/support" className="student-support-card">
           <span className="student-support-art" aria-hidden="true"><i /><b /><em><Icon name="life" size={19} /></em></span>
@@ -213,7 +215,7 @@ export function StudentDashboard(props: Props) {
           <Icon name="arrow" size={16} />
         </Link>
         <div className="student-sidebar-footer">
-          <span className="student-avatar student-avatar-small" aria-hidden="true">{safeName.slice(0, 1).toLocaleUpperCase(ar ? "ar" : "en")}</span>
+          <AccountAvatar userId={userId} name={safeName} className="student-avatar student-avatar-small" />
           <span className="student-mini-profile"><strong>{safeName}</strong><small>{ar ? "طالب" : "Student"}</small></span>
           <form action={signOutAction}><button type="submit" className="student-icon-button" aria-label={ar ? "تسجيل الخروج" : "Sign out"} title={ar ? "تسجيل الخروج" : "Sign out"}><Icon name="logout" size={17} /></button></form>
         </div>
@@ -230,7 +232,7 @@ export function StudentDashboard(props: Props) {
             <button className="student-language" type="button" onClick={toggleLanguage} disabled={languagePending} aria-label={ar ? "Switch language to English" : "تغيير اللغة إلى العربية"}><Icon name="globe" size={16} /><span>{ar ? "العربية" : "English"}</span><small aria-hidden="true">⌄</small></button>
             <span className="student-notifications" aria-disabled="true" title={ar ? "لا توجد خدمة إشعارات مفعلة حاليًا" : "Notifications are not available in the current platform schema"}><Icon name="bell" size={19} /></span>
             <div className="student-profile-menu-wrap">
-              <button className="student-avatar student-avatar-top" type="button" aria-haspopup="menu" aria-expanded={profileMenuOpen} aria-label={ar ? "قائمة الملف الشخصي" : "Profile menu"} onClick={() => setProfileMenuOpen((open) => !open)}>{safeName.slice(0, 1).toLocaleUpperCase(ar ? "ar" : "en")}</button>
+              <button className="student-avatar student-avatar-top" type="button" aria-haspopup="menu" aria-expanded={profileMenuOpen} aria-label={ar ? "قائمة الملف الشخصي" : "Profile menu"} onClick={() => setProfileMenuOpen((open) => !open)}><AccountAvatar userId={userId} name={safeName} className="account-avatar-nested" /></button>
               {profileMenuOpen && <div className="student-profile-menu" role="menu"><div className="student-profile-menu-user"><strong>{safeName}</strong><span>{ar ? "طالب" : "Student"}</span></div><button type="button" role="menuitem" onClick={() => { setProfileMenuOpen(false); setProfileModalOpen(true); }}><Icon name="person" size={16} />{ar ? "ملفي الشخصي" : "My Profile"}</button><form action={signOutAction}><button type="submit" role="menuitem"><Icon name="logout" size={16} />{ar ? "تسجيل الخروج" : "Logout"}</button></form></div>}
             </div>
           </div>
@@ -276,7 +278,7 @@ export function StudentDashboard(props: Props) {
       <aside className="student-profile-column">
         <section className="student-profile-card" id="student-profile" aria-label={ar ? "الملف الشخصي والإحصاءات" : "Profile and statistics"}>
           <div className="student-profile-cover"><span className="student-cover-cross cross-one">+</span><span className="student-cover-cross cross-two">✦</span><span className="student-cover-wave" /></div>
-          <div className="student-profile-card-body"><div className="student-profile-summary"><span className="student-avatar student-avatar-large" aria-hidden="true">{safeName.slice(0, 1).toLocaleUpperCase(ar ? "ar" : "en")}</span><button type="button" className="student-edit-button" onClick={() => { setProfileError(""); setProfileSaved(false); setProfileModalOpen(true); }}>{ar ? "تعديل الملف" : "Edit Profile"}</button></div>
+          <div className="student-profile-card-body"><div className="student-profile-summary"><AccountAvatar userId={userId} name={safeName} className="student-avatar student-avatar-large" /><Link href="/account/settings" className="student-edit-button">{ar ? "إعدادات الحساب" : "Account settings"}</Link></div>
             <h2>{safeName}</h2><p className="student-profile-email" dir="ltr">{email}</p><span className="student-role-pill"><Icon name="person" size={13} />{ar ? "طالب" : "Student"}</span>
             <div className="student-profile-divider" />
             <div className="student-stats-grid" id="student-progress">
