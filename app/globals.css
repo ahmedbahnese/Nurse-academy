@@ -1041,7 +1041,7 @@ main { flex: 1; }
 @media (max-width:600px) { .nurse-ai-grid { grid-template-columns: 1fr; } .account-settings-card { padding: 16px; } }
 
 /* Administrator dashboard profile column, matching the learner dashboard system. */
-.admin-console { grid-template-columns: 226px minmax(0,1fr) 270px; gap: 14px; padding: 14px; }
+.admin-console { direction: ltr; grid-template-columns: 226px minmax(0,1fr) 270px; gap: 14px; padding: 14px; }
 .admin-console .admin-sidebar { top: 14px; height: calc(100vh - 28px); min-height: 560px; border: 1px solid #e6ebf2; border-radius: 20px; }
 .admin-console-main { width: 100%; padding: 17px 10px 35px; }
 .admin-profile-column { position: sticky; top: 14px; align-self: start; display: grid; gap: 14px; padding-top: 17px; }

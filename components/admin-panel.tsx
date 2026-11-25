@@ -24,8 +24,8 @@ export function AdminPanel({ users, courses, assignments, status = "", currentAd
   const localStatus = (value: string) => ar ? ({ draft: "مسودة", published: "منشورة", archived: "مؤرشفة" }[value] ?? value) : value;
 
   return (
-    <div className="container admin-console">
-      <aside className="admin-sidebar" aria-label={ar ? "التنقل الإداري" : "Administration navigation"}>
+    <div className="container admin-console" dir="ltr">
+      <aside className="admin-sidebar" dir={ar ? "rtl" : "ltr"} aria-label={ar ? "التنقل الإداري" : "Administration navigation"}>
         <Link href="/" className="learning-brand"><span className="learning-brand-mark" aria-hidden="true">N</span><span><strong>Nurse Academy</strong><small>LEARN · CARE · EXCEL</small></span></Link>
         <p className="learning-nav-label">{ar ? "إدارة المنصة" : "PLATFORM ADMIN"}</p>
         <nav className="learning-nav">
@@ -35,7 +35,7 @@ export function AdminPanel({ users, courses, assignments, status = "", currentAd
         </nav>
         <div className="admin-sidebar-bottom"><Link className="button button-secondary button-small" href="/account/settings">{ar ? "إعدادات الحساب" : "Account settings"}</Link><Link className="button button-secondary button-small" href="/dashboard">{ar ? "العودة إلى حسابي" : "Back to account"}</Link></div>
       </aside>
-      <div className="admin-console-main">
+      <div className="admin-console-main" dir={ar ? "rtl" : "ltr"}>
       <div className="admin-heading" id="overview"><div><p className="section-kicker">{ar ? "إدارة المنصة" : "PLATFORM ADMINISTRATION"}</p><h1 className="page-title">{copy.title}</h1><p className="page-description">{ar ? "إدارة المستخدمين والدورات الحالية." : "Manage current users and courses."}</p></div></div>
       <section className="admin-role-preview" aria-labelledby="admin-role-preview-title"><div><p className="section-kicker">{ar ? "عرض فقط — دون تغيير الهوية أو الصلاحيات" : "VIEW ONLY — IDENTITY AND PERMISSIONS UNCHANGED"}</p><h2 id="admin-role-preview-title">{ar ? "معاينة واجهات الأدوار" : "Preview role interfaces"}</h2><p>{ar ? "معاينة شكلية لا تنتحل مستخدمًا ولا تحمّل بيانات أو تنفذ إجراءات بصلاحية المدير." : "Visual-only previews do not impersonate users, load role data, or run actions with administrator privileges."}</p></div><div className="admin-role-preview-links"><Link href="/admin/preview/student">{ar ? "الطالب" : "Student"}</Link><Link href="/admin/preview/academy-manager">{ar ? "مدير الأكاديمية" : "Academy manager"}</Link><Link href="/admin/preview/academy-instructor">{ar ? "مدرس أكاديمية" : "Academy instructor"}</Link><Link href="/admin/preview/independent-instructor">{ar ? "مدرس مستقل" : "Independent instructor"}</Link></div></section>
       <div className="admin-stat-grid" aria-label={ar ? "ملخص أعداد قاعدة البيانات" : "Database count summary"}>
@@ -111,7 +111,7 @@ export function AdminPanel({ users, courses, assignments, status = "", currentAd
         </div> : <div className="empty-state">{copy.emptyCourses}</div>}
       </section>
       </div>
-      <aside className="admin-profile-column" aria-label={ar ? "الملف الشخصي للمسؤول" : "Administrator profile"}>
+      <aside className="admin-profile-column" dir={ar ? "rtl" : "ltr"} aria-label={ar ? "الملف الشخصي للمسؤول" : "Administrator profile"}>
         <section className="admin-profile-card"><AccountAvatar userId={currentAdmin.id} name={currentAdmin.displayName || currentAdmin.email} className="admin-profile-avatar" /><span className="admin-role-chip">{ar ? "مسؤول موثق" : "Verified administrator"}</span><h2>{currentAdmin.displayName || (ar ? "المسؤول" : "Administrator")}</h2><p dir="ltr">{currentAdmin.email}</p><Link href="/account/settings" className="button button-secondary button-small">{ar ? "إعدادات الحساب" : "Account settings"}</Link></section>
         <section className="admin-profile-card"><h3>{ar ? "ملخص المنصة" : "Platform summary"}</h3><dl><div><dt>{ar ? "المستخدمون المسجلون" : "Registered users"}</dt><dd>{users.length}</dd></div><div><dt>{ar ? "المدرسون المعينون" : "Assigned teachers"}</dt><dd>{teachers.length}</dd></div><div><dt>{ar ? "الدورات المنشورة" : "Published courses"}</dt><dd>{publishedCourses.length}</dd></div></dl></section>
         <section className="admin-profile-card admin-profile-shortcuts"><h3>{ar ? "إجراءات الإدارة" : "Admin shortcuts"}</h3><Link href="#users">{ar ? "إدارة المستخدمين" : "Manage users"}</Link><Link href="#courses">{ar ? "إدارة الدورات" : "Manage courses"}</Link><Link href="/dashboard">{ar ? "لوحة الحساب" : "My dashboard"}</Link></section>
