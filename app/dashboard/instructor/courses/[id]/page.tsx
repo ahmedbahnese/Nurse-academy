@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireRole } from "@/lib/auth";
+import { requireCourseManager } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createSeoMetadata } from "@/lib/seo";
 import ConfirmButton from "@/components/confirm-button";
@@ -16,7 +16,7 @@ type Lesson = { id: string; section_id: string; position: number; slug: string; 
 type Resource = { id: string; lesson_id: string; title_ar: string; title_en: string; resource_type: string; storage_path: string | null; mime_type?: string | null; byte_size?: number | null };
 
 export default async function CourseBuilderPage({ params, searchParams }: Props) {
-  const user = await requireRole("teacher");
+  const user = await requireCourseManager();
   const { id } = await params;
   const query = await searchParams;
   const supabase = await createClient();

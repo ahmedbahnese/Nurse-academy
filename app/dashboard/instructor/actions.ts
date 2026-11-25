@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { randomUUID } from "node:crypto";
-import { requireRole } from "@/lib/auth";
+import { requireCourseManager } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { sanitizeLessonHtml } from "@/lib/sanitize";
 
@@ -16,7 +16,7 @@ function position(value: string) { const parsed = Number(value); return Number.i
 function back(courseId: string, status: string): never { redirect(`/dashboard/instructor/courses/${courseId}?status=${status}`); }
 
 export async function updateInstructorCourseAction(formData: FormData) {
-  const user = await requireRole("teacher");
+  const user = await requireCourseManager();
   const courseId = text(formData, "course_id", 80);
   const status = text(formData, "status", 20);
   if (!uuid(courseId) || !["draft", "published", "archived"].includes(status)) back(courseId, "invalid");
@@ -44,7 +44,7 @@ export async function updateInstructorCourseAction(formData: FormData) {
 }
 
 export async function createSectionAction(formData: FormData) {
-  await requireRole("teacher");
+  await requireCourseManager();
   const courseId = text(formData, "course_id", 80);
   if (!uuid(courseId)) back(courseId, "invalid");
   const supabase = await createClient();
@@ -56,7 +56,7 @@ export async function createSectionAction(formData: FormData) {
 }
 
 export async function createLessonAction(formData: FormData) {
-  await requireRole("teacher");
+  await requireCourseManager();
   const courseId = text(formData, "course_id", 80);
   const sectionId = text(formData, "section_id", 80);
   const slug = text(formData, "slug", 120).toLowerCase();
@@ -72,7 +72,7 @@ export async function createLessonAction(formData: FormData) {
 }
 
 export async function updateLessonPositionAction(formData: FormData) {
-  await requireRole("teacher");
+  await requireCourseManager();
   const courseId = text(formData, "course_id", 80);
   const lessonId = text(formData, "lesson_id", 80);
   const nextPosition = position(text(formData, "position", 20));
@@ -87,7 +87,7 @@ export async function updateLessonPositionAction(formData: FormData) {
 }
 
 export async function reorderCourseLessonsAction(formData: FormData) {
-  await requireRole("teacher");
+  await requireCourseManager();
   const courseId = text(formData, "course_id", 80);
   const orderingValue = text(formData, "ordering", 200000);
   if (!uuid(courseId)) back(courseId, "invalid");
@@ -111,7 +111,7 @@ export async function reorderCourseLessonsAction(formData: FormData) {
 }
 
 export async function uploadLessonResourceAction(formData: FormData) {
-  await requireRole("teacher");
+  await requireCourseManager();
   const courseId = text(formData, "course_id", 80);
   const lessonId = text(formData, "lesson_id", 80);
   const file = formData.get("file");
@@ -139,7 +139,7 @@ export async function uploadLessonResourceAction(formData: FormData) {
 }
 
 export async function updateLessonContentAction(formData: FormData) {
-  await requireRole("teacher");
+  await requireCourseManager();
   const courseId = text(formData, "course_id", 80);
   const lessonId = text(formData, "lesson_id", 80);
   const titleAr = text(formData, "title_ar", 160);
@@ -171,7 +171,7 @@ export async function updateLessonContentAction(formData: FormData) {
 }
 
 export async function deleteLessonResourceAction(formData: FormData) {
-  await requireRole("teacher");
+  await requireCourseManager();
   const courseId = text(formData, "course_id", 80);
   const resourceId = text(formData, "resource_id", 80);
   if (!uuid(courseId) || !uuid(resourceId)) back(courseId, "invalid");
@@ -192,7 +192,7 @@ export async function deleteLessonResourceAction(formData: FormData) {
 }
 
 export async function deleteLessonAction(formData: FormData) {
-  await requireRole("teacher");
+  await requireCourseManager();
   const courseId = text(formData, "course_id", 80);
   const lessonId = text(formData, "lesson_id", 80);
   if (!uuid(courseId) || !uuid(lessonId)) back(courseId, "invalid");
@@ -213,7 +213,7 @@ export async function deleteLessonAction(formData: FormData) {
 }
 
 export async function deleteSectionAction(formData: FormData) {
-  await requireRole("teacher");
+  await requireCourseManager();
   const courseId = text(formData, "course_id", 80);
   const sectionId = text(formData, "section_id", 80);
   if (!uuid(courseId) || !uuid(sectionId)) back(courseId, "invalid");

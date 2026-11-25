@@ -34,3 +34,9 @@ export async function requireRole(role: AppRole) {
   if (!user.roles.includes(role)) redirect("/dashboard?error=unauthorized");
   return user;
 }
+
+export async function requireCourseManager() {
+  const user = await requireUser();
+  if (!user.roles.includes("admin") && !user.roles.includes("teacher")) redirect("/dashboard?error=unauthorized");
+  return user;
+}

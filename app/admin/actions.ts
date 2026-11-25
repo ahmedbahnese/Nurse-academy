@@ -36,11 +36,22 @@ function courseFields(formData: FormData) {
   return { ...fields, status: fields.status as CourseStatus };
 }
 
+async function courseHasCompletePublishedLessons(supabase: Awaited<ReturnType<typeof createClient>>, courseId: string) {
+  const { data: sections, error: sectionsError } = await supabase.from("course_sections").select("id").eq("course_id", courseId).limit(500);
+  if (sectionsError) return false;
+  const sectionIds = (sections ?? []).map((section) => section.id);
+  if (!sectionIds.length) return false;
+  const { data: lessons, error: lessonsError } = await supabase.from("course_lessons").select("title_ar,title_en,content_ar,content_en,status").in("section_id", sectionIds).limit(5000);
+  if (lessonsError || !lessons?.length) return false;
+  return lessons.every((lesson) => lesson.status === "published" && lesson.title_ar.trim() && lesson.title_en.trim() && lesson.content_ar.trim() && lesson.content_en.trim());
+}
+
 export async function createCourseAction(formData: FormData) {
   const admin = await requireRole("admin");
   const fields = courseFields(formData);
   if (!fields) redirect("/admin?status=invalid-course");
   const supabase = await createClient();
+  if (fields.status === "published") redirect("/admin?status=publish-incomplete");
   const { error } = await supabase.from("courses").insert({ ...fields, created_by: admin.id });
   if (error) redirect("/admin?status=course-error");
   revalidatePath("/admin");
@@ -54,6 +65,7 @@ export async function updateCourseAction(formData: FormData) {
   const fields = courseFields(formData);
   if (!validUuid(id) || !fields) redirect("/admin?status=invalid-course");
   const supabase = await createClient();
+  if (fields.status === "published" && !(await courseHasCompletePublishedLessons(supabase, id))) redirect("/admin?status=publish-incomplete");
   const { error } = await supabase.from("courses").update(fields).eq("id", id);
   if (error) redirect("/admin?status=course-error");
   revalidatePath("/admin");
@@ -67,6 +79,16 @@ export async function deleteCourseAction(formData: FormData) {
   const id = value(formData, "course_id");
   if (!validUuid(id)) redirect("/admin?status=invalid-course");
   const supabase = await createClient();
+  const { data: sections } = await supabase.from("course_sections").select("id").eq("course_id", id).limit(500);
+  const sectionIds = (sections ?? []).map((section) => section.id);
+  const { data: lessons } = sectionIds.length ? await supabase.from("course_lessons").select("id").in("section_id", sectionIds).limit(5000) : { data: [] as { id: string }[] };
+  const lessonIds = (lessons ?? []).map((lesson) => lesson.id);
+  const { data: resources } = lessonIds.length ? await supabase.from("lesson_resources").select("storage_path").in("lesson_id", lessonIds).limit(5000) : { data: [] as { storage_path: string | null }[] };
+  const storagePaths = (resources ?? []).flatMap((resource) => resource.storage_path ? [resource.storage_path] : []);
+  if (storagePaths.length) {
+    const { error: storageError } = await supabase.storage.from("course-resources").remove(storagePaths);
+    if (storageError) redirect("/admin?status=course-error");
+  }
   const { error } = await supabase.from("courses").delete().eq("id", id);
   if (error) redirect("/admin?status=course-error");
   revalidatePath("/admin");
