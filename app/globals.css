@@ -85,6 +85,15 @@ main { flex: 1; }
 .builder-header p, .builder-panel-heading p { margin: 0; color: var(--muted); line-height: 1.8; }
 .builder-panel { margin-top: 22px; padding: 24px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-card); }
 .builder-panel h2 { margin: 0 0 18px; color: var(--navy); }
+.course-ordering { margin: 0 0 20px; padding: 16px; border: 1px solid var(--soft-lavender); border-radius: var(--radius-md); background: var(--pastel-lavender); }
+.course-ordering-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.course-ordering-header h3 { margin: 0 0 4px; color: var(--deep-purple); font-size: 16px; }
+.course-ordering-header p { margin: 0; color: var(--muted); font-size: 12px; }
+.course-ordering-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.course-ordering-section { min-height: 108px; padding: 12px; border: 1px dashed #cbbbe4; border-radius: 12px; background: var(--white); }
+.course-ordering-section h4 { margin: 0 0 8px; color: var(--navy); font-size: 13px; }
+.course-ordering-lesson { display: flex; align-items: center; gap: 8px; margin-top: 6px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 9px; color: var(--ink); background: var(--soft-lavender); cursor: grab; font-size: 12px; }
+.course-ordering-lesson:active { cursor: grabbing; opacity: .65; }
 .builder-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .builder-form label, .inline-form label { display: grid; gap: 6px; color: var(--navy); font-size: 12px; font-weight: 800; }
 .builder-form textarea, .builder-form input, .builder-form select, .inline-form input, .builder-position input { width: 100%; border: 1px solid var(--line); border-radius: 11px; padding: 10px 12px; color: var(--ink); background: #fff; }
@@ -134,7 +143,7 @@ main { flex: 1; }
 .resource-manager-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--pastel-lavender); }
 .resource-manager-item div { display: grid; gap: 4px; min-width: 0; }
 .resource-manager-item small { color: var(--muted); font-size: 11px; }
-@media (max-width: 760px) { .platform-card-grid, .builder-form { grid-template-columns: 1fr; } .platform-admin-header, .builder-header, .builder-panel-heading, .builder-section-heading { flex-direction: column; } .builder-form button { grid-column: auto; } .inline-form, .builder-lesson, .builder-upload-form, .builder-heading-actions { align-items: stretch; flex-direction: column; } .inline-form input, .builder-upload-form label, .builder-upload-form input[type="file"] { width: 100%; } .builder-position { align-items: stretch; } .builder-position label { width: 100%; } .builder-lesson-actions { justify-content: stretch; } .builder-lesson-actions > *, .builder-lesson-actions form, .builder-lesson-actions a { width: 100%; } .resource-manager-item { align-items: stretch; flex-direction: column; } .editor-save-form { align-items: stretch; flex-direction: column; } .certificate-form > div { flex-direction: column; } .certificate-form input { min-height: 44px; } }
+@media (max-width: 760px) { .platform-card-grid, .builder-form, .course-ordering-grid { grid-template-columns: 1fr; } .platform-admin-header, .builder-header, .builder-panel-heading, .builder-section-heading, .course-ordering-header { flex-direction: column; align-items: stretch; } .builder-form button { grid-column: auto; } .inline-form, .builder-lesson, .builder-upload-form, .builder-heading-actions { align-items: stretch; flex-direction: column; } .inline-form input, .builder-upload-form label, .builder-upload-form input[type="file"] { width: 100%; } .builder-position { align-items: stretch; } .builder-position label { width: 100%; } .builder-lesson-actions { justify-content: stretch; } .builder-lesson-actions > *, .builder-lesson-actions form, .builder-lesson-actions a { width: 100%; } .resource-manager-item { align-items: stretch; flex-direction: column; } .editor-save-form { align-items: stretch; flex-direction: column; } .certificate-form > div { flex-direction: column; } .certificate-form input { min-height: 44px; } }
 
 .site-header { position: sticky; top: 0; z-index: 30; border-bottom: 1px solid rgba(220, 228, 236, .85); background: rgba(255, 255, 255, .92); backdrop-filter: blur(14px); }
 .header-inner { min-height: 78px; display: flex; align-items: center; justify-content: space-between; gap: 22px; }

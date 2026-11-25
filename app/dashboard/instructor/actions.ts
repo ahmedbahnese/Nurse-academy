@@ -86,6 +86,30 @@ export async function updateLessonPositionAction(formData: FormData) {
   back(courseId, "lesson-reordered");
 }
 
+export async function reorderCourseLessonsAction(formData: FormData) {
+  await requireRole("teacher");
+  const courseId = text(formData, "course_id", 80);
+  const orderingValue = text(formData, "ordering", 200000);
+  if (!uuid(courseId)) back(courseId, "invalid");
+  let ordering: Array<{ sectionId: string; lessonIds: string[] }> = [];
+  try { ordering = JSON.parse(orderingValue); } catch { back(courseId, "ordering-invalid"); }
+  if (!Array.isArray(ordering) || ordering.some((item) => !uuid(item.sectionId) || !Array.isArray(item.lessonIds) || item.lessonIds.some((lessonId) => !uuid(lessonId)))) back(courseId, "ordering-invalid");
+  const supabase = await createClient();
+  const { data: sections } = await supabase.from("course_sections").select("id").eq("course_id", courseId).limit(500);
+  const sectionIds = (sections ?? []).map((item) => item.id);
+  if (ordering.length !== sectionIds.length || ordering.some((item) => !sectionIds.includes(item.sectionId))) back(courseId, "ordering-invalid");
+  const { data: lessons } = sectionIds.length ? await supabase.from("course_lessons").select("id,section_id").in("section_id", sectionIds).limit(5000) : { data: [] };
+  const existingIds = (lessons ?? []).map((item) => item.id).sort();
+  const submittedIds = ordering.flatMap((item) => item.lessonIds).sort();
+  if (existingIds.length !== submittedIds.length || existingIds.some((id, index) => id !== submittedIds[index]) || new Set(submittedIds).size !== submittedIds.length) back(courseId, "ordering-invalid");
+  for (const group of ordering) for (const [index, lessonId] of group.lessonIds.entries()) {
+    const { error } = await supabase.from("course_lessons").update({ section_id: group.sectionId, position: index }).eq("id", lessonId);
+    if (error) back(courseId, "ordering-save-error");
+  }
+  revalidatePath(`/dashboard/instructor/courses/${courseId}`);
+  back(courseId, "lesson-reordered");
+}
+
 export async function uploadLessonResourceAction(formData: FormData) {
   await requireRole("teacher");
   const courseId = text(formData, "course_id", 80);
