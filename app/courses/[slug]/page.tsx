@@ -1,11 +1,9 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { breadcrumbSchema, JsonLd } from "@/components/json-ld";
-import { CourseDetailView } from "@/components/course-detail-view";
 import { ManagedCourseDetail } from "@/components/managed-course-detail";
 import { createClient } from "@/lib/supabase/server";
 import { createSeoMetadata, SITE_NAME, SITE_URL } from "@/lib/seo";
-import { courses, getCourse } from "@/lib/demo-data";
 import type { ManagedCourse } from "@/lib/supabase/types";
 
 type PageProps = { params: Promise<{ slug: string }> };
@@ -22,31 +20,14 @@ async function getPublishedCourse(slug: string) {
   return data as ManagedCourse | null;
 }
 
-export function generateStaticParams() {
-  return courses.map((course) => ({ slug: course.slug }));
-}
-
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const path = `/courses/${slug}`;
   const managed = await getPublishedCourse(slug);
-  if (managed) {
-    const title = managed.title_ar || managed.title_en;
-    const description = managed.description_ar || managed.description_en || `اكتشف تفاصيل دورة ${title} المنشورة في كتالوج Nurse Academy.`;
-    return createSeoMetadata({
-      title: `دورة تمريض: ${title}`,
-      description,
-      path,
-      keywords: ["دورة تمريض منشورة", managed.category_ar, managed.category_en].filter(Boolean),
-      openGraphType: "article"
-    });
-  }
-
-  const course = getCourse(slug);
-  if (!course) {
+  if (!managed) {
     return createSeoMetadata({
       title: "الدورة غير موجودة",
-      description: "تعذر العثور على صفحة الدورة المطلوبة في Nurse Academy. تحقق من الرابط أو عد إلى كتالوج الدورات.",
+      description: "لا يوجد سجل دورة منشور بهذا الرابط.",
       path,
       index: false,
       follow: false,
@@ -55,13 +36,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     });
   }
 
+  const title = managed.title_ar || managed.title_en;
+  const description = managed.description_ar || managed.description_en || `اكتشف تفاصيل دورة ${title} المنشورة في كتالوج Nurse Academy.`;
   return createSeoMetadata({
-    title: `معاينة دورة تمريض: ${course.title.ar}`,
-    description: `${course.description.ar} هذه صفحة توضيحية ببيانات تجريبية وليست دورة منشورة أو معتمدة.`,
+    title: `دورة تمريض: ${title}`,
+    description,
     path,
-    keywords: ["معاينة دورة تمريض", course.category.ar, "محتوى تجريبي"],
-    index: false,
-    follow: true,
+    keywords: ["دورة تمريض منشورة", managed.category_ar, managed.category_en].filter(Boolean),
     openGraphType: "article"
   });
 }
@@ -69,7 +50,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function CoursePage({ params }: PageProps) {
   const { slug } = await params;
   const managed = await getPublishedCourse(slug);
-  if (managed) {
+  if (!managed) notFound();
+  {
     const courseUrl = `${SITE_URL}/courses/${managed.slug}`;
     const courseName = managed.title_ar || managed.title_en;
     const description = managed.description_ar || managed.description_en || `دورة منشورة في كتالوج ${SITE_NAME}.`;
@@ -106,8 +88,4 @@ export default async function CoursePage({ params }: PageProps) {
       </>
     );
   }
-
-  const course = getCourse(slug);
-  if (!course) notFound();
-  return <CourseDetailView course={course} />;
 }

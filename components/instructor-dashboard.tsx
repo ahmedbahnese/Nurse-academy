@@ -165,16 +165,9 @@ export function InstructorDashboard({ userId, displayName, email, locale: initia
     tryAgain: en ? "Try again" : "إعادة المحاولة"
   };
 
-  const navigation: { label: string; icon: IconName; href?: string; disabled?: boolean }[] = [
+  const navigation: { label: string; icon: IconName; href: string }[] = [
     { label: labels.dashboard, icon: "dashboard", href: "#instructor-overview" },
     { label: labels.courses, icon: "book", href: "#instructor-courses" },
-    { label: labels.create, icon: "plus", disabled: true },
-    { label: en ? "Students" : "الطلاب", icon: "students", disabled: true },
-    { label: en ? "Assignments" : "الواجبات", icon: "assignment", disabled: true },
-    { label: en ? "Exams" : "الامتحانات", icon: "exam", disabled: true },
-    { label: en ? "Questions Bank" : "بنك الأسئلة", icon: "question", disabled: true },
-    { label: en ? "Course Analytics" : "تحليلات الدورات", icon: "chart", disabled: true },
-    { label: en ? "Messages" : "الرسائل", icon: "message", disabled: true },
     { label: labels.profile, icon: "profile", href: "#instructor-profile" },
     { label: en ? "Settings" : "الإعدادات", icon: "settings", href: "/account/settings" }
   ];
@@ -188,9 +181,7 @@ export function InstructorDashboard({ userId, displayName, email, locale: initia
         </Link>
         <p className="student-nav-label">{en ? "INSTRUCTOR WORKSPACE" : "مساحة المدرّس"}</p>
         <nav className="student-nav" aria-label={en ? "Instructor navigation" : "تنقل المدرّس"}>
-          {navigation.map((item, index) => item.disabled
-            ? <span className="student-nav-disabled instructor-nav-disabled" key={item.label} aria-disabled="true" title={unavailable}><Icon name={item.icon} />{item.label}<small><Icon name="lock" size={12} /></small></span>
-            : <Link key={item.label} href={item.href ?? "#"} aria-current={index === 0 ? "page" : undefined}><Icon name={item.icon} />{item.label}</Link>)}
+          {navigation.map((item, index) => <Link key={item.label} href={item.href} aria-current={index === 0 ? "page" : undefined}><Icon name={item.icon} />{item.label}</Link>)}
         </nav>
         <div className="student-sidebar-footer">
           <AccountAvatar userId={userId} name={name} className="student-avatar student-avatar-small" />
@@ -205,7 +196,6 @@ export function InstructorDashboard({ userId, displayName, email, locale: initia
           <label className="student-search instructor-search"><Icon name="search" size={18} /><span className="sr-only">{labels.search}</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={labels.search} /></label>
           <div className="student-top-actions">
             <button className="student-language" type="button" onClick={toggleLanguage} disabled={languagePending} aria-label={en ? "التغيير إلى العربية" : "Switch language to English"}><Icon name="globe" size={16} /><span>{en ? "English" : "العربية"}</span><small aria-hidden="true">⌄</small></button>
-            <span className="student-notifications" aria-disabled="true" title={en ? "Notifications are unavailable in the current schema" : "لا توجد خدمة إشعارات في المخطط الحالي"}><Icon name="bell" size={19} /></span>
             <div className="student-profile-menu-wrap">
               <button className="student-avatar student-avatar-top" type="button" aria-haspopup="menu" aria-expanded={profileMenuOpen} aria-label={en ? "Profile menu" : "قائمة الملف الشخصي"} onClick={() => setProfileMenuOpen((open) => !open)}><AccountAvatar userId={userId} name={name} className="account-avatar-nested" /></button>
               {profileMenuOpen && <div className="student-profile-menu" role="menu"><div className="student-profile-menu-user"><strong>{name}</strong><span>{en ? "Instructor" : "مدرّس"}</span></div><button type="button" role="menuitem" onClick={() => { setProfileMenuOpen(false); setProfileModalOpen(true); }}><Icon name="profile" size={16} />{labels.profile}</button><form action={signOutAction}><button type="submit" role="menuitem"><Icon name="logout" size={16} />{en ? "Sign out" : "تسجيل الخروج"}</button></form></div>}
@@ -215,7 +205,7 @@ export function InstructorDashboard({ userId, displayName, email, locale: initia
 
         <h1 className="student-page-title">{labels.dashboard}</h1>
         <section className="student-hero instructor-hero" id="instructor-overview">
-          <div className="student-hero-copy"><span className="student-eyebrow">{en ? "TEACH · GUIDE · GROW" : "علّم · وجّه · طوّر"}</span><h2>{en ? `Welcome back, ${name}` : `أهلًا بعودتك، ${name}`}</h2><p>{en ? "Your assigned courses and teaching workspace, in one place." : "دوراتك المسندة ومساحة عملك التعليمية في مكان واحد."}</p><div className="instructor-hero-actions"><a href="#instructor-courses" className="student-primary-button">{labels.courses}<Icon name="arrow" size={16} /></a><button type="button" className="student-outline-button" disabled title={unavailable}><Icon name="lock" size={15} />{labels.create}</button></div></div>
+          <div className="student-hero-copy"><span className="student-eyebrow">{en ? "TEACH · GUIDE · GROW" : "علّم · وجّه · طوّر"}</span><h2>{en ? `Welcome back, ${name}` : `أهلًا بعودتك، ${name}`}</h2><p>{en ? "Your assigned courses and teaching workspace, in one place." : "دوراتك المسندة ومساحة عملك التعليمية في مكان واحد."}</p><div className="instructor-hero-actions"><a href="#instructor-courses" className="student-primary-button">{labels.courses}<Icon name="arrow" size={16} /></a></div></div>
           <div className="student-hero-art" aria-hidden="true"><div className="student-art-orbit" /><div className="student-art-book"><span /><span /><span /></div><div className="student-art-pencil" /><div className="student-art-plus">+</div><div className="student-art-spark">✦</div></div>
         </section>
 

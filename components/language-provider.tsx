@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import type { Locale } from "@/lib/demo-data";
+type Locale = "ar" | "en";
 
 type LanguageContextValue = {
   locale: Locale;

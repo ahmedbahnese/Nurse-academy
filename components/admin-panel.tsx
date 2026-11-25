@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useId } from "react";
+import { AccountAvatar } from "@/components/account-avatar";
 import { useLanguage } from "@/components/language-provider";
 import { createCourseAction, deleteCourseAction, saveCourseTeachersAction, updateCourseAction, updateUserRoleAction } from "@/app/admin/actions";
 import type { AdminUser, ManagedCourse } from "@/lib/supabase/types";
 
 type Assignment = { course_id: string; teacher_id: string };
 
-export function AdminPanel({ users, courses, assignments, status = "" }: { users: AdminUser[]; courses: ManagedCourse[]; assignments: Assignment[]; status?: string }) {
+export function AdminPanel({ users, courses, assignments, status = "", currentAdmin }: { users: AdminUser[]; courses: ManagedCourse[]; assignments: Assignment[]; status?: string; currentAdmin: { id: string; email: string; displayName: string } }) {
   const { locale } = useLanguage();
   const ar = locale === "ar";
   const copy = ar
@@ -110,6 +111,11 @@ export function AdminPanel({ users, courses, assignments, status = "" }: { users
         </div> : <div className="empty-state">{copy.emptyCourses}</div>}
       </section>
       </div>
+      <aside className="admin-profile-column" aria-label={ar ? "الملف الشخصي للمسؤول" : "Administrator profile"}>
+        <section className="admin-profile-card"><AccountAvatar userId={currentAdmin.id} name={currentAdmin.displayName || currentAdmin.email} className="admin-profile-avatar" /><span className="admin-role-chip">{ar ? "مسؤول موثق" : "Verified administrator"}</span><h2>{currentAdmin.displayName || (ar ? "المسؤول" : "Administrator")}</h2><p dir="ltr">{currentAdmin.email}</p><Link href="/account/settings" className="button button-secondary button-small">{ar ? "إعدادات الحساب" : "Account settings"}</Link></section>
+        <section className="admin-profile-card"><h3>{ar ? "ملخص المنصة" : "Platform summary"}</h3><dl><div><dt>{ar ? "المستخدمون المسجلون" : "Registered users"}</dt><dd>{users.length}</dd></div><div><dt>{ar ? "المدرسون المعينون" : "Assigned teachers"}</dt><dd>{teachers.length}</dd></div><div><dt>{ar ? "الدورات المنشورة" : "Published courses"}</dt><dd>{publishedCourses.length}</dd></div></dl></section>
+        <section className="admin-profile-card admin-profile-shortcuts"><h3>{ar ? "إجراءات الإدارة" : "Admin shortcuts"}</h3><Link href="#users">{ar ? "إدارة المستخدمين" : "Manage users"}</Link><Link href="#courses">{ar ? "إدارة الدورات" : "Manage courses"}</Link><Link href="/dashboard">{ar ? "لوحة الحساب" : "My dashboard"}</Link></section>
+      </aside>
     </div>
   );
 }

@@ -36,7 +36,7 @@ async function loadStudentDashboard(userId: string) {
   const enrollments = (enrollmentRows ?? []) as Enrollment[];
   const courseIds = [...new Set(enrollments.map((record) => record.course_id))];
   if (enrollmentError || courseIds.length === 0) {
-    return { courses: [], completedLessons: 0, loadError: Boolean(enrollmentError) };
+    return { courses: [], loadError: Boolean(enrollmentError) };
   }
 
   const [{ data: courseRows, error: courseError }, { data: sectionRows, error: sectionError }] = await Promise.all([
@@ -125,7 +125,6 @@ async function loadStudentDashboard(userId: string) {
 
   return {
     courses: cards,
-    completedLessons: completedLessonIds.size,
     loadError: Boolean(courseError || sectionError || detailError)
   };
 }

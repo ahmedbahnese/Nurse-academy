@@ -31,7 +31,6 @@ type Props = {
   locale: Locale;
   courses: DashboardCourse[];
   loadError: boolean;
-  completedLessons: number;
 };
 type CourseTab = "all" | "progress" | "completed" | "favorites";
 type SortOrder = "progress-desc" | "progress-asc" | "newest" | "title";
@@ -69,7 +68,7 @@ function displayDate(value: string, locale: Locale) {
 }
 
 export function StudentDashboard(props: Props) {
-  const { userId, email, displayName, locale: initialLocale, courses, loadError, completedLessons } = props;
+  const { userId, email, displayName, locale: initialLocale, courses, loadError } = props;
   const { setLocale } = useLanguage();
   const router = useRouter();
   const [locale, setLocalLocale] = useState<Locale>(initialLocale);
@@ -125,13 +124,6 @@ export function StudentDashboard(props: Props) {
     });
     return items;
   }, [ar, courses, favorites, sort, tab]);
-
-  const earnedBadges = useMemo(() => {
-    const list: { id: string; title: string; subtitle: string; icon: IconName; tone: string }[] = [];
-    if (completedLessons > 0) list.push({ id: "first-lesson", title: ar ? "أول إنجاز" : "First lesson", subtitle: ar ? "أكملت درسًا" : "A lesson completed", icon: "check", tone: "mint" });
-    if (courses.some((course) => course.status === "completed")) list.push({ id: "course-finish", title: ar ? "إتمام دورة" : "Course finisher", subtitle: ar ? "أنهيت دورة مسجلًا بها" : "Completed an enrolled course", icon: "certificate", tone: "gold" });
-    return list;
-  }, [ar, completedLessons, courses]);
 
   function toggleLanguage() {
     const next: Locale = ar ? "en" : "ar";
@@ -207,7 +199,6 @@ export function StudentDashboard(props: Props) {
           <Link href="/opportunities"><Icon name="star" />{ar ? "الفرص والمنح" : "Opportunities"}</Link>
           <Link href="/certificates/verify"><Icon name="certificate" />{ar ? "تحقق من شهادة" : "Verify certificate"}</Link>
           <a href="#student-progress"><Icon name="chart" />{labels.progress}</a>
-          <span className="student-nav-disabled" aria-disabled="true" title={ar ? "لا يوجد نظام رسائل في المنصة حاليًا" : "Messaging is not available in the current platform schema"}><Icon name="message" />{labels.messages}<small>{ar ? "غير متاح" : "Unavailable"}</small></span>
           <Link href="/account/settings"><Icon name="settings" />{labels.settings}</Link>
           <Link href="/nurse-ai"><Icon name="life" />Nurse AI</Link>
         </nav>
@@ -232,7 +223,6 @@ export function StudentDashboard(props: Props) {
           </form>
           <div className="student-top-actions">
             <button className="student-language" type="button" onClick={toggleLanguage} disabled={languagePending} aria-label={ar ? "Switch language to English" : "تغيير اللغة إلى العربية"}><Icon name="globe" size={16} /><span>{ar ? "العربية" : "English"}</span><small aria-hidden="true">⌄</small></button>
-            <span className="student-notifications" aria-disabled="true" title={ar ? "لا توجد خدمة إشعارات مفعلة حاليًا" : "Notifications are not available in the current platform schema"}><Icon name="bell" size={19} /></span>
             <div className="student-profile-menu-wrap">
               <button className="student-avatar student-avatar-top" type="button" aria-haspopup="menu" aria-expanded={profileMenuOpen} aria-label={ar ? "قائمة الملف الشخصي" : "Profile menu"} onClick={() => setProfileMenuOpen((open) => !open)}><AccountAvatar userId={userId} name={safeName} className="account-avatar-nested" /></button>
               {profileMenuOpen && <div className="student-profile-menu" role="menu"><div className="student-profile-menu-user"><strong>{safeName}</strong><span>{ar ? "طالب" : "Student"}</span></div><button type="button" role="menuitem" onClick={() => { setProfileMenuOpen(false); setProfileModalOpen(true); }}><Icon name="person" size={16} />{ar ? "ملفي الشخصي" : "My Profile"}</button><form action={signOutAction}><button type="submit" role="menuitem"><Icon name="logout" size={16} />{ar ? "تسجيل الخروج" : "Logout"}</button></form></div>}
@@ -292,8 +282,8 @@ export function StudentDashboard(props: Props) {
           </div>
         </section>
 
-        <section className="student-badges-section" aria-labelledby="student-badges-title"><div className="student-badges-heading"><div><span className="student-overline">{ar ? "إنجازاتك" : "ACHIEVEMENTS"}</span><h2 id="student-badges-title">{labels.badges}</h2></div>{earnedBadges.length > 0 && <span className="student-badges-count">{earnedBadges.length}</span>}</div>
-          {earnedBadges.length ? <div className="student-badges-card">{earnedBadges.map((badge) => <article className="student-badge-item" key={badge.id}><span className={`student-badge-icon student-badge-${badge.tone}`}><Icon name={badge.icon} size={18} /></span><strong>{badge.title}</strong><small>{badge.subtitle}</small></article>)}</div> : <div className="student-badges-empty"><span className="student-badges-empty-icon"><Icon name="star" size={18} /></span><p>{ar ? "ستظهر إنجازاتك هنا بعد إكمال درس أو دورة مسجل بها." : "Achievements appear here after you complete an enrolled lesson or course."}</p></div>}
+        <section className="student-badges-section" aria-labelledby="student-badges-title"><div className="student-badges-heading"><div><span className="student-overline">{ar ? "إنجازاتك" : "ACHIEVEMENTS"}</span><h2 id="student-badges-title">{labels.badges}</h2></div></div>
+          <div className="student-badges-empty"><span className="student-badges-empty-icon"><Icon name="star" size={18} /></span><p>{ar ? "الشارات غير متاحة بعد؛ لا توجد سجلات شارات فعلية لعرضها." : "Badges are not available yet; there are no persisted badge records to show."}</p></div>
         </section>
         <section className="student-privacy-note"><Icon name="heart" size={15} /><p>{ar ? "بياناتك التعليمية خاصة بحسابك وتخضع لصلاحيات المنصة." : "Your learning records are private to your account and protected by platform access rules."}</p></section>
       </aside>

@@ -5,21 +5,13 @@ import { createSeoMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = createSeoMetadata({
   title: "أكاديميات التمريض والتعليم الصحي",
-  description: "تصفح صفحات توضيحية للأكاديميات في سوق Nurse Academy. الملفات المعروضة نماذج تجريبية وليست جهات تعليمية حقيقية أو معتمدة.",
+  description: "دليل ملفات الأكاديميات العامة المنشورة في Nurse Academy.",
   path: "/academies",
-  keywords: ["أكاديميات تمريض", "التعليم الصحي", "ملفات تجريبية"],
+  keywords: ["أكاديميات تمريض", "التعليم الصحي"],
   index: false,
   follow: true
 });
 
 export default function AcademiesPage() {
-  return (
-    <>
-      <PageHero
-        title={{ ar: "الأكاديميات", en: "Academies" }}
-        description={{ ar: "صفحات تجريبية توضّح كيف يمكن للأكاديميات عرض هويتها ودوراتها التعليمية.", en: "Sample profiles demonstrating how academies could present their identity and courses." }}
-      />
-      <AcademiesDirectory />
-    </>
-  );
+  return <><PageHero title={{ ar: "الأكاديميات", en: "Academies" }} description={{ ar: "يعرض هذا الدليل ملفات الأكاديميات العامة المنشورة والمصرح بها فقط.", en: "This directory shows only published and authorized public academy profiles." }} /><AcademiesDirectory /></>;
 }

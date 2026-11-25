@@ -15,7 +15,7 @@ export const metadata: Metadata = createSeoMetadata({
 export const dynamic = "force-dynamic";
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
-  await requireRole("admin");
+  const currentUser = await requireRole("admin");
   const supabase = await createClient();
   const [{ data: profiles }, { data: roles }, { data: courses }, { data: assignments }] = await Promise.all([
     supabase.from("profiles").select("id,email,display_name,preferred_language,created_at").order("created_at", { ascending: false }),
@@ -28,5 +28,5 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const users = (profiles ?? []).map((profile) => ({ ...profile, roles: roleMap.get(profile.id) ?? [] })) as AdminUser[];
   const params = await searchParams;
 
-  return <section className="section admin-page"><AdminPanel users={users} courses={(courses ?? []) as ManagedCourse[]} assignments={assignments ?? []} status={params.status} /></section>;
+  return <section className="section admin-page"><AdminPanel users={users} courses={(courses ?? []) as ManagedCourse[]} assignments={assignments ?? []} status={params.status} currentAdmin={{ id: currentUser.id, email: currentUser.email, displayName: currentUser.displayName }} /></section>;
 }

@@ -1,17 +1,12 @@
-import { HomeContent } from "@/components/home-content";
-import { createClient } from "@/lib/supabase/server";
-import type { ManagedCourse } from "@/lib/supabase/types";
+import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("courses")
-    .select("id,title_ar,title_en,slug,description_ar,description_en,category_ar,category_en,level_ar,level_en,status,created_at,updated_at")
-    .eq("status", "published")
-    .order("created_at", { ascending: false })
-    .limit(3);
-
-  return <HomeContent managedCourses={(data ?? []) as ManagedCourse[]} coursesLoadError={Boolean(error)} />;
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  if (user.roles.includes("admin")) redirect("/admin");
+  if (user.roles.includes("teacher") || user.roles.includes("student")) redirect("/dashboard");
+  redirect("/login?error=unauthorized");
 }

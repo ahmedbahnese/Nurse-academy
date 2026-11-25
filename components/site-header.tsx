@@ -9,8 +9,8 @@ export function SiteHeader() {
   const pathname = usePathname();
   const { locale, toggleLocale } = useLanguage();
   const copy = locale === "ar"
-    ? { catalog: "الدورات", academies: "الأكاديميات", instructors: "المدرسون", join: "انضم كمدرس", account: "حسابي / الدخول", cta: "استكشف السوق", lang: "English" }
-    : { catalog: "Courses", academies: "Academies", instructors: "Instructors", join: "Teach with us", account: "Account / Sign in", cta: "Explore marketplace", lang: "العربية" };
+    ? { catalog: "الدورات", academies: "الأكاديميات", instructors: "المدرسون", account: "حسابي / الدخول", cta: "الدورات المنشورة", lang: "English" }
+    : { catalog: "Courses", academies: "Academies", instructors: "Instructors", account: "Account / Sign in", cta: "Published courses", lang: "العربية" };
 
   const nav = [
     { href: "/catalog", label: copy.catalog },
@@ -30,7 +30,6 @@ export function SiteHeader() {
           {nav.map((item) => (
             <Link key={item.href} href={item.href} aria-current={pathname === item.href ? "page" : undefined}>{item.label}</Link>
           ))}
-          <Link href="/join">{copy.join}</Link>
         </nav>
         <div className="header-actions">
           <button type="button" className="language-toggle" onClick={toggleLocale} aria-label={locale === "ar" ? "Switch to English" : "التبديل إلى العربية"}>{copy.lang}</button>
