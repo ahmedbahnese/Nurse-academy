@@ -72,6 +72,34 @@ main { flex: 1; }
 .certificate-result.is-revoked strong { color: #a54545; }
 .certificate-result h2 { margin: 12px 0 8px; color: var(--navy); }
 .certificate-result p { margin: 6px 0; color: var(--muted); }
+.certificate-page { min-height: 70vh; }
+.certificate-shell { max-width: 860px; }
+.certificate-shell h1 { margin: 16px 0 24px; color: var(--navy); font-size: clamp(32px, 5vw, 54px); }
+.certificate-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
+.exam-student-shell, .exam-builder-page > .container { max-width: 1040px; }
+.exam-card-meta, .exam-card-heading, .inline-form, .course-exam-card { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.exam-card-heading { justify-content: space-between; align-items: flex-start; }
+.exam-card-meta { margin: 14px 0; color: var(--muted); font-size: 13px; }
+.exam-list, .course-exams-grid { display: grid; gap: 18px; margin-top: 24px; }
+.exam-card, .exam-create-card { padding: 24px; }
+.question-list { display: grid; gap: 8px; margin: 18px 0; }
+.question-row { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: 12px; background: var(--pastel-lavender); }
+.question-row > span { color: var(--deep-purple); font-weight: 800; }
+.question-row small { display: block; color: var(--muted); margin-top: 4px; }
+.question-form { display: grid; gap: 12px; padding-top: 18px; border-top: 1px solid var(--line); }
+.question-form label, .form-grid label { display: grid; gap: 7px; color: var(--navy); font-size: 13px; font-weight: 800; }
+.question-form input, .question-form textarea, .question-form select { width: 100%; }
+.exam-question-card { margin: 16px 0; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-card); }
+.exam-question-card legend { max-width: 100%; padding: 0 8px; color: var(--navy); font-weight: 800; line-height: 1.7; }
+.exam-question-card legend small { color: var(--muted); font-weight: 500; }
+.exam-options { display: grid; gap: 10px; margin-top: 14px; }
+.exam-options label { display: flex; gap: 10px; align-items: center; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; cursor: pointer; }
+.course-exams-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.course-exam-card { align-items: flex-start; flex-direction: column; }
+.course-exam-card h3, .course-exam-card p { margin: 0; }
+.course-exam-card small { color: var(--muted); }
+@media (max-width: 800px) { .course-exams-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .certificate-actions .button { flex: 1 1 220px; text-align: center; } }
+@media (max-width: 560px) { .container { width: min(100% - 24px, 1160px); } .exam-card, .exam-create-card, .exam-question-card { padding: 16px; } .course-exams-grid { grid-template-columns: 1fr; } .certificate-actions { flex-direction: column; } .certificate-actions .button { width: 100%; } }
 .platform-admin-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 28px; }
 .platform-admin-header h1 { margin: 16px 0 8px; color: var(--navy); font-size: clamp(30px, 5vw, 52px); }
 .platform-admin-header p { max-width: 680px; margin: 0; color: var(--muted); line-height: 1.8; }

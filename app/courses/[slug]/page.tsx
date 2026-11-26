@@ -52,6 +52,7 @@ export default async function CoursePage({ params }: PageProps) {
   const managed = await getPublishedCourse(slug);
   if (!managed) notFound();
   {
+    const supabase = await createClient();
     const courseUrl = `${SITE_URL}/courses/${managed.slug}`;
     const courseName = managed.title_ar || managed.title_en;
     const description = managed.description_ar || managed.description_en || `دورة منشورة في كتالوج ${SITE_NAME}.`;
@@ -81,10 +82,11 @@ export default async function CoursePage({ params }: PageProps) {
       ]
     };
 
+    const { data: publishedExams } = await supabase.from("exams").select("id,title_ar,title_en,duration_minutes,pass_percent").eq("course_id", managed.id).eq("status", "published").order("created_at", { ascending: false }).limit(50);
     return (
       <>
         <JsonLd data={structuredData} />
-        <ManagedCourseDetail course={managed} />
+        <ManagedCourseDetail course={managed} exams={publishedExams ?? []} />
       </>
     );
   }

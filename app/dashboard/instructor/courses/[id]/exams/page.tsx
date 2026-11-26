@@ -1,0 +1,33 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requireCourseManager } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
+import { createExamAction, createQuestionAction, updateExamStatusAction } from "@/app/exams/actions";
+import { createSeoMetadata } from "@/lib/seo";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = createSeoMetadata({ title: "بنك الأسئلة والامتحانات", description: "إنشاء وإدارة الامتحانات والأسئلة بصلاحيات خادمية.", path: "/dashboard/instructor/courses/:id/exams", index: false, follow: false });
+
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ status?: string }> };
+
+export default async function ExamBuilderPage({ params, searchParams }: Props) {
+  const user = await requireCourseManager();
+  const { id } = await params;
+  const query = await searchParams;
+  const supabase = await createClient();
+  const [{ data: course }, { data: exams }] = await Promise.all([
+    supabase.from("courses").select("id,title_ar,title_en").eq("id", id).maybeSingle(),
+    supabase.from("exams").select("id,title_ar,title_en,instructions_ar,instructions_en,duration_minutes,pass_percent,max_attempts,status").eq("course_id", id).order("created_at", { ascending: false }).limit(100)
+  ]);
+  if (!course) return <main className="section"><div className="container platform-state platform-state-error"><h1>الدورة غير موجودة</h1></div></main>;
+  const examIds = (exams ?? []).map((exam) => exam.id);
+  const { data: questions } = examIds.length ? await supabase.from("exam_questions").select("id,exam_id,question_type,prompt_ar,prompt_en,points,position").in("exam_id", examIds).order("position").limit(1000) : { data: [] };
+  const copy = { "exam-saved": "تم إنشاء الامتحان كمسودة.", "exam-updated": "تم تحديث حالة الامتحان.", "question-saved": "تمت إضافة السؤال إلى بنك الأسئلة.", "publish-incomplete": "أضف سؤالًا واحدًا على الأقل قبل نشر الامتحان." } as Record<string, string>;
+  return <main className="section exam-builder-page" dir={user.preferredLanguage === "en" ? "ltr" : "rtl"}><div className="container">
+    <Link href={`/dashboard/instructor/courses/${id}`} className="instructor-back">← العودة إلى منشئ الدورة</Link>
+    <header className="page-heading"><span className="eyebrow"><span className="eyebrow-dot" />EXAM BUILDER · SERVER GRADED</span><h1>الامتحانات وبنك الأسئلة</h1><p>{course.title_ar} · لا تُرسل الإجابات الصحيحة إلى الطالب.</p></header>
+    {query.status && <div className="builder-notice">{copy[query.status] ?? "تعذر تنفيذ العملية."}</div>}
+    <section className="detail-card exam-create-card"><h2>إنشاء امتحان</h2><form action={createExamAction} className="form-grid"><input type="hidden" name="course_id" value={id} /><label>العنوان بالعربية<input name="title_ar" required maxLength={160} /></label><label>العنوان بالإنجليزية<input name="title_en" required maxLength={160} /></label><label>المدة بالدقائق<input name="duration_minutes" type="number" min="1" /></label><label>نسبة النجاح<input name="pass_percent" type="number" min="0" max="100" defaultValue="60" /></label><label>عدد المحاولات<input name="max_attempts" type="number" min="1" defaultValue="1" /></label><label className="form-field form-field-wide">التعليمات بالعربية<textarea name="instructions_ar" maxLength={5000} /></label><label className="form-field form-field-wide">التعليمات بالإنجليزية<textarea name="instructions_en" maxLength={5000} /></label><div><button className="button button-primary" type="submit">إنشاء مسودة</button></div></form></section>
+    <section className="exam-list">{(exams ?? []).length === 0 ? <div className="platform-state"><h2>لا توجد امتحانات بعد</h2><p>أنشئ أول امتحان ثم أضف الأسئلة من بنك الأسئلة.</p></div> : (exams ?? []).map((exam) => { const examQuestions = (questions ?? []).filter((question) => question.exam_id === exam.id); return <article className="detail-card exam-card" key={exam.id}><div className="exam-card-heading"><div><span className="section-kicker">{examQuestions.length} أسئلة</span><h2>{exam.title_ar}</h2><p>{exam.instructions_ar || "لا توجد تعليمات إضافية."}</p></div><span className={`status-pill status-${exam.status}`}>{exam.status}</span></div><div className="exam-card-meta"><span>النجاح: {exam.pass_percent}%</span><span>المحاولات: {exam.max_attempts}</span>{exam.duration_minutes && <span>المدة: {exam.duration_minutes} دقيقة</span>}</div><form action={updateExamStatusAction} className="inline-form"><input type="hidden" name="course_id" value={id} /><input type="hidden" name="exam_id" value={exam.id} /><select name="status" defaultValue={exam.status}><option value="draft">مسودة</option><option value="published">منشور</option><option value="archived">مؤرشف</option></select><button className="button button-secondary button-small" type="submit">حفظ الحالة</button></form><div className="question-list">{examQuestions.map((question) => <div className="question-row" key={question.id}><span>{question.position + 1}</span><div><strong>{question.prompt_ar}</strong><small>{question.question_type} · {question.points} نقطة</small></div></div>)}</div><form action={createQuestionAction} className="question-form"><input type="hidden" name="course_id" value={id} /><input type="hidden" name="exam_id" value={exam.id} /><h3>إضافة سؤال</h3><label>نوع السؤال<select name="question_type" defaultValue="mcq"><option value="mcq">اختيار واحد</option><option value="true_false">صح أو خطأ</option><option value="multiple_choice">اختيارات متعددة</option><option value="essay">مقالي — غير قابل للنشر حتى إضافة تصحيح يدوي</option></select></label><label>السؤال بالعربية<textarea name="prompt_ar" required /></label><label>السؤال بالإنجليزية<textarea name="prompt_en" required /></label><label>خيارات الإجابة — اكتب كل خيار في حقل مستقل<input name="options" placeholder="option-a" /><input name="options" placeholder="option-b" /><input name="options" placeholder="option-c" /></label><label>الإجابة الصحيحة<input name="answer" placeholder="اكتب قيمة الخيار، مثل option-a أو true" /></label><label>إجابات الاختيار المتعدد<input name="answers" placeholder="للاختيار المتعدد: option-a" /><input name="answers" placeholder="للاختيار المتعدد: option-b" /></label><label>الدرجة<input name="points" type="number" min="0.1" step="0.1" defaultValue="1" /></label><button className="button button-primary button-small" type="submit">إضافة السؤال</button></form></article>; })}</section>
+  </div></main>;
+}
