@@ -1,0 +1,4 @@
+-- Reconciled from applied migration 20261121085405.
+drop policy if exists lesson_resources_public_read on public.lesson_resources;
+drop policy if exists lesson_resources_student_read on public.lesson_resources;
+create policy lesson_resources_read on public.lesson_resources for select to anon, authenticated using (((is_public and exists (select 1 from public.course_lessons l join public.course_sections s on s.id = l.section_id join public.courses c on c.id = s.course_id where l.id = lesson_id and l.status = 'published' and c.status = 'published')) or ((select auth.uid()) is not null and exists (select 1 from public.course_lessons l join public.course_sections s on s.id = l.section_id join public.course_enrollments e on e.course_id = s.course_id where l.id = lesson_id and e.student_id = (select auth.uid()) and e.status in ('active', 'completed')))));

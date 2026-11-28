@@ -1,0 +1,7 @@
+-- Reconciled from applied migration 20261121085806.
+drop policy if exists learning_progress_self_insert on public.learning_progress;
+drop policy if exists learning_progress_admin_insert on public.learning_progress;
+create policy learning_progress_insert on public.learning_progress for insert to authenticated with check (((select private.is_admin()) or (student_id = (select auth.uid()) and exists (select 1 from public.course_lessons l join public.course_sections s on s.id = l.section_id join public.courses c on c.id = s.course_id join public.course_enrollments e on e.course_id = c.id where l.id = lesson_id and l.status = 'published' and c.status = 'published' and e.student_id = (select auth.uid()) and e.status in ('active', 'completed')))));
+drop policy if exists learning_progress_self_update on public.learning_progress;
+drop policy if exists learning_progress_admin_update on public.learning_progress;
+create policy learning_progress_update on public.learning_progress for update to authenticated using (((select private.is_admin()) or (student_id = (select auth.uid()) and exists (select 1 from public.course_lessons l join public.course_sections s on s.id = l.section_id join public.courses c on c.id = s.course_id join public.course_enrollments e on e.course_id = s.course_id where l.id = lesson_id and l.status = 'published' and c.status = 'published' and e.student_id = (select auth.uid()) and e.status in ('active', 'completed'))))) with check ((select private.is_admin()) or student_id = (select auth.uid()));
