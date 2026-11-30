@@ -1328,3 +1328,34 @@ button.student-stat-card:hover, button.student-stat-card:focus-visible { transfo
 @media (prefers-reduced-motion: reduce) {
   .floating-window, button.admin-stat-card, button.student-stat-card, .instructor-stats button { transition: none !important; }
 }
+
+/* --- Batch 4: lesson video (on-site player) + checklist + lesson test - */
+.lesson-video-player { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: #0f0f1a; }
+.lesson-video-player iframe, .lesson-video-player video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.student-lesson-video { margin: 18px 0; }
+.student-lesson-video h2, .student-lesson-checklist h2, .student-lesson-exam h2 { margin: 0 0 10px; font-size: 16px; }
+.student-lesson-video p { margin: 10px 0 0; }
+.student-lesson-checklist, .student-lesson-exam { margin-top: 18px; padding: 17px; border: 1px solid #eceaf2; border-radius: 14px; background: #fcfbff; }
+.student-lesson-checklist ul { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.student-lesson-checklist li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.student-lesson-checklist li.is-done { background: var(--pastel-mint); }
+.student-lesson-checklist li.is-done span { text-decoration: line-through; opacity: .75; }
+.checklist-toggle { width: 30px; height: 30px; flex: none; border: 2px solid var(--primary-lavender); border-radius: 50%; background: #fff; color: var(--primary-lavender); font-size: 16px; font-weight: 800; cursor: pointer; }
+.student-lesson-checklist li.is-done .checklist-toggle { background: var(--primary-lavender); color: #fff; }
+.student-lesson-resources video { display: block; width: 100%; max-width: 640px; border-radius: 12px; background: #0f0f1a; }
+.student-lesson-resources li { display: grid; gap: 8px; }
+.student-exam-result { margin-top: 12px; padding: 14px; border: 1px solid #cbbbe4; border-radius: 12px; background: var(--pastel-lavender); }
+.student-exam-result h2 { margin: 0 0 8px; }
+.student-exam-locked, .student-lesson-locked-note { color: #8b8496; font-weight: 700; }
+.editor-video-block, .editor-checklist-block { margin-top: 16px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: #fcfbff; }
+.editor-video-block label, .editor-checklist-block h3 { display: block; font-weight: 800; }
+.editor-video-block input[type="url"] { width: 100%; margin-top: 8px; }
+.editor-video-block p, .editor-checklist-block p { color: #8b8496; font-size: 13px; }
+.editor-checkbox { display: flex !important; align-items: center; gap: 8px; margin-top: 10px; font-weight: 700 !important; }
+.editor-checklist-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.editor-checklist-row input[type="text"] { flex: 1; min-width: 0; }
+.editor-translate-note { color: #8b8496; font-size: 13px; }
+.editor-translate-error { padding: 10px 14px; border-radius: 10px; background: #fdecea; color: #8f2b24; font-weight: 700; }
+.lesson-exam-attached { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.builder-auto-translate-note { color: #8b8496; font-size: 13px; margin: 0 0 10px; }
+@media (max-width: 760px) { .editor-checklist-row { flex-wrap: wrap; } .editor-checklist-row input[type="text"] { flex: 1 1 100%; } }

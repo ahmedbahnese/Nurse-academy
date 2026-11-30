@@ -11,13 +11,52 @@ import { Table } from "@tiptap/extension-table";
 import TableRow from "@tiptap/extension-table-row";
 import TableCell from "@tiptap/extension-table-cell";
 import TableHeader from "@tiptap/extension-table-header";
+import { nextChecklistItemId, type ChecklistItem } from "@/lib/checklist";
 
-type Props = { courseId: string; lessonId: string; titleArabic: string; titleEnglish: string; slug: string; status: string; summaryArabic: string; summaryEnglish: string; initialArabic: string; initialEnglish: string; action: (formData: FormData) => void };
+type Props = {
+  courseId: string;
+  lessonId: string;
+  titleArabic: string;
+  titleEnglish: string;
+  slug: string;
+  status: string;
+  summaryArabic: string;
+  summaryEnglish: string;
+  initialArabic: string;
+  initialEnglish: string;
+  videoUrl: string;
+  videoAllowExternal: boolean;
+  checklist: ChecklistItem[];
+  action: (formData: FormData) => void;
+};
 
-export default function LessonEditor({ courseId, lessonId, titleArabic, titleEnglish, slug, status, summaryArabic, summaryEnglish, initialArabic, initialEnglish, action }: Props) {
+function htmlToPlainText(html: string): string {
+  return html
+    .replace(/<(p|h[1-6]|li|blockquote|div|tr)[^>]*>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .split(/\n+/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+export default function LessonEditor({ courseId, lessonId, titleArabic, titleEnglish, slug, status, summaryArabic, summaryEnglish, initialArabic, initialEnglish, videoUrl, videoAllowExternal, checklist, action }: Props) {
   const [language, setLanguage] = useState<"ar" | "en">("ar");
   const [contentArabic, setContentArabic] = useState(initialArabic);
   const [contentEnglish, setContentEnglish] = useState(initialEnglish);
+  const [video, setVideo] = useState(videoUrl);
+  const [allowExternal, setAllowExternal] = useState(videoAllowExternal);
+  const [items, setItems] = useState<ChecklistItem[]>(checklist);
+  const [translating, setTranslating] = useState(false);
+  const [translateError, setTranslateError] = useState("");
   const [dirty, setDirty] = useState(false);
   const editor = useEditor({
     immediatelyRender: false,
@@ -34,6 +73,53 @@ export default function LessonEditor({ courseId, lessonId, titleArabic, titleEng
   useEffect(() => { const handler = (event: BeforeUnloadEvent) => { if (dirty) { event.preventDefault(); event.returnValue = ""; } }; window.addEventListener("beforeunload", handler); return () => window.removeEventListener("beforeunload", handler); }, [dirty]);
   if (!editor) return <div className="editor-loading">جارٍ تحميل محرر الدرس…</div>;
   const command = (run: () => boolean) => { run(); editor.commands.focus(); setDirty(true); };
+
+  // Auto-translate the active language's content into the other language.
+  // The result is plain paragraphs (formatting is simplified — the save
+  // notice says so). A failed provider leaves the other side untouched
+  // and shows an honest error instead of fake text.
+  const translateContent = async () => {
+    const source = language === "ar" ? contentArabic : contentEnglish;
+    const plain = htmlToPlainText(source);
+    if (!plain) { setTranslateError("اكتب المحتوى أولًا بلغة واحدة ثم اطلب الترجمة."); return; }
+    setTranslating(true);
+    setTranslateError("");
+    try {
+      const response = await fetch("/api/translate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: plain.slice(0, 5000), target: language === "ar" ? "en" : "ar" }),
+      });
+      if (!response.ok) throw new Error("translation failed");
+      const data = (await response.json()) as { translated?: string };
+      const translated = (data.translated ?? "").trim();
+      if (!translated) throw new Error("empty translation");
+      const html = translated.split(/\n+/).map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join("\n");
+      if (language === "ar") { setContentEnglish(html); } else { setContentArabic(html); }
+      // Show the translated side so the creator can review it before
+      // saving (the language-switch effect loads it into the editor).
+      setLanguage(language === "ar" ? "en" : "ar");
+      setDirty(true);
+    } catch {
+      setTranslateError("الترجمة التلقائية غير متاحة الآن — اكتب اللغة الأخرى يدويًا أو احفظ وستُعاد المحاولة عند الحفظ.");
+    } finally {
+      setTranslating(false);
+    }
+  };
+
+  const updateItem = (id: string, key: "text_ar" | "text_en", value: string) => {
+    setItems((current) => current.map((item) => (item.id === id ? { ...item, [key]: value } : item)));
+    setDirty(true);
+  };
+  const addItem = () => {
+    setItems((current) => [...current, { id: nextChecklistItemId(current), text_ar: "", text_en: "" }]);
+    setDirty(true);
+  };
+  const removeItem = (id: string) => {
+    setItems((current) => current.filter((item) => item.id !== id));
+    setDirty(true);
+  };
+
   return <div className="lesson-editor" dir={language === "ar" ? "rtl" : "ltr"}>
     <div className="editor-toolbar" role="toolbar" aria-label="أدوات تحرير المحتوى">
       <button type="button" onClick={() => command(() => editor.chain().focus().toggleBold().run())} className={editor.isActive("bold") ? "is-active" : ""}>B</button>
@@ -51,8 +137,28 @@ export default function LessonEditor({ courseId, lessonId, titleArabic, titleEng
       <button type="button" onClick={() => { const url = window.prompt("رابط آمن https:// أو http://"); if (url && /^https?:\/\//i.test(url)) command(() => editor.chain().focus().setLink({ href: url }).run()); }}>Link</button>
       <button type="button" onClick={() => setLanguage("ar")} className={language === "ar" ? "is-active" : ""}>العربية</button>
       <button type="button" onClick={() => setLanguage("en")} className={language === "en" ? "is-active" : ""}>English</button>
+      <button type="button" onClick={() => void translateContent()} disabled={translating}>{translating ? "جارٍ الترجمة…" : "ترجمة تلقائية ⇄"}</button>
     </div>
+    {translateError && <p className="editor-translate-error" role="status">{translateError}</p>}
+    <p className="editor-translate-note">اكتب المحتوى بلغة واحدة — عند الحفظ تُترجم اللغة الأخرى تلقائيًا (مجانًا). زر «ترجمة تلقائية» يملأ اللغة الأخرى فورًا؛ تنسيق الترجمة المبسط يُراجَع قبل الحفظ.</p>
     <EditorContent editor={editor} className="lesson-editor-content" />
-    <form action={action} onSubmit={() => setDirty(false)} className="editor-save-form"><input type="hidden" name="course_id" value={courseId} /><input type="hidden" name="lesson_id" value={lessonId} /><input type="hidden" name="title_ar" value={titleArabic} /><input type="hidden" name="title_en" value={titleEnglish} /><input type="hidden" name="slug" value={slug} /><input type="hidden" name="status" value={status} /><input type="hidden" name="summary_ar" value={summaryArabic} /><input type="hidden" name="summary_en" value={summaryEnglish} /><input type="hidden" name="content_ar" value={contentArabic} /><input type="hidden" name="content_en" value={contentEnglish} /><button type="submit" className="button button-primary">حفظ المحتوى بعد التعقيم</button>{dirty && <span className="editor-unsaved">لديك تغييرات غير محفوظة</span>}</form>
+    <div className="editor-video-block">
+      <label>رابط فيديو الدرس (YouTube أو Vimeo أو ملف mp4/webm مباشر)<input type="url" value={video} onChange={(event) => { setVideo(event.target.value); setDirty(true); }} placeholder="https://www.youtube.com/watch?v=…" maxLength={2000} /></label>
+      <p>يُشغَّل الفيديو داخل صفحة الدرس نفسها — لا يُفتح في صفحة خارجية إلا إذا سمحت بذلك أدناه.</p>
+      <label className="editor-checkbox"><input type="checkbox" checked={allowExternal} onChange={(event) => { setAllowExternal(event.target.checked); setDirty(true); }} /> السماح للطالب بفتح رابط مصدر الفيديو من الموقع</label>
+    </div>
+    <div className="editor-checklist-block">
+      <h3>قائمة التحقق قبل الاختبار</h3>
+      <p>خطوات يعملها الطالب ويعلّم عليها — لا يفتح الاختبار ولا يُكمل الدرس حتى يعلّم كل البنود. اكتب كل بند بلغة واحدة وستُترجم الأخرى تلقائيًا عند الحفظ.</p>
+      {items.length === 0 && <p className="platform-muted">لا توجد بنود بعد — الدرس بلا قائمة تحقق والاختبار يفتح مباشرة.</p>}
+      {items.map((item, index) => <div className="editor-checklist-row" key={item.id}>
+        <span>{index + 1}.</span>
+        <input type="text" value={item.text_ar} onChange={(event) => updateItem(item.id, "text_ar", event.target.value)} placeholder="البند بالعربية" maxLength={300} aria-label={`بند ${index + 1} بالعربية`} />
+        <input type="text" value={item.text_en} onChange={(event) => updateItem(item.id, "text_en", event.target.value)} placeholder="Item in English" maxLength={300} aria-label={`Item ${index + 1} in English`} />
+        <button type="button" onClick={() => removeItem(item.id)} className="button button-danger button-small">حذف</button>
+      </div>)}
+      <button type="button" onClick={addItem} className="button button-secondary button-small" disabled={items.length >= 30}>+ بند جديد</button>
+    </div>
+    <form action={action} onSubmit={() => setDirty(false)} className="editor-save-form"><input type="hidden" name="course_id" value={courseId} /><input type="hidden" name="lesson_id" value={lessonId} /><input type="hidden" name="title_ar" value={titleArabic} /><input type="hidden" name="title_en" value={titleEnglish} /><input type="hidden" name="slug" value={slug} /><input type="hidden" name="status" value={status} /><input type="hidden" name="summary_ar" value={summaryArabic} /><input type="hidden" name="summary_en" value={summaryEnglish} /><input type="hidden" name="content_ar" value={contentArabic} /><input type="hidden" name="content_en" value={contentEnglish} /><input type="hidden" name="video_url" value={video} /><input type="hidden" name="video_allow_external" value={allowExternal ? "on" : "off"} /><input type="hidden" name="checklist" value={JSON.stringify(items)} /><button type="submit" className="button button-primary">حفظ المحتوى بعد التعقيم</button>{dirty && <span className="editor-unsaved">لديك تغييرات غير محفوظة</span>}</form>
   </div>;
 }

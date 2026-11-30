@@ -6,6 +6,9 @@ import { requireCourseManager } from "@/lib/auth";
 import { notifyMany } from "@/lib/notifications";
 import { createClient } from "@/lib/supabase/server";
 import { sanitizeLessonHtml } from "@/lib/sanitize";
+import { autoFillBilingual, autoFillBilingualHtml } from "@/lib/translate";
+import { parseVideoUrl } from "@/lib/video";
+import { parseChecklist } from "@/lib/checklist";
 
 function text(formData: FormData, key: string, max = 5000) {
   const value = formData.get(key);
@@ -20,13 +23,23 @@ export async function updateInstructorCourseAction(formData: FormData) {
   const courseId = text(formData, "course_id", 80);
   const status = text(formData, "status", 20);
   if (!uuid(courseId) || !["draft", "published", "archived"].includes(status)) back(courseId, "invalid");
+  // Write once: any bilingual pair with one side empty is auto-translated
+  // (free providers, server-side). A failed translation never blocks the
+  // save — the pair stays half-empty and the notice says so honestly.
+  const [title, description, category, level] = await Promise.all([
+    autoFillBilingual(text(formData, "title_ar", 160), text(formData, "title_en", 160)),
+    autoFillBilingual(text(formData, "description_ar"), text(formData, "description_en")),
+    autoFillBilingual(text(formData, "category_ar", 100), text(formData, "category_en", 100)),
+    autoFillBilingual(text(formData, "level_ar", 80), text(formData, "level_en", 80)),
+  ]);
+  const translationFailed = title.failed || description.failed || category.failed || level.failed;
   const payload = {
-    title_ar: text(formData, "title_ar", 160), title_en: text(formData, "title_en", 160),
-    description_ar: text(formData, "description_ar"), description_en: text(formData, "description_en"),
-    category_ar: text(formData, "category_ar", 100), category_en: text(formData, "category_en", 100),
-    level_ar: text(formData, "level_ar", 80), level_en: text(formData, "level_en", 80), status
+    title_ar: title.ar, title_en: title.en,
+    description_ar: description.ar, description_en: description.en,
+    category_ar: category.ar, category_en: category.en,
+    level_ar: level.ar, level_en: level.en, status
   };
-  if (!payload.title_ar || !payload.title_en) back(courseId, "invalid");
+  if (!payload.title_ar && !payload.title_en) back(courseId, "invalid");
   const supabase = await createClient();
   if (status === "published") {
     const { data: publishSections } = await supabase.from("course_sections").select("id").eq("course_id", courseId).limit(500);
@@ -40,7 +53,7 @@ export async function updateInstructorCourseAction(formData: FormData) {
   revalidatePath(`/dashboard/instructor/courses/${courseId}`);
   revalidatePath("/catalog");
   void user;
-  back(courseId, "course-saved");
+  back(courseId, translationFailed ? "course-saved-no-translation" : "course-saved");
 }
 
 export async function createSectionAction(formData: FormData) {
@@ -48,11 +61,13 @@ export async function createSectionAction(formData: FormData) {
   const courseId = text(formData, "course_id", 80);
   if (!uuid(courseId)) back(courseId, "invalid");
   const supabase = await createClient();
+  const title = await autoFillBilingual(text(formData, "title_ar", 160), text(formData, "title_en", 160));
+  if (!title.ar && !title.en) back(courseId, "invalid");
   const { data: last } = await supabase.from("course_sections").select("position").eq("course_id", courseId).order("position", { ascending: false }).limit(1).maybeSingle();
-  const { error } = await supabase.from("course_sections").insert({ course_id: courseId, position: (last?.position ?? -1) + 1, title_ar: text(formData, "title_ar", 160), title_en: text(formData, "title_en", 160) });
+  const { error } = await supabase.from("course_sections").insert({ course_id: courseId, position: (last?.position ?? -1) + 1, title_ar: title.ar, title_en: title.en });
   if (error) back(courseId, "section-error");
   revalidatePath(`/dashboard/instructor/courses/${courseId}`);
-  back(courseId, "section-saved");
+  back(courseId, title.failed ? "section-saved-no-translation" : "section-saved");
 }
 
 export async function createLessonAction(formData: FormData) {
@@ -61,14 +76,28 @@ export async function createLessonAction(formData: FormData) {
   const sectionId = text(formData, "section_id", 80);
   const slug = text(formData, "slug", 120).toLowerCase();
   if (!uuid(courseId) || !uuid(sectionId) || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) back(courseId, "invalid");
+  // Video: only a playable link (YouTube / Vimeo / direct mp4|webm) is
+  // accepted — the lesson page embeds it on-site. Anything else is an
+  // invalid save, not a silent broken player.
+  const videoUrlRaw = text(formData, "video_url", 2000);
+  const videoUrl = videoUrlRaw ? parseVideoUrl(videoUrlRaw) : null;
+  if (videoUrlRaw && (!videoUrl || videoUrl.kind === "invalid")) back(courseId, "invalid");
+  const checklist = parseChecklist(text(formData, "checklist", 200000));
+  const [title, summary, content] = await Promise.all([
+    autoFillBilingual(text(formData, "title_ar", 160), text(formData, "title_en", 160)),
+    autoFillBilingual(text(formData, "summary_ar"), text(formData, "summary_en")),
+    autoFillBilingualHtml(sanitizeLessonHtml(text(formData, "content_ar", 100000)), sanitizeLessonHtml(text(formData, "content_en", 100000))),
+  ]);
+  const translationFailed = title.failed || summary.failed || content.failed;
+  if (!title.ar && !title.en) back(courseId, "invalid");
   const supabase = await createClient();
   const { data: section } = await supabase.from("course_sections").select("id,course_id").eq("id", sectionId).eq("course_id", courseId).maybeSingle();
   if (!section) back(courseId, "forbidden");
   const { data: last } = await supabase.from("course_lessons").select("position").eq("section_id", sectionId).order("position", { ascending: false }).limit(1).maybeSingle();
-  const { error } = await supabase.from("course_lessons").insert({ section_id: sectionId, position: (last?.position ?? -1) + 1, slug, title_ar: text(formData, "title_ar", 160), title_en: text(formData, "title_en", 160), summary_ar: text(formData, "summary_ar"), summary_en: text(formData, "summary_en"), content_ar: sanitizeLessonHtml(text(formData, "content_ar", 100000)), content_en: sanitizeLessonHtml(text(formData, "content_en", 100000)), lesson_type: text(formData, "lesson_type", 20) || "text", status: "draft" });
+  const { error } = await supabase.from("course_lessons").insert({ section_id: sectionId, position: (last?.position ?? -1) + 1, slug, title_ar: title.ar, title_en: title.en, summary_ar: summary.ar, summary_en: summary.en, content_ar: content.ar, content_en: content.en, lesson_type: text(formData, "lesson_type", 20) || "text", status: "draft", video_url: videoUrlRaw || null, video_allow_external: formData.get("video_allow_external") === "on", checklist });
   if (error) back(courseId, "lesson-error");
   revalidatePath(`/dashboard/instructor/courses/${courseId}`);
-  back(courseId, "lesson-saved");
+  back(courseId, translationFailed ? "lesson-saved-no-translation" : "lesson-saved");
 }
 
 export async function updateLessonPositionAction(formData: FormData) {
@@ -137,25 +166,41 @@ export async function updateLessonContentAction(formData: FormData) {
   await requireCourseManager();
   const courseId = text(formData, "course_id", 80);
   const lessonId = text(formData, "lesson_id", 80);
-  const titleAr = text(formData, "title_ar", 160);
-  const titleEn = text(formData, "title_en", 160);
   const slug = text(formData, "slug", 120).toLowerCase();
-  if (!uuid(courseId) || !uuid(lessonId) || !titleAr || !titleEn || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) back(courseId, "invalid");
+  if (!uuid(courseId) || !uuid(lessonId) || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) back(courseId, "invalid");
+  // Write once: the empty side of each pair is auto-translated. At least
+  // one title is required; a failed translation leaves the other side
+  // empty and the notice says so (the publish gate will then refuse the
+  // course until the creator types it manually — no fake content).
+  const [title, summary, content] = await Promise.all([
+    autoFillBilingual(text(formData, "title_ar", 160), text(formData, "title_en", 160)),
+    autoFillBilingual(text(formData, "summary_ar"), text(formData, "summary_en")),
+    autoFillBilingualHtml(sanitizeLessonHtml(text(formData, "content_ar", 100000)), sanitizeLessonHtml(text(formData, "content_en", 100000))),
+  ]);
+  const translationFailed = title.failed || summary.failed || content.failed;
+  if (!title.ar && !title.en) back(courseId, "invalid");
+  const videoUrlRaw = text(formData, "video_url", 2000);
+  const videoUrl = videoUrlRaw ? parseVideoUrl(videoUrlRaw) : null;
+  if (videoUrlRaw && (!videoUrl || videoUrl.kind === "invalid")) back(courseId, "invalid");
+  const checklist = parseChecklist(text(formData, "checklist", 200000));
   const supabase = await createClient();
   const { data: lesson } = await supabase.from("course_lessons").select("id,section_id,status").eq("id", lessonId).maybeSingle();
   if (!lesson) back(courseId, "forbidden");
   const { data: section } = await supabase.from("course_sections").select("id,course_id").eq("id", lesson.section_id).eq("course_id", courseId).maybeSingle();
   if (!section) back(courseId, "forbidden");
   const payload = {
-    title_ar: titleAr,
-    title_en: titleEn,
+    title_ar: title.ar,
+    title_en: title.en,
     slug,
-    summary_ar: text(formData, "summary_ar"),
-    summary_en: text(formData, "summary_en"),
-    content_ar: sanitizeLessonHtml(text(formData, "content_ar", 100000)),
-    content_en: sanitizeLessonHtml(text(formData, "content_en", 100000)),
+    summary_ar: summary.ar,
+    summary_en: summary.en,
+    content_ar: content.ar,
+    content_en: content.en,
     lesson_type: text(formData, "lesson_type", 20) || "text",
     status: ["draft", "published"].includes(text(formData, "status", 20)) ? text(formData, "status", 20) : "draft",
+    video_url: videoUrlRaw || null,
+    video_allow_external: formData.get("video_allow_external") === "on",
+    checklist,
   };
   const { error } = await supabase.from("course_lessons").update(payload).eq("id", lessonId);
   if (error) back(courseId, "lesson-save-error");
@@ -178,8 +223,8 @@ export async function updateLessonContentAction(formData: FormData) {
         await notifyMany(supabase, studentIds, {
           titleAr: "درس جديد في دورتك",
           titleEn: "New lesson in your course",
-          bodyAr: `تم نشر درس جديد «${titleAr}» في دورة «${course.title_ar}».`,
-          bodyEn: `A new lesson "${titleEn}" was published in "${course.title_en}".`
+          bodyAr: `تم نشر درس جديد «${title.ar}» في دورة «${course.title_ar}».`,
+          bodyEn: `A new lesson "${title.en}" was published in "${course.title_en}".`
         });
       }
     }
@@ -187,7 +232,36 @@ export async function updateLessonContentAction(formData: FormData) {
   revalidatePath(`/dashboard/instructor/courses/${courseId}`);
   revalidatePath(`/dashboard/instructor/courses/${courseId}/lessons/${lessonId}`);
   revalidatePath(`/courses/${courseId}`);
-  back(courseId, "lesson-updated");
+  back(courseId, translationFailed ? "lesson-updated-no-translation" : "lesson-updated");
+}
+
+/** Attach an exam to a lesson (or detach it). The exam page then becomes
+ *  the lesson's test: it unlocks after the checklist and shows the result.
+ *  Redirects back to the lesson editor, not the course builder. */
+export async function setLessonExamAction(formData: FormData): Promise<never> {
+  await requireCourseManager();
+  const courseId = text(formData, "course_id", 80);
+  const lessonId = text(formData, "lesson_id", 80);
+  const examId = text(formData, "exam_id", 80);
+  const lessonUrl = `/dashboard/instructor/courses/${courseId}/lessons/${lessonId}`;
+  if (!uuid(courseId) || !uuid(lessonId) || (examId && !uuid(examId))) redirect(`${lessonUrl}?status=invalid`);
+  const supabase = await createClient();
+  const { data: lesson } = await supabase.from("course_lessons").select("id,section_id").eq("id", lessonId).maybeSingle();
+  const { data: section } = lesson ? await supabase.from("course_sections").select("id,course_id").eq("id", lesson.section_id).eq("course_id", courseId).maybeSingle() : { data: null };
+  if (!section) redirect(`${lessonUrl}?status=forbidden`);
+  if (examId) {
+    const { data: exam } = await supabase.from("exams").select("id,course_id").eq("id", examId).eq("course_id", courseId).maybeSingle();
+    if (!exam) redirect(`${lessonUrl}?status=forbidden`);
+    const { error } = await supabase.from("exams").update({ lesson_id: lessonId }).eq("id", examId);
+    if (error) redirect(`${lessonUrl}?status=error`);
+    revalidatePath(lessonUrl);
+    redirect(`${lessonUrl}?status=exam-attached`);
+  }
+  // Detach: only clear exams currently attached to THIS lesson.
+  const { error } = await supabase.from("exams").update({ lesson_id: null }).eq("lesson_id", lessonId).eq("course_id", courseId);
+  if (error) redirect(`${lessonUrl}?status=error`);
+  revalidatePath(lessonUrl);
+  redirect(`${lessonUrl}?status=exam-detached`);
 }
 
 export async function deleteLessonResourceAction(formData: FormData) {

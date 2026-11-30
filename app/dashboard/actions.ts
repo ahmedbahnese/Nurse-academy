@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { parseChecklist, isChecklistComplete } from "@/lib/checklist";
 
 function text(formData: FormData, key: string) {
   const value = formData.get(key);
@@ -75,13 +76,31 @@ export async function markLessonCompleteAction(formData: FormData): Promise<neve
   const sectionIds = sections.map((section) => section.id);
   const { data: lesson } = await supabase
     .from("course_lessons")
-    .select("id")
+    .select("id,checklist")
     .eq("id", lessonId)
     .eq("slug", lessonSlug)
     .eq("status", "published")
     .in("section_id", sectionIds)
     .maybeSingle();
   if (!lesson) redirect(failure);
+
+  // The checklist comes before the test and before completion: a lesson
+  // with checklist items cannot be marked complete until every item is
+  // ticked. An empty checklist never blocks.
+  const checklist = parseChecklist(lesson.checklist);
+  if (checklist.length > 0) {
+    const { data: doneRows } = await supabase
+      .from("lesson_checklist_progress")
+      .select("item_id")
+      .eq("student_id", user.id)
+      .eq("lesson_id", lesson.id)
+      .eq("done", true)
+      .limit(500);
+    const doneIds = new Set((doneRows ?? []).map((row) => row.item_id as string));
+    if (!isChecklistComplete(checklist, doneIds)) {
+      redirect(`/courses/${courseSlug}/lessons/${lessonSlug}?status=checklist-incomplete`);
+    }
+  }
 
   const { data: existingRows, error: existingError } = await supabase
     .from("learning_progress")
@@ -103,4 +122,39 @@ export async function markLessonCompleteAction(formData: FormData): Promise<neve
   revalidatePath("/dashboard");
   revalidatePath(`/courses/${courseSlug}/lessons/${lessonSlug}`);
   redirect(`/courses/${courseSlug}/lessons/${lessonSlug}?status=completed`);
+}
+
+/** Tick / untick one checklist item. The item must exist on the lesson;
+ *  the row is the student's own (RLS enforces student_id = auth.uid()). */
+export async function toggleChecklistItemAction(formData: FormData): Promise<never> {
+  const user = await requireUser();
+  const courseSlug = text(formData, "course_slug");
+  const lessonId = text(formData, "lesson_id");
+  const lessonSlug = text(formData, "lesson_slug");
+  const itemId = text(formData, "item_id");
+  const done = text(formData, "done") === "true";
+  const lessonUrl = `/courses/${courseSlug}/lessons/${lessonSlug}`;
+  const failure = `${lessonUrl}?status=error`;
+  if (!user.roles.includes("student") || !validSlug(courseSlug) || !validSlug(lessonSlug) || !validUuid(lessonId) || !itemId) redirect("/dashboard");
+
+  const supabase = await createClient();
+  const { data: course } = await supabase.from("courses").select("id").eq("slug", courseSlug).eq("status", "published").maybeSingle();
+  if (!course) redirect(failure);
+  const { data: enrollment } = await supabase.from("course_enrollments").select("id").eq("student_id", user.id).eq("course_id", course.id).in("status", ["active", "completed"]).limit(1).maybeSingle();
+  if (!enrollment) redirect(failure);
+  const { data: sections } = await supabase.from("course_sections").select("id").eq("course_id", course.id).limit(500);
+  const sectionIds = (sections ?? []).map((section) => section.id);
+  const { data: lesson } = await supabase.from("course_lessons").select("id,checklist").eq("id", lessonId).eq("slug", lessonSlug).eq("status", "published").in("section_id", sectionIds).maybeSingle();
+  if (!lesson) redirect(failure);
+  const checklist = parseChecklist(lesson.checklist);
+  if (!checklist.some((item) => item.id === itemId)) redirect(failure);
+
+  const now = new Date().toISOString();
+  const { error } = await supabase.from("lesson_checklist_progress").upsert(
+    { lesson_id: lesson.id, student_id: user.id, item_id: itemId, done, done_at: done ? now : null, updated_at: now },
+    { onConflict: "lesson_id,student_id,item_id" }
+  );
+  if (error) redirect(failure);
+  revalidatePath(lessonUrl);
+  redirect(`${lessonUrl}?status=checklist-saved`);
 }
