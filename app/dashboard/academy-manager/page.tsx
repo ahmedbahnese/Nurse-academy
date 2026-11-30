@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createSeoMetadata } from "@/lib/seo";
@@ -240,24 +239,6 @@ export default async function AcademyManagerDashboardPage() {
   const isEnglish = user.preferredLanguage === "en";
 
   return (
-    <main className="section section-tight" dir={isEnglish ? "ltr" : "rtl"}>
-      <div className="container">
-        <header className="section-head">
-          <div>
-            <span className="section-kicker">ACADEMY MANAGER</span>
-            <h1 className="section-title">{isEnglish ? "Academy management" : "إدارة الأكاديمية"}</h1>
-            <p className="section-copy">
-              {isEnglish
-                ? "Academies you manage: their courses, enrollments, pending items and staff — from real records only."
-                : "الأكاديميات التي تديرها: دوراتها وتسجيلاتها وعناصرها المعلّقة وفريقها — من السجلات الفعلية فقط."}
-            </p>
-          </div>
-          <Link className="button button-secondary button-small" href="/dashboard">
-            {isEnglish ? "Back to workspace" : "العودة إلى مساحة العمل"}
-          </Link>
-        </header>
-        <AcademyManagerDashboard academies={academies} loadError={loadError} isEnglish={isEnglish} />
-      </div>
-    </main>
+    <AcademyManagerDashboard academies={academies} loadError={loadError} isEnglish={isEnglish} userId={user.id} displayName={user.displayName} email={user.email} />
   );
 }

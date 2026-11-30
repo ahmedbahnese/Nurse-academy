@@ -9,10 +9,31 @@ import { ConfirmDialog } from "@/components/admin-confirm-dialog";
 import { useLanguage } from "@/components/language-provider";
 import { DashboardActions, DashboardScrollButtons } from "@/components/dashboard-controls";
 import { updatePreferredLanguageAction } from "@/app/account/settings/actions";
+import { signOutAction } from "@/app/auth/actions";
 import { createCourseAction, deleteCourseAction, saveCourseTeachersAction, updateCourseAction, updateUserRoleAction } from "@/app/admin/actions";
 import type { AdminUser, ManagedCourse } from "@/lib/supabase/types";
 
 type Assignment = { course_id: string; teacher_id: string };
+
+type IconName = "dashboard" | "users" | "book" | "shield" | "message" | "settings" | "logout" | "search" | "arrow" | "check" | "star";
+
+function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
+  const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  const paths: Record<IconName, React.ReactNode> = {
+    dashboard: <><rect x="3" y="3" width="8" height="8" rx="2" /><rect x="13" y="3" width="8" height="5" rx="2" /><rect x="13" y="10" width="8" height="11" rx="2" /><rect x="3" y="13" width="8" height="8" rx="2" /></>,
+    users: <><circle cx="9" cy="8" r="3" /><path d="M3 20c.4-3.5 2.4-5 6-5s5.6 1.5 6 5M16 5.5a3 3 0 0 1 0 5.8M18 15c1.8.7 2.8 2.3 3 5" /></>,
+    book: <><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22z" /><path d="M4 5.5v14A2.5 2.5 0 0 1 6.5 17H20M8 7h8M8 11h7" /></>,
+    shield: <><path d="M12 3 5 6v5c0 5 3.5 8 7 9 3.5-1 7-4 7-9V6z" /><path d="m9 12 2 2 4-4" /></>,
+    message: <><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l-2 2v-6A7.5 7.5 0 1 1 20 11.5Z" /><path d="M8 11h.01M12 11h.01M16 11h.01" /></>,
+    settings: <><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.5-.9l-1.7.6-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.5.9l1.7-.6 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.8Z" /></>,
+    logout: <><path d="M10 17l5-5-5-5M15 12H3" /><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></>,
+    search: <><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></>,
+    arrow: <><path d="M5 12h14M13 6l6 6-6 6" /></>,
+    check: <><path d="m5 12 4 4L19 6" /></>,
+    star: <><path d="m12 3 2.8 5.8 6.4.9-4.6 4.5 1.1 6.4-5.7-3-5.7 3 1.1-6.4-4.6-4.5 6.4-.9z" /></>
+  };
+  return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" {...common}>{paths[name]}</svg>;
+}
 
 export function AdminPanel({ users, courses, assignments, status = "", loadError = false, currentAdmin }: { users: AdminUser[]; courses: ManagedCourse[]; assignments: Assignment[]; status?: string; loadError?: boolean; currentAdmin: { id: string; email: string; displayName: string; preferredLanguage: "ar" | "en" } }) {
   const { locale, setLocale } = useLanguage();
@@ -60,32 +81,53 @@ export function AdminPanel({ users, courses, assignments, status = "", loadError
   }
 
   return (
-    <div className="container admin-console" dir="ltr">
-      <aside className="admin-sidebar" dir={ar ? "rtl" : "ltr"} aria-label={ar ? "التنقل الإداري" : "Administration navigation"}>
-        <Link href="/" className="learning-brand"><span className="learning-brand-mark" aria-hidden="true">N</span><span><strong>Nurse Academy</strong><small>LEARN · CARE · EXCEL</small></span></Link>
-        <p className="learning-nav-label">{ar ? "إدارة المنصة" : "PLATFORM ADMIN"}</p>
-        <nav className="learning-nav">
-          <a href="#overview"><span aria-hidden="true">▦</span>{ar ? "نظرة عامة" : "Overview"}</a>
-          <a href="#users"><span aria-hidden="true">♙</span>{ar ? "المستخدمون" : "Users"}</a>
-          <a href="#courses"><span aria-hidden="true">▤</span>{ar ? "الدورات" : "Courses"}</a>
-          <Link href="/admin/platform"><span aria-hidden="true">⬢</span>{ar ? "رقابة المنصة" : "Platform oversight"}</Link>
+    <div className="student-dashboard admin-dashboard" dir={ar ? "rtl" : "ltr"}>
+      <aside className="student-sidebar" aria-label={ar ? "التنقل الإداري" : "Administration navigation"}>
+        <Link href="/" className="student-brand"><span className="student-brand-mark" aria-hidden="true">N</span><span><strong>Nurse Academy</strong><small>LEARN · CARE · EXCEL</small></span></Link>
+        <p className="student-nav-label">{ar ? "إدارة المنصة" : "PLATFORM ADMIN"}</p>
+        <nav className="student-nav">
+          <a href="#overview" aria-current="page"><Icon name="dashboard" />{ar ? "نظرة عامة" : "Overview"}</a>
+          <a href="#users"><Icon name="users" />{ar ? "المستخدمون" : "Users"}</a>
+          <a href="#courses"><Icon name="book" />{ar ? "الدورات" : "Courses"}</a>
+          <Link href="/admin/platform"><Icon name="shield" />{ar ? "رقابة المنصة" : "Platform oversight"}</Link>
+          <Link href="/dashboard/messages"><Icon name="message" />{ar ? "الرسائل" : "Messages"}</Link>
+          <Link href="/account/settings"><Icon name="settings" />{ar ? "الإعدادات" : "Settings"}</Link>
         </nav>
-        <div className="admin-sidebar-support-links"><Link href="/dashboard/support">{ar ? "الدعم" : "Support"}</Link><Link href="/nurse-ai">{ar ? "الدعم الذكي" : "AI Support"}</Link></div>
-        <div className="admin-sidebar-bottom"><Link className="button button-secondary button-small" href="/account/settings">{ar ? "إعدادات الحساب" : "Account settings"}</Link><Link className="button button-secondary button-small" href="/dashboard">{ar ? "العودة إلى حسابي" : "Back to account"}</Link></div>
+        <div className="student-sidebar-support-links">
+          <Link href="/dashboard/support" className="student-support-card">
+            <span className="student-support-art" aria-hidden="true"><em><Icon name="check" size={18} /></em></span>
+            <span><strong>{ar ? "الدعم" : "Support"}</strong><small>{ar ? "مساعدة الحساب والمنصة" : "Account and platform help"}</small></span>
+            <Icon name="arrow" size={16} />
+          </Link>
+          <Link href="/nurse-ai" className="student-support-card student-ai-support-card">
+            <span className="student-support-art" aria-hidden="true"><em><Icon name="check" size={18} /></em></span>
+            <span><strong>{ar ? "الدعم الذكي" : "AI Support"}</strong><small>{ar ? "مساعد Nurse AI" : "Nurse AI guide"}</small></span>
+            <Icon name="arrow" size={16} />
+          </Link>
+        </div>
+        <div className="student-sidebar-footer">
+          <AccountAvatar userId={currentAdmin.id} name={safeName} className="student-avatar student-avatar-small" />
+          <span className="student-mini-profile"><strong>{safeName}</strong><small>{ar ? "مسؤول المنصة" : "Platform admin"}</small></span>
+          <form action={signOutAction}><button type="submit" className="student-icon-button" aria-label={ar ? "تسجيل الخروج" : "Sign out"} title={ar ? "Sign out" : "تسجيل الخروج"}><Icon name="logout" size={17} /></button></form>
+        </div>
       </aside>
-      <div className="admin-console-main" dir={ar ? "rtl" : "ltr"}>
-      <header className="student-topbar admin-topbar">
+      <div className="student-main" dir={ar ? "rtl" : "ltr"}>
+      <header className="student-topbar">
         <div className="student-greeting"><span>{ar ? "مساحة إدارة المنصة" : "PLATFORM ADMINISTRATION"}</span><strong>{ar ? `مرحبًا، ${safeName}` : `Hello, ${safeName}`}</strong></div>
-        <label className="student-search admin-search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg><span className="sr-only">{ar ? "ابحث في المستخدمين والدورات" : "Search users and courses"}</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={ar ? "بحث في المستخدمين والدورات…" : "Search users and courses…"} /></label>
+        <label className="student-search"><Icon name="search" size={18} /><span className="sr-only">{ar ? "ابحث في المستخدمين والدورات" : "Search users and courses"}</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={ar ? "بحث في المستخدمين والدورات…" : "Search users and courses…"} /></label>
         <DashboardActions userId={currentAdmin.id} name={safeName} locale={ar ? "ar" : "en"} languagePending={languagePending} onToggleLanguageAction={toggleLanguageAction} />
       </header>
-      <div className="admin-heading admin-hero" id="overview"><div><p className="section-kicker">{ar ? "إدارة المنصة" : "PLATFORM ADMINISTRATION"}</p><h1 className="page-title">{copy.title}</h1><p className="page-description">{ar ? "إدارة المستخدمين والدورات الحالية. اضغط على أي بطاقة إحصائية لعرض تفاصيلها." : "Manage current users and courses. Tap any stat card to see its breakdown."}</p></div></div>
+      <h1 className="student-page-title">{copy.title}</h1>
+      <section className="student-hero" id="overview" aria-label={copy.title}>
+        <div className="student-hero-copy"><span className="student-eyebrow">{ar ? "إدارة المنصة" : "PLATFORM ADMINISTRATION"}</span><h2>{copy.title}</h2><p>{ar ? "إدارة المستخدمين والدورات الحالية. اضغط على أي بطاقة إحصائية لعرض تفاصيلها." : "Manage current users and courses. Tap any stat card to see its breakdown."}</p><a href="#users" className="student-primary-button">{ar ? "إدارة المستخدمين" : "Manage users"}<Icon name="arrow" size={16} /></a></div>
+        <div className="student-hero-art" aria-hidden="true"><div className="student-art-orbit" /><div className="student-art-book"><span /><span /><span /></div><div className="student-art-pencil" /><div className="student-art-plus">+</div><div className="student-art-spark">✦</div></div>
+      </section>
       <section className="admin-role-preview" aria-labelledby="admin-role-preview-title"><div><p className="section-kicker">{ar ? "عرض فقط — دون تغيير الهوية أو الصلاحيات" : "VIEW ONLY — IDENTITY AND PERMISSIONS UNCHANGED"}</p><h2 id="admin-role-preview-title">{ar ? "معاينة واجهات الأدوار" : "Preview role interfaces"}</h2><p>{ar ? "معاينة شكلية لا تنتحل مستخدمًا ولا تحمّل بيانات أو تنفذ إجراءات بصلاحية المدير." : "Visual-only previews do not impersonate users, load role data, or run actions with administrator privileges."}</p></div><div className="admin-role-preview-links"><Link href="/admin/preview/student">{ar ? "الطالب" : "Student"}</Link><Link href="/admin/preview/academy-manager">{ar ? "مدير الأكاديمية" : "Academy manager"}</Link><Link href="/admin/preview/academy-instructor">{ar ? "مدرس أكاديمية" : "Academy instructor"}</Link><Link href="/admin/preview/independent-instructor">{ar ? "مدرس مستقل" : "Independent instructor"}</Link></div></section>
-      <div className="admin-stat-grid" aria-label={ar ? "ملخص أعداد قاعدة البيانات" : "Database count summary"}>
-        <button type="button" className="admin-stat-card" onClick={() => setBreakdown("students")} aria-label={ar ? `الطلاب: ${loadError ? "غير متاح" : students.length} — عرض التفاصيل` : `Students: ${loadError ? "unavailable" : students.length} — view details`} disabled={loadError}><span aria-hidden="true">♙</span><div><small>{ar ? "الطلاب" : "Students"}</small><strong>{loadError ? "—" : students.length}</strong><span className="admin-stat-hint">{ar ? "عرض التفاصيل ←" : "View details →"}</span></div></button>
-        <button type="button" className="admin-stat-card" onClick={() => setBreakdown("teachers")} aria-label={ar ? `المدرسون: ${loadError ? "غير متاح" : teachers.length} — عرض التفاصيل` : `Instructors: ${loadError ? "unavailable" : teachers.length} — view details`} disabled={loadError}><span aria-hidden="true">♧</span><div><small>{ar ? "المدرسون" : "Instructors"}</small><strong>{loadError ? "—" : teachers.length}</strong><span className="admin-stat-hint">{ar ? "عرض التفاصيل ←" : "View details →"}</span></div></button>
-        <button type="button" className="admin-stat-card" onClick={() => setBreakdown("courses")} aria-label={ar ? `إجمالي الدورات: ${loadError ? "غير متاح" : courses.length} — عرض التفاصيل` : `Total courses: ${loadError ? "unavailable" : courses.length} — view details`} disabled={loadError}><span aria-hidden="true">▤</span><div><small>{ar ? "إجمالي الدورات" : "Total courses"}</small><strong>{loadError ? "—" : courses.length}</strong><span className="admin-stat-hint">{ar ? "عرض التفاصيل ←" : "View details →"}</span></div></button>
-        <button type="button" className="admin-stat-card" onClick={() => setBreakdown("published")} aria-label={ar ? `الدورات المنشورة: ${loadError ? "غير متاح" : publishedCourses.length} — عرض التفاصيل` : `Published courses: ${loadError ? "unavailable" : publishedCourses.length} — view details`} disabled={loadError}><span aria-hidden="true">✓</span><div><small>{ar ? "الدورات المنشورة" : "Published courses"}</small><strong>{loadError ? "—" : publishedCourses.length}</strong><span className="admin-stat-hint">{ar ? "عرض التفاصيل ←" : "View details →"}</span></div></button>
+      <div className="student-quick-stats" aria-label={ar ? "ملخص أعداد قاعدة البيانات" : "Database count summary"}>
+        <button type="button" className="student-quick-stat student-stat-lavender" onClick={() => setBreakdown("students")} aria-label={ar ? `الطلاب: ${loadError ? "غير متاح" : students.length} — عرض التفاصيل` : `Students: ${loadError ? "unavailable" : students.length} — view details`} disabled={loadError}><span className="student-stat-icon"><Icon name="users" size={17} /></span><div><strong>{loadError ? "—" : students.length}</strong><small>{ar ? "الطلاب" : "Students"}</small><span className="student-stat-hint">{ar ? "عرض التفاصيل ←" : "View details →"}</span></div></button>
+        <button type="button" className="student-quick-stat student-stat-mint" onClick={() => setBreakdown("teachers")} aria-label={ar ? `المدرسون: ${loadError ? "غير متاح" : teachers.length} — عرض التفاصيل` : `Instructors: ${loadError ? "unavailable" : teachers.length} — view details`} disabled={loadError}><span className="student-stat-icon"><Icon name="check" size={17} /></span><div><strong>{loadError ? "—" : teachers.length}</strong><small>{ar ? "المدرسون" : "Instructors"}</small><span className="student-stat-hint">{ar ? "عرض التفاصيل ←" : "View details →"}</span></div></button>
+        <button type="button" className="student-quick-stat student-stat-yellow" onClick={() => setBreakdown("courses")} aria-label={ar ? `إجمالي الدورات: ${loadError ? "غير متاح" : courses.length} — عرض التفاصيل` : `Total courses: ${loadError ? "unavailable" : courses.length} — view details`} disabled={loadError}><span className="student-stat-icon"><Icon name="book" size={17} /></span><div><strong>{loadError ? "—" : courses.length}</strong><small>{ar ? "إجمالي الدورات" : "Total courses"}</small><span className="student-stat-hint">{ar ? "عرض التفاصيل ←" : "View details →"}</span></div></button>
+        <button type="button" className="student-quick-stat student-stat-pink" onClick={() => setBreakdown("published")} aria-label={ar ? `الدورات المنشورة: ${loadError ? "غير متاح" : publishedCourses.length} — عرض التفاصيل` : `Published courses: ${loadError ? "unavailable" : publishedCourses.length} — view details`} disabled={loadError}><span className="student-stat-icon"><Icon name="shield" size={17} /></span><div><strong>{loadError ? "—" : publishedCourses.length}</strong><small>{ar ? "الدورات المنشورة" : "Published courses"}</small><span className="student-stat-hint">{ar ? "عرض التفاصيل ←" : "View details →"}</span></div></button>
       </div>
       {loadError && <p className="empty-state admin-load-error" role="alert">{dataUnavailable}</p>}
       {notice && <p className="form-message" role="status">{notice}</p>}
@@ -168,12 +210,36 @@ export function AdminPanel({ users, courses, assignments, status = "", loadError
         </div> : <div className="empty-state">{courses.length ? (ar ? "لا توجد دورات تطابق البحث." : "No courses match this search.") : copy.emptyCourses}</div>}
       </section>
       </div>
-      <aside className="admin-profile-column" dir={ar ? "rtl" : "ltr"} aria-label={ar ? "الملف الشخصي للمسؤول" : "Administrator profile"}>
-        <section className="admin-profile-card"><AccountAvatar userId={currentAdmin.id} name={currentAdmin.displayName || currentAdmin.email} className="admin-profile-avatar" /><span className="admin-role-chip">{ar ? "مسؤول موثق" : "Verified administrator"}</span><h2>{currentAdmin.displayName || (ar ? "المسؤول" : "Administrator")}</h2><p dir="ltr">{currentAdmin.email}</p><Link href="/account/settings" className="button button-secondary button-small">{ar ? "إعدادات الحساب" : "Account settings"}</Link></section>
-        <section className="admin-profile-card admin-empty-side-card"><h3>{ar ? "الإنجازات" : "Achievements"}</h3><p>{ar ? "لا توجد سجلات إنجازات فعلية مرتبطة بحساب المسؤول." : "No persisted achievements are associated with this administrator account."}</p></section>
-        <section className="admin-profile-card admin-empty-side-card"><h3>{ar ? "العروض" : "Offers"}</h3><p>{ar ? "لا توجد عروض منشورة في هذه اللوحة حاليًا." : "No offers are published in this dashboard yet."}</p><Link href="/opportunities">{ar ? "استعرض الفرص المنشورة" : "Browse published opportunities"}</Link></section>
-        <section className="admin-profile-card"><h3>{ar ? "ملخص المنصة" : "Platform summary"}</h3><dl><div><dt>{ar ? "المستخدمون المسجلون" : "Registered users"}</dt><dd>{loadError ? "—" : users.length}</dd></div><div><dt>{ar ? "المدرسون المعينون" : "Assigned teachers"}</dt><dd>{loadError ? "—" : teachers.length}</dd></div><div><dt>{ar ? "الدورات المنشورة" : "Published courses"}</dt><dd>{loadError ? "—" : publishedCourses.length}</dd></div></dl></section>
-        <section className="admin-profile-card admin-profile-shortcuts"><h3>{ar ? "إجراءات الإدارة" : "Admin shortcuts"}</h3><Link href="#users">{ar ? "إدارة المستخدمين" : "Manage users"}</Link><Link href="#courses">{ar ? "إدارة الدورات" : "Manage courses"}</Link><Link href="/admin/opportunities">{ar ? "إدارة الفرص" : "Manage opportunities"}</Link><Link href="/admin/platform">{ar ? "رقابة المنصة (مستخدمون، أكاديميات، تصنيفات، سجل التدقيق، الوحدات)" : "Platform oversight (users, academies, categories, audit log, modules)"}</Link><Link href="/dashboard">{ar ? "لوحة الحساب" : "My dashboard"}</Link></section>
+      <aside className="student-profile-column" aria-label={ar ? "الملف الشخصي للمسؤول" : "Administrator profile"}>
+        <section className="student-profile-card">
+          <div className="student-profile-cover"><span className="student-cover-cross cross-one">+</span><span className="student-cover-cross cross-two">✦</span><span className="student-cover-wave" /></div>
+          <div className="student-profile-card-body"><div className="student-profile-summary"><AccountAvatar userId={currentAdmin.id} name={currentAdmin.displayName || currentAdmin.email} className="student-avatar student-avatar-large" /><Link href="/account/settings" className="student-edit-button">{ar ? "إعدادات الحساب" : "Account settings"}</Link></div>
+            <h2>{currentAdmin.displayName || (ar ? "المسؤول" : "Administrator")}</h2><p className="student-profile-email" dir="ltr">{currentAdmin.email}</p><span className="student-role-pill"><Icon name="shield" size={13} />{ar ? "مسؤول موثق" : "Verified administrator"}</span>
+            <div className="student-profile-divider" />
+            <div className="student-stats-grid">
+              <button type="button" className="student-stat-card student-stat-lavender" onClick={() => setBreakdown("students")} disabled={loadError}><span className="student-stat-icon"><Icon name="users" size={17} /></span><strong>{loadError ? "—" : students.length}</strong><small>{ar ? "الطلاب" : "Students"}</small><span className="student-stat-hint">{ar ? "عرض التفاصيل" : "View details"}</span></button>
+              <button type="button" className="student-stat-card student-stat-mint" onClick={() => setBreakdown("teachers")} disabled={loadError}><span className="student-stat-icon"><Icon name="check" size={17} /></span><strong>{loadError ? "—" : teachers.length}</strong><small>{ar ? "المدرسون" : "Instructors"}</small><span className="student-stat-hint">{ar ? "عرض التفاصيل" : "View details"}</span></button>
+              <button type="button" className="student-stat-card student-stat-yellow" onClick={() => setBreakdown("courses")} disabled={loadError}><span className="student-stat-icon"><Icon name="book" size={17} /></span><strong>{loadError ? "—" : courses.length}</strong><small>{ar ? "الدورات" : "Courses"}</small><span className="student-stat-hint">{ar ? "عرض التفاصيل" : "View details"}</span></button>
+              <button type="button" className="student-stat-card student-stat-pink" onClick={() => setBreakdown("published")} disabled={loadError}><span className="student-stat-icon"><Icon name="shield" size={17} /></span><strong>{loadError ? "—" : publishedCourses.length}</strong><small>{ar ? "منشورة" : "Published"}</small><span className="student-stat-hint">{ar ? "عرض التفاصيل" : "View details"}</span></button>
+            </div>
+          </div>
+        </section>
+        <section className="student-badges-section" aria-labelledby="admin-summary-title"><div className="student-badges-heading"><div><span className="student-overline">{ar ? "أرقام فعلية" : "REAL NUMBERS"}</span><h2 id="admin-summary-title">{ar ? "ملخص المنصة" : "Platform summary"}</h2></div></div>
+          <ul className="student-achievements-list">
+            <li><span className="student-achievement-row"><span className="student-achievement-icon"><Icon name="users" size={18} /></span><span><strong>{ar ? "المستخدمون المسجلون" : "Registered users"}</strong><small>{loadError ? "—" : users.length}</small></span></span></li>
+            <li><span className="student-achievement-row"><span className="student-achievement-icon"><Icon name="check" size={18} /></span><span><strong>{ar ? "المدرسون المعينون" : "Assigned teachers"}</strong><small>{loadError ? "—" : teachers.length}</small></span></span></li>
+            <li><span className="student-achievement-row"><span className="student-achievement-icon"><Icon name="book" size={18} /></span><span><strong>{ar ? "الدورات المنشورة" : "Published courses"}</strong><small>{loadError ? "—" : publishedCourses.length}</small></span></span></li>
+          </ul>
+        </section>
+        <section className="student-badges-section" aria-labelledby="admin-shortcuts-title"><div className="student-badges-heading"><div><span className="student-overline">{ar ? "روابط سريعة" : "QUICK LINKS"}</span><h2 id="admin-shortcuts-title">{ar ? "إجراءات الإدارة" : "Admin shortcuts"}</h2></div></div>
+          <ul className="student-achievements-list">
+            <li><Link href="#users" className="student-achievement-row"><span className="student-achievement-icon"><Icon name="users" size={18} /></span><span><strong>{ar ? "إدارة المستخدمين" : "Manage users"}</strong></span><Icon name="arrow" size={15} /></Link></li>
+            <li><Link href="#courses" className="student-achievement-row"><span className="student-achievement-icon"><Icon name="book" size={18} /></span><span><strong>{ar ? "إدارة الدورات" : "Manage courses"}</strong></span><Icon name="arrow" size={15} /></Link></li>
+            <li><Link href="/admin/opportunities" className="student-achievement-row"><span className="student-achievement-icon"><Icon name="star" size={18} /></span><span><strong>{ar ? "إدارة الفرص" : "Manage opportunities"}</strong></span><Icon name="arrow" size={15} /></Link></li>
+            <li><Link href="/admin/platform" className="student-achievement-row"><span className="student-achievement-icon"><Icon name="shield" size={18} /></span><span><strong>{ar ? "رقابة المنصة" : "Platform oversight"}</strong><small>{ar ? "مستخدمون، أكاديميات، تصنيفات، سجل التدقيق، الوحدات" : "Users, academies, categories, audit log, modules"}</small></span><Icon name="arrow" size={15} /></Link></li>
+            <li><Link href="/dashboard" className="student-achievement-row"><span className="student-achievement-icon"><Icon name="dashboard" size={18} /></span><span><strong>{ar ? "لوحة الحساب" : "My dashboard"}</strong></span><Icon name="arrow" size={15} /></Link></li>
+          </ul>
+        </section>
       </aside>
       {breakdown && <FloatingWindow dir={ar ? "rtl" : "ltr"} title={breakdown === "students" ? (ar ? `الطلاب (${students.length})` : `Students (${students.length})`) : breakdown === "teachers" ? (ar ? `المدرسون (${teachers.length})` : `Instructors (${teachers.length})`) : breakdown === "courses" ? (ar ? `كل الدورات (${courses.length})` : `All courses (${courses.length})`) : (ar ? `الدورات المنشورة (${publishedCourses.length})` : `Published courses (${publishedCourses.length})`)} onClose={() => setBreakdown(null)} closeLabel={ar ? "إغلاق" : "Close"}>
         {breakdown === "students" || breakdown === "teachers" ? (

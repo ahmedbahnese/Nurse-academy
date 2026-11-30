@@ -46,7 +46,7 @@ export function HomeContent({
 
   return (
     <>
-      <section className="hero">
+      <section className="hero hero-unified">
         <div className="container hero-layout">
           <div>
             <span className="eyebrow"><span className="eyebrow-dot" />{ar ? "تعليم تمريضي موثوق وواضح" : "Clear, trusted nursing education"}</span>
@@ -63,13 +63,7 @@ export function HomeContent({
             </div>
           </div>
           <div className="hero-visual" aria-hidden="true">
-            <div className="hero-card hero-portal-card">
-              <span className="hero-portal-mark">N</span>
-              <div className="hero-card-title">Nurse Academy</div>
-              <div className="hero-card-sub">{ar ? "تعلّم · اعتنِ · تميّز" : "Learn · Care · Excel"}</div>
-              <div className="hero-portal-rule" />
-              <span className="lesson-chip">{ar ? "بوابة تعليمية" : "Learning portal"}</span>
-            </div>
+            <div className="student-hero-art"><div className="student-art-orbit" /><div className="student-art-book"><span /><span /><span /></div><div className="student-art-pencil" /><div className="student-art-plus">+</div><div className="student-art-spark">✦</div></div>
           </div>
         </div>
       </section>
@@ -78,9 +72,9 @@ export function HomeContent({
         <section className="section-tight" aria-label={ar ? "أرقام فعلية من المنصة" : "Real platform numbers"}>
           <div className="container">
             <div className="value-grid">
-              <div className="value-card"><span className="value-icon">{publishedCourseCount}</span><h3>{ar ? "دورة منشورة" : "Published courses"}</h3><p>{ar ? "دورات منشورة فعليًا ويمكن التسجيل فيها مجانًا." : "Courses actually published and free to enroll in."}</p></div>
-              <div className="value-card"><span className="value-icon">{publishedAcademyCount}</span><h3>{ar ? "أكاديمية عامة" : "Public academies"}</h3><p>{ar ? "ملفات أكاديميات عامة منشورة على المنصة." : "Public academy profiles published on the platform."}</p></div>
-              <div className="value-card"><span className="value-icon">0</span><h3>{ar ? "رسوم" : "Fees"}</h3><p>{ar ? "كل الدورات مجانية؛ لا توجد مدفوعات في Nurse Academy." : "Every course is free; there are no payments in Nurse Academy."}</p></div>
+              <div className="value-card value-lavender"><span className="value-icon">{publishedCourseCount}</span><h3>{ar ? "دورة منشورة" : "Published courses"}</h3><p>{ar ? "دورات منشورة فعليًا ويمكن التسجيل فيها مجانًا." : "Courses actually published and free to enroll in."}</p></div>
+              <div className="value-card value-mint"><span className="value-icon">{publishedAcademyCount}</span><h3>{ar ? "أكاديمية عامة" : "Public academies"}</h3><p>{ar ? "ملفات أكاديميات عامة منشورة على المنصة." : "Public academy profiles published on the platform."}</p></div>
+              <div className="value-card value-yellow"><span className="value-icon">0</span><h3>{ar ? "رسوم" : "Fees"}</h3><p>{ar ? "كل الدورات مجانية؛ لا توجد مدفوعات في Nurse Academy." : "Every course is free; there are no payments in Nurse Academy."}</p></div>
             </div>
           </div>
         </section>
@@ -136,9 +130,9 @@ export function HomeContent({
           <span className="section-kicker">{ar ? "استكشف المنصة" : "Explore the platform"}</span>
           <h2 className="section-title">{ar ? "كل ما تحتاجه للبدء" : "Everything you need to start"}</h2>
           <div className="value-grid">
-            <div className="value-card"><span className="value-icon">؟</span><h3>{ar ? "كيف أبدأ؟" : "How do I start?"}</h3><p>{ar ? "أنشئ حسابًا مجانيًا، ثم سجّل في دورة منشورة وابدأ دروسها." : "Create a free account, enroll in a published course, and start its lessons."}</p><p><Link className="text-link" href="/help">{ar ? "مركز المساعدة ←" : "Help center →"}</Link></p></div>
-            <div className="value-card"><span className="value-icon">✓</span><h3>{ar ? "الشهادات" : "Certificates"}</h3><p>{ar ? "تُصدر الشهادة عند اجتياز الامتحان وإكمال دروس الدورة، ويمكن التحقق منها علنًا." : "A certificate is issued on passing the exam and completing the course lessons, and it can be verified publicly."}</p><p><Link className="text-link" href="/faq">{ar ? "الأسئلة الشائعة ←" : "FAQ →"}</Link></p></div>
-            <div className="value-card"><span className="value-icon">✎</span><h3>{ar ? "تواصل معنا" : "Contact us"}</h3><p>{ar ? "سؤال أو اقتراح أو مشكلة تقنية؟ راسلنا عبر نموذج التواصل وسيقرأ فريق الإدارة رسالتك." : "A question, suggestion, or technical issue? Send it through the contact form and the admin team will read it."}</p><p><Link className="text-link" href="/contact">{ar ? "نموذج التواصل ←" : "Contact form →"}</Link></p></div>
+            <div className="value-card value-lavender"><span className="value-icon">؟</span><h3>{ar ? "كيف أبدأ؟" : "How do I start?"}</h3><p>{ar ? "أنشئ حسابًا مجانيًا، ثم سجّل في دورة منشورة وابدأ دروسها." : "Create a free account, enroll in a published course, and start its lessons."}</p><p><Link className="text-link" href="/help">{ar ? "مركز المساعدة ←" : "Help center →"}</Link></p></div>
+            <div className="value-card value-mint"><span className="value-icon">✓</span><h3>{ar ? "الشهادات" : "Certificates"}</h3><p>{ar ? "تُصدر الشهادة عند اجتياز الامتحان وإكمال دروس الدورة، ويمكن التحقق منها علنًا." : "A certificate is issued on passing the exam and completing the course lessons, and it can be verified publicly."}</p><p><Link className="text-link" href="/faq">{ar ? "الأسئلة الشائعة ←" : "FAQ →"}</Link></p></div>
+            <div className="value-card value-yellow"><span className="value-icon">✎</span><h3>{ar ? "تواصل معنا" : "Contact us"}</h3><p>{ar ? "سؤال أو اقتراح أو مشكلة تقنية؟ راسلنا عبر نموذج التواصل وسيقرأ فريق الإدارة رسالتك." : "A question, suggestion, or technical issue? Send it through the contact form and the admin team will read it."}</p><p><Link className="text-link" href="/contact">{ar ? "نموذج التواصل ←" : "Contact form →"}</Link></p></div>
           </div>
           <div className="hero-actions"><Link href="/about" className="button button-secondary">{ar ? "تعرّف على المنصة" : "About the platform"}</Link><Link href="/instructors" className="button button-secondary">{ar ? "دليل المدرسين" : "Instructor directory"}</Link></div>
         </div>

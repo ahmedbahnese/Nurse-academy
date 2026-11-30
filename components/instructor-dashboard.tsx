@@ -37,6 +37,11 @@ type Props = {
   courses: InstructorDashboardCourse[];
   analytics: TeacherAnalyticsData;
   loadError: boolean;
+  unreadMessages: number;
+  unreadNotifications: number;
+  upcoming: { id: string; titleAr: string; titleEn: string; courseTitleAr: string; courseTitleEn: string; courseSlug: string; dueAt: string; submitted: boolean }[];
+  upcomingError: boolean;
+  countsError: boolean;
 };
 
 function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
@@ -78,7 +83,7 @@ function formatUpdatedAt(value: string, locale: Locale) {
   return new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { year: "numeric", month: "short", day: "numeric" }).format(date);
 }
 
-export function InstructorDashboard({ userId, displayName, email, locale: initialLocale, courses, analytics, loadError }: Props) {
+export function InstructorDashboard({ userId, displayName, email, locale: initialLocale, courses, analytics, loadError, unreadMessages, unreadNotifications, upcoming, upcomingError, countsError }: Props) {
   const { setLocale } = useLanguage();
   const router = useRouter();
   const [locale, setLocalLocale] = useState<Locale>(initialLocale);
@@ -162,10 +167,11 @@ export function InstructorDashboard({ userId, displayName, email, locale: initia
     tryAgain: en ? "Try again" : "إعادة المحاولة"
   };
 
-  const navigation: { label: string; icon: IconName; href: string }[] = [
+  const navigation: { label: string; icon: IconName; href: string; badge?: number }[] = [
     { label: labels.dashboard, icon: "dashboard", href: "#instructor-overview" },
     { label: labels.courses, icon: "book", href: "#instructor-courses" },
     { label: en ? "Analytics" : "التحليلات", icon: "chart", href: "#instructor-analytics" },
+    { label: en ? "Messages" : "الرسائل", icon: "message", href: "/dashboard/messages", badge: unreadMessages },
     { label: labels.profile, icon: "profile", href: "#instructor-profile" },
     { label: en ? "Settings" : "الإعدادات", icon: "settings", href: "/account/settings" }
   ];
@@ -179,7 +185,7 @@ export function InstructorDashboard({ userId, displayName, email, locale: initia
         </Link>
         <p className="student-nav-label">{en ? "INSTRUCTOR WORKSPACE" : "مساحة المدرّس"}</p>
         <nav className="student-nav" aria-label={en ? "Instructor navigation" : "تنقل المدرّس"}>
-          {navigation.map((item, index) => <Link key={item.label} href={item.href} aria-current={index === 0 ? "page" : undefined}><Icon name={item.icon} />{item.label}</Link>)}
+          {navigation.map((item, index) => <Link key={item.label} href={item.href} aria-current={index === 0 ? "page" : undefined}><Icon name={item.icon} />{item.label}{item.badge != null && !countsError && item.badge > 0 && <span className="student-nav-badge" aria-label={en ? `${item.badge} unread messages` : `${item.badge} رسائل غير مقروءة`}>{item.badge > 99 ? "99+" : item.badge}</span>}</Link>)}
         </nav>
         <div className="student-sidebar-support-links">
           <Link href="/dashboard/support" className="student-support-card"><span className="student-support-art" aria-hidden="true"><em><Icon name="question" size={18} /></em></span><span><strong>{en ? "Support" : "الدعم"}</strong><small>{en ? "Account and platform help" : "مساعدة الحساب والمنصة"}</small></span><Icon name="arrow" size={16} /></Link>
@@ -196,7 +202,7 @@ export function InstructorDashboard({ userId, displayName, email, locale: initia
         <header className="student-topbar">
           <div className="student-greeting"><span>{en ? "INSTRUCTOR WORKSPACE" : "مساحة المدرّس"}</span><strong>{en ? `Hello, ${name}` : `مرحبًا، ${name}`}</strong></div>
           <label className="student-search instructor-search"><Icon name="search" size={18} /><span className="sr-only">{labels.search}</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={labels.search} /></label>
-          <DashboardActions userId={userId} name={name} locale={locale} languagePending={languagePending} onToggleLanguageAction={toggleLanguage} />
+          <DashboardActions userId={userId} name={name} locale={locale} languagePending={languagePending} unreadNotifications={countsError ? 0 : unreadNotifications} onToggleLanguageAction={toggleLanguage} />
         </header>
 
         <h1 className="student-page-title">{labels.dashboard}</h1>
@@ -209,7 +215,7 @@ export function InstructorDashboard({ userId, displayName, email, locale: initia
           <button type="button" className="student-stat-card student-stat-lavender" onClick={() => setStatWindow("all")} aria-label={en ? `${labels.total}: ${loadError ? "unavailable" : counts.total} — view details` : `${labels.total}: ${loadError ? "غير متاح" : counts.total} — عرض التفاصيل`} disabled={loadError}><span className="student-stat-icon"><Icon name="book" size={17} /></span><strong>{loadError ? "—" : counts.total}</strong><small>{labels.total}</small><span className="student-stat-hint">{en ? "View details" : "عرض التفاصيل"}</span></button>
           <button type="button" className="student-stat-card student-stat-mint" onClick={() => setStatWindow("published")} aria-label={en ? `Published courses: ${loadError ? "unavailable" : counts.published} — view details` : `دورات منشورة: ${loadError ? "غير متاح" : counts.published} — عرض التفاصيل`} disabled={loadError}><span className="student-stat-icon"><Icon name="check" size={17} /></span><strong>{loadError ? "—" : counts.published}</strong><small>{en ? "Published courses" : "دورات منشورة"}</small><span className="student-stat-hint">{en ? "View details" : "عرض التفاصيل"}</span></button>
           <button type="button" className="student-stat-card student-stat-yellow" onClick={() => setStatWindow("draft")} aria-label={en ? `Draft courses: ${loadError ? "unavailable" : counts.draft} — view details` : `دورات مسودة: ${loadError ? "غير متاح" : counts.draft} — عرض التفاصيل`} disabled={loadError}><span className="student-stat-icon"><Icon name="assignment" size={17} /></span><strong>{loadError ? "—" : counts.draft}</strong><small>{en ? "Draft courses" : "دورات مسودة"}</small><span className="student-stat-hint">{en ? "View details" : "عرض التفاصيل"}</span></button>
-          <article className="student-stat-card student-stat-pink"><span className="student-stat-icon"><Icon name="students" size={17} /></span><strong className="student-stat-unavailable">—</strong><small>{labels.students}</small><span className="student-stat-footnote">{en ? "Not exposed by current access policies" : "غير متاح وفق سياسات الوصول الحالية"}</span></article>
+          <article className="student-stat-card student-stat-pink"><span className="student-stat-icon"><Icon name="students" size={17} /></span><strong>{analytics.loadError.enrollments ? "—" : analytics.totals.enrolled}</strong><small>{labels.students}</small>{analytics.loadError.enrollments ? <span className="student-stat-footnote">{en ? "Could not be loaded" : "تعذر التحميل"}</span> : <span className="student-stat-footnote">{en ? "Enrollments across your courses (a student in two courses counts twice)" : "مجموع التسجيلات في دوراتك (الطالب في دورتين يُحسب مرتين)"}</span>}</article>
         </section>
 
         <section className="student-course-section instructor-course-section" id="instructor-courses" aria-labelledby="instructor-courses-title">
@@ -246,8 +252,12 @@ export function InstructorDashboard({ userId, displayName, email, locale: initia
         <section className="instructor-insights" aria-labelledby="instructor-insights-title">
           <div className="student-section-header"><div><span className="student-overline">{en ? "TEACHING ACTIVITY" : "النشاط التعليمي"}</span><h2 id="instructor-insights-title">{en ? "Activities & messages" : "الأنشطة والرسائل"}</h2></div></div>
           <div className="instructor-unavailable-grid">
-            <article className="instructor-unavailable-card"><span className="instructor-unavailable-icon"><Icon name="calendar" /></span><div><h3>{en ? "Upcoming activities" : "الأنشطة القادمة"}</h3><p>{en ? "There is no instructor calendar or activity schedule in the current schema." : "لا يوجد جدول تقويم أو أنشطة للمدرّس في المخطط الحالي."}</p></div><span className="instructor-unavailable-label"><Icon name="lock" size={13} />{en ? "Unavailable" : "غير متاح"}</span></article>
-            <article className="instructor-unavailable-card"><span className="instructor-unavailable-icon"><Icon name="message" /></span><div><h3>{en ? "Messages" : "الرسائل"}</h3><p>{en ? "Exam results and the grading queue are in the analytics section above. Assignment creation, submission and grading are available from each course builder." : "نتائج الامتحانات وقائمة انتظار التصحيح في قسم التحليلات أعلاه. إنشاء الواجبات وتسليمها وتصحيحها متاحة من منشئ كل دورة."}</p><Link href="/dashboard/messages" className="student-course-cta">{en ? "Open inbox" : "فتح البريد"}</Link></div></article>
+            <article className="instructor-unavailable-card"><span className="instructor-unavailable-icon"><Icon name="calendar" /></span><div><h3>{en ? "Due this week" : "مستحق هذا الأسبوع"}</h3>
+              {upcomingError ? <p>{en ? "Due assignments could not be loaded right now." : "تعذر تحميل الواجبات المستحقة حاليًا."}</p>
+                : upcoming.length === 0 ? <p>{en ? "No published assignments are due in the next 7 days." : "لا توجد واجبات منشورة مستحقة خلال الأيام السبعة القادمة."}</p>
+                  : <ul className="instructor-due-list">{upcoming.map((item) => <li key={item.id}><strong>{en ? item.titleEn : item.titleAr}</strong><span>{en ? item.courseTitleEn : item.courseTitleAr} · {new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(item.dueAt))}</span></li>)}</ul>}
+            </div></article>
+            <article className="instructor-unavailable-card"><span className="instructor-unavailable-icon"><Icon name="message" /></span><div><h3>{en ? "Messages" : "الرسائل"}</h3><p>{en ? "Exam results and the grading queue are in the analytics section above. Assignment creation, submission and grading are available from each course builder." : "نتائج الامتحانات وقائمة انتظار التصحيح في قسم التحليلات أعلاه. إنشاء الواجبات وتسليمها وتصحيحها متاحة من منشئ كل دورة."}</p><Link href="/dashboard/messages" className="student-course-cta">{en ? "Open inbox" : "فتح البريد"}{!countsError && unreadMessages > 0 && <span className="student-nav-badge">{unreadMessages > 99 ? "99+" : unreadMessages}</span>}</Link></div></article>
           </div>
         </section>
         <p className="student-data-note">{en ? "Student records and other instructors’ assignments remain protected by Supabase RLS." : "تظل سجلات الطلاب وإسنادات المدرسين الآخرين محمية بسياسات Supabase RLS."}</p>
@@ -263,7 +273,7 @@ export function InstructorDashboard({ userId, displayName, email, locale: initia
               <button type="button" className="student-stat-card student-stat-lavender" onClick={() => setStatWindow("all")} aria-label={en ? `Assigned: ${loadError ? "unavailable" : counts.total} — view details` : `مسندة: ${loadError ? "غير متاح" : counts.total} — عرض التفاصيل`} disabled={loadError}><span className="student-stat-icon"><Icon name="book" size={16} /></span><strong>{loadError ? "—" : counts.total}</strong><small>{en ? "Assigned" : "مسندة"}</small><span className="student-stat-hint">{en ? "View details" : "عرض التفاصيل"}</span></button>
               <button type="button" className="student-stat-card student-stat-mint" onClick={() => setStatWindow("published")} aria-label={en ? `Published: ${loadError ? "unavailable" : counts.published} — view details` : `منشورة: ${loadError ? "غير متاح" : counts.published} — عرض التفاصيل`} disabled={loadError}><span className="student-stat-icon"><Icon name="check" size={16} /></span><strong>{loadError ? "—" : counts.published}</strong><small>{en ? "Published" : "منشورة"}</small><span className="student-stat-hint">{en ? "View details" : "عرض التفاصيل"}</span></button>
               <button type="button" className="student-stat-card student-stat-yellow" onClick={() => setStatWindow("draft")} aria-label={en ? `Drafts: ${loadError ? "unavailable" : counts.draft} — view details` : `مسودات: ${loadError ? "غير متاح" : counts.draft} — عرض التفاصيل`} disabled={loadError}><span className="student-stat-icon"><Icon name="assignment" size={16} /></span><strong>{loadError ? "—" : counts.draft}</strong><small>{en ? "Drafts" : "مسودات"}</small><span className="student-stat-hint">{en ? "View details" : "عرض التفاصيل"}</span></button>
-              <article className="student-stat-card student-stat-pink"><span className="student-stat-icon"><Icon name="students" size={16} /></span><strong className="student-stat-unavailable">—</strong><small>{labels.students}</small><span className="student-stat-footnote">{en ? "Access not granted" : "لا تسمح السياسة الحالية"}</span></article>
+              <article className="student-stat-card student-stat-pink"><span className="student-stat-icon"><Icon name="students" size={16} /></span><strong>{analytics.loadError.enrollments ? "—" : analytics.totals.enrolled}</strong><small>{labels.students}</small>{analytics.loadError.enrollments ? <span className="student-stat-footnote">{en ? "Could not be loaded" : "تعذر التحميل"}</span> : <span className="student-stat-footnote">{en ? "Enrollments across your courses" : "مجموع التسجيلات في دوراتك"}</span>}</article>
             </div>
           </div>
         </section>

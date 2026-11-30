@@ -12,12 +12,14 @@ export function DashboardActions({
   name,
   locale,
   languagePending = false,
+  unreadNotifications = 0,
   onToggleLanguageAction
 }: {
   userId: string;
   name: string;
   locale: Locale;
   languagePending?: boolean;
+  unreadNotifications?: number;
   onToggleLanguageAction: () => void;
 }) {
   const { preference, setPreference } = useThemePreference();
@@ -38,8 +40,9 @@ export function DashboardActions({
     </button>
 
     <div className="dashboard-notifications-wrap">
-      <button className="student-notifications dashboard-icon-action" type="button" aria-label={ar ? "الإشعارات" : "Notifications"} aria-expanded={notificationsOpen} aria-haspopup="dialog" onClick={() => setNotificationsOpen((open) => !open)}>
+      <button className="student-notifications dashboard-icon-action" type="button" aria-label={ar ? `الإشعارات${unreadNotifications > 0 ? ` — ${unreadNotifications} غير مقروءة` : ""}` : `Notifications${unreadNotifications > 0 ? ` — ${unreadNotifications} unread` : ""}`} aria-expanded={notificationsOpen} aria-haspopup="dialog" onClick={() => setNotificationsOpen((open) => !open)}>
         <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>
+        {unreadNotifications > 0 && <span className="dashboard-bell-badge" aria-hidden="true">{unreadNotifications > 99 ? "99+" : unreadNotifications}</span>}
       </button>
       {notificationsOpen && <div className="dashboard-notifications-panel" role="dialog" aria-label={ar ? "حالة الإشعارات" : "Notifications status"}>
         <strong>{ar ? "الإشعارات" : "Notifications"}</strong>

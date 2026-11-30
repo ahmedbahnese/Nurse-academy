@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { addDays, dayStreak, overallProgress, weeklyActivity, type OverallProgress } from "@/lib/learning-stats";
 import { createClient } from "@/lib/supabase/server";
 import type { ManagedCourse } from "@/lib/supabase/types";
 import { StudentDashboard } from "@/components/student-dashboard";
@@ -17,27 +18,102 @@ export const metadata: Metadata = createSeoMetadata({
 });
 export const dynamic = "force-dynamic";
 
-type Enrollment = { id: string; course_id: string; status: "active" | "completed" | "withdrawn"; enrolled_at: string; completed_at: string | null };
+type Enrollment = { id: string; course_id: string; status: "active" | "completed"; enrolled_at: string; completed_at: string | null };
 type Course = Pick<ManagedCourse, "id" | "title_ar" | "title_en" | "description_ar" | "description_en" | "slug" | "status">;
 type Section = { id: string; course_id: string; position: number };
 type Lesson = { id: string; section_id: string; slug: string; position: number; status: string };
 type Progress = { lesson_id: string; progress_percent: number | string; completed_at: string | null; last_viewed_at: string };
 type Resource = { id: string; lesson_id: string };
 
+export type StudentCertificateItem = {
+  id: string;
+  certificateNumber: string;
+  courseTitleAr: string;
+  courseTitleEn: string;
+  courseSlug: string;
+  issuedAt: string;
+};
+export type StudentPlanItem = {
+  id: string;
+  titleAr: string;
+  titleEn: string;
+  courseTitleAr: string;
+  courseTitleEn: string;
+  courseSlug: string;
+  dueAt: string;
+  submitted: boolean;
+};
+export type StudentWeeklyActivity = ReturnType<typeof weeklyActivity>;
+
+async function loadUnreadCounts(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string
+): Promise<{ unreadMessages: number; unreadNotifications: number; loadError: boolean }> {
+  const [{ data: participantRows, error: participantError }, { count: notificationCount, error: notificationError }] = await Promise.all([
+    supabase.from("conversation_participants").select("conversation_id").eq("user_id", userId).limit(500),
+    supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", userId).is("read_at", null)
+  ]);
+  const conversationIds = [...new Set((participantRows ?? []).map((row) => row.conversation_id as string))];
+  let unreadMessages = 0;
+  let messagesError = Boolean(participantError);
+  if (conversationIds.length > 0) {
+    const { count, error } = await supabase
+      .from("messages")
+      .select("id", { count: "exact", head: true })
+      .in("conversation_id", conversationIds)
+      .neq("sender_id", userId)
+      .eq("is_read", false);
+    unreadMessages = count ?? 0;
+    messagesError ||= Boolean(error);
+  }
+  return {
+    unreadMessages,
+    unreadNotifications: notificationCount ?? 0,
+    loadError: messagesError || Boolean(notificationError)
+  };
+}
+
 async function loadStudentDashboard(userId: string) {
   const supabase = await createClient();
-  const { data: enrollmentRows, error: enrollmentError } = await supabase
-    .from("course_enrollments")
-    .select("id,course_id,status,enrolled_at,completed_at")
-    .eq("student_id", userId)
-    .in("status", ["active", "completed"])
-    .order("enrolled_at", { ascending: false })
-    .limit(500);
+  const today = new Date();
+  const todayStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate(), 0, 0, 0));
+  const monthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1, 0, 0, 0));
+  const windowEnd = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 2, 0, 23, 59, 59));
+  const weekEnd = addDays(todayStart, 7);
+
+  const [{ data: enrollmentRows, error: enrollmentError }, counts] = await Promise.all([
+    supabase
+      .from("course_enrollments")
+      .select("id,course_id,status,enrolled_at,completed_at")
+      .eq("student_id", userId)
+      .in("status", ["active", "completed"])
+      .order("enrolled_at", { ascending: false })
+      .limit(500),
+    loadUnreadCounts(supabase, userId)
+  ]);
 
   const enrollments = (enrollmentRows ?? []) as Enrollment[];
   const courseIds = [...new Set(enrollments.map((record) => record.course_id))];
+  const emptyWeekly = weeklyActivity([]);
+  const emptyOverall: OverallProgress = { percent: 0, completed: 0, total: 0, inProgress: 0, upcoming: 0 };
   if (enrollmentError || courseIds.length === 0) {
-    return { courses: [], loadError: Boolean(enrollmentError) };
+    return {
+      courses: [],
+      certificates: [] as StudentCertificateItem[],
+      examsPassed: 0,
+      weekly: emptyWeekly,
+      streak: 0,
+      overall: emptyOverall,
+      plan: [] as StudentPlanItem[],
+      dueDates: [] as string[],
+      unreadMessages: counts.unreadMessages,
+      unreadNotifications: counts.unreadNotifications,
+      loadError: Boolean(enrollmentError),
+      certificatesError: false,
+      examsError: false,
+      planError: false,
+      countsError: counts.loadError
+    };
   }
 
   const [{ data: courseRows, error: courseError }, { data: sectionRows, error: sectionError }] = await Promise.all([
@@ -70,6 +146,38 @@ async function loadStudentDashboard(userId: string) {
     detailError ||= Boolean(progressError || resourceError);
   }
 
+  // Real achievements + plan data (all from this student's own records).
+  const [
+    { data: certificateRows, error: certificateError },
+    { data: examRows, error: examError },
+    { data: assignmentRows, error: assignmentError }
+  ] = await Promise.all([
+    supabase.from("certificates").select("id,certificate_number,course_id,issued_at").eq("student_id", userId).is("revoked_at", null).order("issued_at", { ascending: false }).limit(100),
+    supabase.from("exams").select("id,pass_percent").in("course_id", courseIds).limit(500),
+    supabase.from("assignments").select("id,course_id,title_ar,title_en,due_at").in("course_id", courseIds).eq("status", "published").gte("due_at", monthStart.toISOString()).lte("due_at", windowEnd.toISOString()).order("due_at", { ascending: true }).limit(100)
+  ]);
+  const examIds = [...new Set((examRows ?? []).map((row) => row.id as string))];
+  const assignmentIds = [...new Set((assignmentRows ?? []).map((row) => row.id as string))];
+  const certificateCourseIds = [...new Set((certificateRows ?? []).map((row) => row.course_id as string))];
+  const [
+    { data: attemptRows, error: attemptError },
+    { data: submissionRows, error: submissionError },
+    { data: certificateCourseRows, error: certificateCourseError }
+  ] = await Promise.all([
+    examIds.length
+      ? supabase.from("exam_attempts").select("exam_id,score_percent,status").eq("student_id", userId).in("exam_id", examIds).eq("status", "graded").limit(1000)
+      : Promise.resolve({ data: [] as { exam_id: string; score_percent: number | string | null; status: string }[], error: null }),
+    assignmentIds.length
+      ? supabase.from("assignment_submissions").select("assignment_id").eq("student_id", userId).in("assignment_id", assignmentIds).limit(500)
+      : Promise.resolve({ data: [] as { assignment_id: string }[], error: null }),
+    certificateCourseIds.length
+      ? supabase.from("courses").select("id,title_ar,title_en,slug").in("id", certificateCourseIds).limit(100)
+      : Promise.resolve({ data: [] as { id: string; title_ar: string; title_en: string; slug: string }[], error: null })
+  ]);
+  const examsError = Boolean(examError || attemptError);
+  const planError = Boolean(assignmentError || submissionError);
+  const certificatesError = Boolean(certificateError || certificateCourseError);
+
   const sectionCourse = new Map(sections.map((section) => [section.id, section.course_id]));
   const progressByLesson = new Map<string, Progress>();
   for (const progress of progressRows) {
@@ -92,6 +200,13 @@ async function loadStudentDashboard(userId: string) {
   for (const resource of resources) {
     const courseId = lessonCourse.get(resource.lesson_id);
     if (courseId) resourceCountByCourse.set(courseId, (resourceCountByCourse.get(courseId) ?? 0) + 1);
+  }
+  const lastActivityByCourse = new Map<string, string>();
+  for (const progress of progressRows) {
+    const courseId = lessonCourse.get(progress.lesson_id);
+    if (!courseId || !progress.last_viewed_at) continue;
+    const current = lastActivityByCourse.get(courseId);
+    if (!current || progress.last_viewed_at > current) lastActivityByCourse.set(courseId, progress.last_viewed_at);
   }
 
   const visibleCourseIds = new Set(courses.map((course) => course.id));
@@ -120,13 +235,90 @@ async function loadStudentDashboard(userId: string) {
       resourceCount: resourceCountByCourse.get(course.id) ?? 0,
       progress,
       completedLessons: completedForCourse,
-      lessonSlug: selectedLesson ? lessonSlugById.get(selectedLesson.id) ?? null : null
+      lessonSlug: selectedLesson ? lessonSlugById.get(selectedLesson.id) ?? null : null,
+      lastActivity: lastActivityByCourse.get(course.id) ?? null
     }];
   });
 
+  // Weekly activity + streak + overall progress — all from the same real
+  // learning_progress rows above (no time tracking exists, so no hours).
+  const completedAtValues = progressRows.filter((row) => row.completed_at).map((row) => row.completed_at as string);
+  const weekly = weeklyActivity(completedAtValues, today);
+  const activityDates = progressRows.flatMap((row) => [row.completed_at, row.last_viewed_at].filter((value): value is string => Boolean(value)));
+  const streak = dayStreak(activityDates, today);
+  const overall = overallProgress(
+    lessons.map((lesson) => {
+      const row = progressByLesson.get(lesson.id);
+      return {
+        completed: completedLessonIds.has(lesson.id),
+        started: row != null && (Number(row.progress_percent) > 0 || Boolean(row.completed_at))
+      };
+    })
+  );
+
+  // Exams passed (distinct exams, graded attempts at or above pass mark).
+  const passByExam = new Map((examRows ?? []).map((row) => [row.id as string, Number(row.pass_percent ?? 60)]));
+  const passedExamIds = new Set<string>();
+  for (const attempt of attemptRows ?? []) {
+    const score = attempt.score_percent == null ? null : Number(attempt.score_percent);
+    if (score != null && score >= (passByExam.get(attempt.exam_id as string) ?? 60)) passedExamIds.add(attempt.exam_id as string);
+  }
+
+  // Certificates (valid only) with their course titles.
+  const courseById = new Map(courses.map((course) => [course.id, course]));
+  const certificateCourseById = new Map((certificateCourseRows ?? []).map((row) => [row.id as string, row]));
+  const certificates: StudentCertificateItem[] = (certificateRows ?? []).map((row) => {
+    const course = courseById.get(row.course_id as string) ?? certificateCourseById.get(row.course_id as string);
+    return {
+      id: row.id as string,
+      certificateNumber: row.certificate_number as string,
+      courseTitleAr: course?.title_ar ?? "",
+      courseTitleEn: course?.title_en ?? "",
+      courseSlug: course?.slug ?? "",
+      issuedAt: row.issued_at as string
+    };
+  });
+
+  // Today's plan: published assignments due within the next 7 days, with
+  // a submitted flag when the student already has a submission row.
+  const courseTitleById = new Map(courses.map((course) => [course.id, course]));
+  const submittedIds = new Set((submissionRows ?? []).map((row) => row.assignment_id as string));
+  const plan: StudentPlanItem[] = (assignmentRows ?? [])
+    .filter((row) => {
+      const due = new Date(row.due_at as string);
+      return due >= todayStart && due < weekEnd;
+    })
+    .map((row) => {
+      const course = courseTitleById.get(row.course_id as string) ?? certificateCourseById.get(row.course_id as string);
+      return {
+        id: row.id as string,
+        titleAr: row.title_ar as string,
+        titleEn: row.title_en as string,
+        courseTitleAr: course?.title_ar ?? "",
+        courseTitleEn: course?.title_en ?? "",
+        courseSlug: course?.slug ?? "",
+        dueAt: row.due_at as string,
+        submitted: submittedIds.has(row.id as string)
+      };
+    });
+  const dueDates = [...new Set((assignmentRows ?? []).map((row) => new Date(row.due_at as string).toISOString().slice(0, 10)))].sort();
+
   return {
     courses: cards,
-    loadError: Boolean(courseError || sectionError || detailError)
+    certificates,
+    examsPassed: passedExamIds.size,
+    weekly,
+    streak,
+    overall,
+    plan,
+    dueDates,
+    unreadMessages: counts.unreadMessages,
+    unreadNotifications: counts.unreadNotifications,
+    loadError: Boolean(courseError || sectionError || detailError),
+    certificatesError,
+    examsError,
+    planError,
+    countsError: counts.loadError
   };
 }
 
@@ -138,23 +330,52 @@ async function loadInstructorDashboard(userId: string) {
     .eq("teacher_id", userId)
     .limit(500);
 
-  if (assignmentError) return { courses: [] as InstructorDashboardCourse[], loadError: true, analytics: await loadTeacherAnalytics([]) };
+  if (assignmentError) return { courses: [] as InstructorDashboardCourse[], loadError: true, analytics: await loadTeacherAnalytics([]), unreadMessages: 0, unreadNotifications: 0, upcoming: [] as StudentPlanItem[], upcomingError: false, countsError: false };
   const courseIds = [...new Set((assignmentRows ?? []).map((row) => row.course_id as string))];
-  if (courseIds.length === 0) return { courses: [] as InstructorDashboardCourse[], loadError: false, analytics: await loadTeacherAnalytics([]) };
+  if (courseIds.length === 0) {
+    const counts = await loadUnreadCounts(supabase, userId);
+    return { courses: [] as InstructorDashboardCourse[], loadError: false, analytics: await loadTeacherAnalytics([]), unreadMessages: counts.unreadMessages, unreadNotifications: counts.unreadNotifications, upcoming: [] as StudentPlanItem[], upcomingError: false, countsError: counts.loadError };
+  }
 
-  const { data: courseRows, error: courseError } = await supabase
-    .from("courses")
-    .select("id,title_ar,title_en,slug,category_ar,category_en,level_ar,level_en,status,updated_at")
-    .in("id", courseIds)
-    .order("updated_at", { ascending: false })
-    .limit(500);
+  const today = new Date();
+  const todayStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate(), 0, 0, 0));
+  const weekEnd = addDays(todayStart, 7);
+  const [{ data: courseRows, error: courseError }, counts, { data: dueRows, error: dueError }] = await Promise.all([
+    supabase
+      .from("courses")
+      .select("id,title_ar,title_en,slug,category_ar,category_en,level_ar,level_en,status,updated_at")
+      .in("id", courseIds)
+      .order("updated_at", { ascending: false })
+      .limit(500),
+    loadUnreadCounts(supabase, userId),
+    supabase.from("assignments").select("id,course_id,title_ar,title_en,due_at").in("course_id", courseIds).eq("status", "published").gte("due_at", todayStart.toISOString()).lt("due_at", weekEnd.toISOString()).order("due_at", { ascending: true }).limit(10)
+  ]);
 
   const analytics = await loadTeacherAnalytics(courseIds);
+  const courseById = new Map(((courseRows ?? []) as InstructorDashboardCourse[]).map((course) => [course.id, course]));
+  const upcoming: StudentPlanItem[] = (dueRows ?? []).map((row) => {
+    const course = courseById.get(row.course_id as string);
+    return {
+      id: row.id as string,
+      titleAr: row.title_ar as string,
+      titleEn: row.title_en as string,
+      courseTitleAr: course?.title_ar ?? "",
+      courseTitleEn: course?.title_en ?? "",
+      courseSlug: course?.slug ?? "",
+      dueAt: row.due_at as string,
+      submitted: false
+    };
+  });
 
   return {
     courses: (courseRows ?? []) as InstructorDashboardCourse[],
     loadError: Boolean(courseError),
-    analytics
+    analytics,
+    unreadMessages: counts.unreadMessages,
+    unreadNotifications: counts.unreadNotifications,
+    upcoming,
+    upcomingError: Boolean(dueError),
+    countsError: counts.loadError
   };
 }
 

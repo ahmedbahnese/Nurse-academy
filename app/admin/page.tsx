@@ -29,5 +29,5 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const params = await searchParams;
   const loadError = Boolean(profilesError || rolesError || coursesError || assignmentsError);
 
-  return <section className="section admin-page"><AdminPanel users={users} courses={(courses ?? []) as ManagedCourse[]} assignments={assignments ?? []} status={params.status} loadError={loadError} currentAdmin={{ id: currentUser.id, email: currentUser.email, displayName: currentUser.displayName, preferredLanguage: currentUser.preferredLanguage }} /></section>;
+  return <AdminPanel users={users} courses={(courses ?? []) as ManagedCourse[]} assignments={assignments ?? []} status={params.status} loadError={loadError} currentAdmin={{ id: currentUser.id, email: currentUser.email, displayName: currentUser.displayName, preferredLanguage: currentUser.preferredLanguage }} />;
 }
