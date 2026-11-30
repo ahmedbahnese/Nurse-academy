@@ -43,7 +43,8 @@ export function DashboardActions({
       </button>
       {notificationsOpen && <div className="dashboard-notifications-panel" role="dialog" aria-label={ar ? "حالة الإشعارات" : "Notifications status"}>
         <strong>{ar ? "الإشعارات" : "Notifications"}</strong>
-        <p>{ar ? "ميزة الإشعارات غير متاحة حاليًا؛ لا نعرض أعدادًا أو محتوى تجريبيًا." : "Notifications are not available yet; no sample counts or messages are shown."}</p>
+        <p>{ar ? "اطّلع على إشعاراتك وحدّث حالة القراءة من مركز الإشعارات." : "View your notifications and manage read status from the notifications center."}</p>
+        <Link href="/dashboard/notifications" onClick={() => setNotificationsOpen(false)}>{ar ? "فتح مركز الإشعارات" : "Open notifications center"}</Link>
       </div>}
     </div>
 

@@ -15,11 +15,12 @@ export function AuthForm({ mode, result = "", next = "/dashboard" }: AuthFormPro
   const ar = locale === "ar";
   const signup = mode === "signup";
   const copy = ar
-    ? { name: "الاسم الكامل", email: "البريد الإلكتروني", password: "كلمة المرور (8 أحرف على الأقل)", login: "تسجيل الدخول", signup: "إنشاء حساب طالب", noAccount: "ليس لديك حساب؟", hasAccount: "لديك حساب بالفعل؟", create: "إنشاء حساب", enter: "ادخل إلى حسابك", check: "تم إنشاء الحساب. راجع بريدك لتأكيد العنوان قبل تسجيل الدخول.", invalid: "تحقق من البيانات. يجب أن تكون كلمة المرور 8 أحرف على الأقل.", loginError: "تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور وتأكيد البريد.", signupError: "تعذر إنشاء الحساب. تحقق من البريد وحاول مرة أخرى.", confirmError: "رابط التأكيد غير صالح أو منتهي. أعد التسجيل أو اطلب رابطًا جديدًا.", studentNote: "التسجيل العام ينشئ حساب طالب فقط. يعيّن المدير دور المدرس بعد الموافقة." }
-    : { name: "Full name", email: "Email address", password: "Password (at least 8 characters)", login: "Sign in", signup: "Create student account", noAccount: "New here?", hasAccount: "Already registered?", create: "Create an account", enter: "Sign in to your account", check: "Your account was created. Check your email to confirm your address before signing in.", invalid: "Check your details. Passwords must be at least 8 characters.", loginError: "Unable to sign in. Check your email, password, and email confirmation.", signupError: "Unable to create the account. Check the email and try again.", confirmError: "The confirmation link is invalid or expired. Sign up again or request a new link.", studentNote: "Public sign-up creates a student account only. An administrator assigns teacher access." };
+    ? { name: "الاسم الكامل", email: "البريد الإلكتروني", password: "كلمة المرور (8 أحرف على الأقل)", login: "تسجيل الدخول", signup: "إنشاء حساب طالب", noAccount: "ليس لديك حساب؟", hasAccount: "لديك حساب بالفعل؟", create: "إنشاء حساب", enter: "ادخل إلى حسابك", check: "تم إنشاء الحساب. راجع بريدك لتأكيد العنوان قبل تسجيل الدخول.", invalid: "تحقق من البيانات. يجب أن تكون كلمة المرور 8 أحرف على الأقل.", loginError: "تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور وتأكيد البريد.", signupError: "تعذر إنشاء الحساب. تحقق من البريد وحاول مرة أخرى.", confirmError: "رابط التأكيد غير صالح أو منتهي. أعد التسجيل أو اطلب رابطًا جديدًا.", passwordUpdated: "تم تحديث كلمة المرور. سجّل الدخول بكلمة المرور الجديدة.", forgot: "نسيت كلمة المرور؟", studentNote: "التسجيل العام ينشئ حساب طالب فقط. يعيّن المدير دور المدرس بعد الموافقة." }
+    : { name: "Full name", email: "Email address", password: "Password (at least 8 characters)", login: "Sign in", signup: "Create student account", noAccount: "New here?", hasAccount: "Already registered?", create: "Create an account", enter: "Sign in to your account", check: "Your account was created. Check your email to confirm your address before signing in.", invalid: "Check your details. Passwords must be at least 8 characters.", loginError: "Unable to sign in. Check your email, password, and email confirmation.", signupError: "Unable to create the account. Check the email and try again.", confirmError: "The confirmation link is invalid or expired. Sign up again or request a new link.", passwordUpdated: "Your password was updated. Sign in with your new password.", forgot: "Forgot your password?", studentNote: "Public sign-up creates a student account only. An administrator assigns teacher access." };
 
   let notice = "";
   if (result === "check-email") notice = copy.check;
+  else if (result === "password-updated") notice = copy.passwordUpdated;
   else if (result === "invalid") notice = signup ? copy.invalid : copy.loginError;
   else if (result === "signup") notice = copy.signupError;
   else if (result === "confirmation") notice = copy.confirmError;
@@ -51,6 +52,7 @@ export function AuthForm({ mode, result = "", next = "/dashboard" }: AuthFormPro
             {signup ? <input type="hidden" name="preferred_language" value={locale} /> : <input type="hidden" name="next" value={next} />}
             <button className="button button-primary auth-submit" type="submit">{signup ? copy.signup : copy.login}</button>
           </form>
+          {!signup && <p className="auth-switch"><Link href="/forgot-password">{copy.forgot}</Link></p>}
           <p className="auth-switch">
             {signup ? copy.hasAccount : copy.noAccount} {" "}
             <Link href={signup ? "/login" : "/signup"}>{signup ? copy.login : copy.signup}</Link>

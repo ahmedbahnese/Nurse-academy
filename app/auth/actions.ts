@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://nurse-academy-two.vercel.app";
@@ -53,4 +54,34 @@ export async function signOutAction() {
   const supabase = await createClient();
   await supabase.auth.signOut();
   redirect("/");
+}
+
+export async function requestPasswordResetAction(formData: FormData) {
+  const email = text(formData, "email").toLowerCase();
+  if (!email) redirect("/forgot-password?error=invalid");
+
+  const supabase = await createClient();
+  // Supabase sends the email; the link returns via /auth/callback, which
+  // exchanges the code and sends the user to /auth/reset-password.
+  await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: new URL("/auth/callback?next=/auth/reset-password", siteUrl).toString()
+  });
+  // Always show the same message so the page never reveals whether an
+  // email address is registered.
+  redirect("/forgot-password?status=sent");
+}
+
+export async function updatePasswordAfterResetAction(formData: FormData) {
+  await requireUser();
+  const password = text(formData, "new_password");
+  const confirmation = text(formData, "confirm_password");
+  if (password.length < 8 || password.length > 128 || password !== confirmation) {
+    redirect("/auth/reset-password?error=invalid");
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) redirect("/auth/reset-password?error=update");
+  await supabase.auth.signOut();
+  redirect("/login?status=password-updated");
 }

@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { AccountAvatar } from "@/components/account-avatar";
+import { FloatingWindow, FloatingWindowActions, FloatingWindowEmpty, FloatingWindowList, FloatingWindowRow } from "@/components/floating-window";
+import { TeacherAnalytics } from "@/components/teacher-analytics";
+import type { TeacherAnalyticsData } from "@/lib/instructor-analytics";
 import { signOutAction } from "@/app/auth/actions";
 import { updateInstructorLanguageAction } from "@/app/dashboard/instructor-actions";
 import { DashboardActions, DashboardScrollButtons } from "@/components/dashboard-controls";
@@ -32,6 +35,7 @@ type Props = {
   email: string;
   locale: Locale;
   courses: InstructorDashboardCourse[];
+  analytics: TeacherAnalyticsData;
   loadError: boolean;
 };
 
@@ -74,20 +78,32 @@ function formatUpdatedAt(value: string, locale: Locale) {
   return new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { year: "numeric", month: "short", day: "numeric" }).format(date);
 }
 
-export function InstructorDashboard({ userId, displayName, email, locale: initialLocale, courses, loadError }: Props) {
+export function InstructorDashboard({ userId, displayName, email, locale: initialLocale, courses, analytics, loadError }: Props) {
   const { setLocale } = useLanguage();
   const router = useRouter();
   const [locale, setLocalLocale] = useState<Locale>(initialLocale);
+  // When the server-provided locale prop changes, adjust local state
+  // during render (the React docs pattern for "adjusting state when a prop
+  // changes") instead of syncing it in an effect.
+  const [prevInitialLocale, setPrevInitialLocale] = useState<Locale>(initialLocale);
+  if (initialLocale !== prevInitialLocale) {
+    setPrevInitialLocale(initialLocale);
+    setLocalLocale(initialLocale);
+  }
   const [filter, setFilter] = useState<CourseFilter>("all");
   const [sort, setSort] = useState<"updated" | "title">("updated");
   const [query, setQuery] = useState("");
+  const [statWindow, setStatWindow] = useState<"all" | "published" | "draft" | "archived" | null>(null);
+  const [detailCourse, setDetailCourse] = useState<InstructorDashboardCourse | null>(null);
   const [languagePending, startLanguageTransition] = useTransition();
   const en = locale === "en";
   const name = displayName.trim() || email.split("@")[0] || (en ? "Instructor" : "المدرّس");
   const unavailable = en ? "Not available with current instructor permissions" : "غير متاح وفق صلاحيات المدرّس الحالية";
 
+  // Keep the app-wide locale in step with the server-provided value. This
+  // effect only calls the context setter (not a local useState setter), so
+  // it does not trigger a cascading render of this component.
   useEffect(() => {
-    setLocalLocale(initialLocale);
     setLocale(initialLocale);
   }, [initialLocale, setLocale]);
 
@@ -149,6 +165,7 @@ export function InstructorDashboard({ userId, displayName, email, locale: initia
   const navigation: { label: string; icon: IconName; href: string }[] = [
     { label: labels.dashboard, icon: "dashboard", href: "#instructor-overview" },
     { label: labels.courses, icon: "book", href: "#instructor-courses" },
+    { label: en ? "Analytics" : "التحليلات", icon: "chart", href: "#instructor-analytics" },
     { label: labels.profile, icon: "profile", href: "#instructor-profile" },
     { label: en ? "Settings" : "الإعدادات", icon: "settings", href: "/account/settings" }
   ];
@@ -189,9 +206,9 @@ export function InstructorDashboard({ userId, displayName, email, locale: initia
         </section>
 
         <section className="instructor-stat-grid" aria-label={en ? "Course statistics" : "إحصاءات الدورات"}>
-          <article className="student-stat-card student-stat-lavender"><span className="student-stat-icon"><Icon name="book" size={17} /></span><strong>{loadError ? "—" : counts.total}</strong><small>{labels.total}</small></article>
-          <article className="student-stat-card student-stat-mint"><span className="student-stat-icon"><Icon name="check" size={17} /></span><strong>{loadError ? "—" : counts.published}</strong><small>{en ? "Published courses" : "دورات منشورة"}</small></article>
-          <article className="student-stat-card student-stat-yellow"><span className="student-stat-icon"><Icon name="assignment" size={17} /></span><strong>{loadError ? "—" : counts.draft}</strong><small>{en ? "Draft courses" : "دورات مسودة"}</small></article>
+          <button type="button" className="student-stat-card student-stat-lavender" onClick={() => setStatWindow("all")} aria-label={en ? `${labels.total}: ${loadError ? "unavailable" : counts.total} — view details` : `${labels.total}: ${loadError ? "غير متاح" : counts.total} — عرض التفاصيل`} disabled={loadError}><span className="student-stat-icon"><Icon name="book" size={17} /></span><strong>{loadError ? "—" : counts.total}</strong><small>{labels.total}</small><span className="student-stat-hint">{en ? "View details" : "عرض التفاصيل"}</span></button>
+          <button type="button" className="student-stat-card student-stat-mint" onClick={() => setStatWindow("published")} aria-label={en ? `Published courses: ${loadError ? "unavailable" : counts.published} — view details` : `دورات منشورة: ${loadError ? "غير متاح" : counts.published} — عرض التفاصيل`} disabled={loadError}><span className="student-stat-icon"><Icon name="check" size={17} /></span><strong>{loadError ? "—" : counts.published}</strong><small>{en ? "Published courses" : "دورات منشورة"}</small><span className="student-stat-hint">{en ? "View details" : "عرض التفاصيل"}</span></button>
+          <button type="button" className="student-stat-card student-stat-yellow" onClick={() => setStatWindow("draft")} aria-label={en ? `Draft courses: ${loadError ? "unavailable" : counts.draft} — view details` : `دورات مسودة: ${loadError ? "غير متاح" : counts.draft} — عرض التفاصيل`} disabled={loadError}><span className="student-stat-icon"><Icon name="assignment" size={17} /></span><strong>{loadError ? "—" : counts.draft}</strong><small>{en ? "Draft courses" : "دورات مسودة"}</small><span className="student-stat-hint">{en ? "View details" : "عرض التفاصيل"}</span></button>
           <article className="student-stat-card student-stat-pink"><span className="student-stat-icon"><Icon name="students" size={17} /></span><strong className="student-stat-unavailable">—</strong><small>{labels.students}</small><span className="student-stat-footnote">{en ? "Not exposed by current access policies" : "غير متاح وفق سياسات الوصول الحالية"}</span></article>
         </section>
 
@@ -215,7 +232,7 @@ export function InstructorDashboard({ userId, displayName, email, locale: initia
                   const pastel = ["lavender", "mint", "yellow", "pink", "sky"][index % 5];
                   return <article className="student-course-card instructor-course-card" key={course.id}>
                     <div className={`student-course-art student-pastel-${pastel} instructor-course-art`}><span className="student-course-art-symbol"><Icon name="book" size={28} /></span><span className={`instructor-status ${statusClass}`}>{statusLabel(course.status, en)}</span><span className="student-course-decoration" aria-hidden="true" /></div>
-                    <div className="student-course-card-body"><div className="student-course-title-row"><h3>{title}</h3><span className="student-enrolled-date"><Icon name="calendar" size={12} />{formatUpdatedAt(course.updated_at, locale)}</span></div>
+                    <div className="student-course-card-body"><div className="student-course-title-row"><h3><button type="button" className="instructor-course-title-button" onClick={() => setDetailCourse(course)} aria-label={en ? `${title} — view details` : `${title} — عرض التفاصيل`}>{title}</button></h3><span className="student-enrolled-date"><Icon name="calendar" size={12} />{formatUpdatedAt(course.updated_at, locale)}</span></div>
                       {category ? <p className="student-course-description">{category}{level ? ` · ${level}` : ""}</p> : <p className="student-course-description student-course-description-muted">{en ? "No category details are available." : "لا تتوفر تفاصيل الفئة."}</p>}
                       <div className="instructor-course-card-footer"><span>{en ? "Assigned to your instructor account" : "مسندة إلى حساب المدرّس الحالي"}</span>{course.status === "published" ? <Link href={`/courses/${course.slug}`} className="student-course-cta">{en ? "View course" : "عرض الدورة"}<Icon name="arrow" size={14} /></Link> : <span className="instructor-readonly-tag" title={unavailable}><Icon name="lock" size={13} />{en ? "View only" : "عرض فقط"}</span>}</div>
                     </div>
@@ -224,12 +241,13 @@ export function InstructorDashboard({ userId, displayName, email, locale: initia
           <p className="student-data-note">{en ? "Only courses assigned to this authenticated instructor account are listed. Content editing is unavailable under current database policies." : "تُعرض الدورات المسندة لهذا الحساب الموثق فقط. تعديل المحتوى غير متاح وفق سياسات قاعدة البيانات الحالية."}</p>
         </section>
 
+        <TeacherAnalytics analytics={analytics} courses={courses} locale={locale} />
+
         <section className="instructor-insights" aria-labelledby="instructor-insights-title">
-          <div className="student-section-header"><div><span className="student-overline">{en ? "TEACHING ACTIVITY" : "النشاط التعليمي"}</span><h2 id="instructor-insights-title">{en ? "Students & activities" : "الطلاب والأنشطة"}</h2></div></div>
+          <div className="student-section-header"><div><span className="student-overline">{en ? "TEACHING ACTIVITY" : "النشاط التعليمي"}</span><h2 id="instructor-insights-title">{en ? "Activities & messages" : "الأنشطة والرسائل"}</h2></div></div>
           <div className="instructor-unavailable-grid">
-            <article className="instructor-unavailable-card"><span className="instructor-unavailable-icon"><Icon name="students" /></span><div><h3>{en ? "Student progress" : "تقدم الطلاب"}</h3><p>{en ? "Student enrollment and progress records are not readable under the current instructor RLS policies." : "سجلات تسجيل الطلاب وتقدمهم غير متاحة للقراءة وفق سياسات RLS الحالية للمدرّس."}</p></div><span className="instructor-unavailable-label"><Icon name="lock" size={13} />{en ? "Unavailable" : "غير متاح"}</span></article>
             <article className="instructor-unavailable-card"><span className="instructor-unavailable-icon"><Icon name="calendar" /></span><div><h3>{en ? "Upcoming activities" : "الأنشطة القادمة"}</h3><p>{en ? "There is no instructor calendar or activity schedule in the current schema." : "لا يوجد جدول تقويم أو أنشطة للمدرّس في المخطط الحالي."}</p></div><span className="instructor-unavailable-label"><Icon name="lock" size={13} />{en ? "Unavailable" : "غير متاح"}</span></article>
-            <article className="instructor-unavailable-card"><span className="instructor-unavailable-icon"><Icon name="message" /></span><div><h3>{en ? "Messages & exams" : "الرسائل والامتحانات"}</h3><p>{en ? "Exam and assignment tables exist, but no safe learner workflow or data is available yet. Answer-key exposure and grading permissions must be fixed before release." : "جداول الامتحانات والواجبات موجودة، لكن لا توجد بيانات أو رحلة تعلم آمنة مكتملة بعد. يجب إصلاح كشف الإجابات وصلاحيات التصحيح قبل الإطلاق."}</p></div><span className="instructor-unavailable-label"><Icon name="lock" size={13} />{en ? "Unavailable" : "غير متاح"}</span></article>
+            <article className="instructor-unavailable-card"><span className="instructor-unavailable-icon"><Icon name="message" /></span><div><h3>{en ? "Messages" : "الرسائل"}</h3><p>{en ? "Exam results and the grading queue are in the analytics section above. Assignment creation, submission and grading are available from each course builder." : "نتائج الامتحانات وقائمة انتظار التصحيح في قسم التحليلات أعلاه. إنشاء الواجبات وتسليمها وتصحيحها متاحة من منشئ كل دورة."}</p><Link href="/dashboard/messages" className="student-course-cta">{en ? "Open inbox" : "فتح البريد"}</Link></div></article>
           </div>
         </section>
         <p className="student-data-note">{en ? "Student records and other instructors’ assignments remain protected by Supabase RLS." : "تظل سجلات الطلاب وإسنادات المدرسين الآخرين محمية بسياسات Supabase RLS."}</p>
@@ -242,9 +260,9 @@ export function InstructorDashboard({ userId, displayName, email, locale: initia
             <h2>{name}</h2><p className="student-profile-email" dir="ltr">{email}</p><span className="student-role-pill"><Icon name="profile" size={13} />{en ? "Instructor" : "مدرّس"}</span>
             <div className="student-profile-divider" />
             <div className="student-stats-grid">
-              <article className="student-stat-card student-stat-lavender"><span className="student-stat-icon"><Icon name="book" size={16} /></span><strong>{loadError ? "—" : counts.total}</strong><small>{en ? "Assigned" : "مسندة"}</small></article>
-              <article className="student-stat-card student-stat-mint"><span className="student-stat-icon"><Icon name="check" size={16} /></span><strong>{loadError ? "—" : counts.published}</strong><small>{en ? "Published" : "منشورة"}</small></article>
-              <article className="student-stat-card student-stat-yellow"><span className="student-stat-icon"><Icon name="assignment" size={16} /></span><strong>{loadError ? "—" : counts.draft}</strong><small>{en ? "Drafts" : "مسودات"}</small></article>
+              <button type="button" className="student-stat-card student-stat-lavender" onClick={() => setStatWindow("all")} aria-label={en ? `Assigned: ${loadError ? "unavailable" : counts.total} — view details` : `مسندة: ${loadError ? "غير متاح" : counts.total} — عرض التفاصيل`} disabled={loadError}><span className="student-stat-icon"><Icon name="book" size={16} /></span><strong>{loadError ? "—" : counts.total}</strong><small>{en ? "Assigned" : "مسندة"}</small><span className="student-stat-hint">{en ? "View details" : "عرض التفاصيل"}</span></button>
+              <button type="button" className="student-stat-card student-stat-mint" onClick={() => setStatWindow("published")} aria-label={en ? `Published: ${loadError ? "unavailable" : counts.published} — view details` : `منشورة: ${loadError ? "غير متاح" : counts.published} — عرض التفاصيل`} disabled={loadError}><span className="student-stat-icon"><Icon name="check" size={16} /></span><strong>{loadError ? "—" : counts.published}</strong><small>{en ? "Published" : "منشورة"}</small><span className="student-stat-hint">{en ? "View details" : "عرض التفاصيل"}</span></button>
+              <button type="button" className="student-stat-card student-stat-yellow" onClick={() => setStatWindow("draft")} aria-label={en ? `Drafts: ${loadError ? "unavailable" : counts.draft} — view details` : `مسودات: ${loadError ? "غير متاح" : counts.draft} — عرض التفاصيل`} disabled={loadError}><span className="student-stat-icon"><Icon name="assignment" size={16} /></span><strong>{loadError ? "—" : counts.draft}</strong><small>{en ? "Drafts" : "مسودات"}</small><span className="student-stat-hint">{en ? "View details" : "عرض التفاصيل"}</span></button>
               <article className="student-stat-card student-stat-pink"><span className="student-stat-icon"><Icon name="students" size={16} /></span><strong className="student-stat-unavailable">—</strong><small>{labels.students}</small><span className="student-stat-footnote">{en ? "Access not granted" : "لا تسمح السياسة الحالية"}</span></article>
             </div>
           </div>
@@ -255,6 +273,35 @@ export function InstructorDashboard({ userId, displayName, email, locale: initia
       </aside>
 
       <DashboardScrollButtons locale={locale} />
+      {statWindow && (() => {
+        const bucket = statWindow === "all" ? courses : courses.filter((course) => course.status === statWindow);
+        const windowTitle = statWindow === "all" ? `${labels.total} (${counts.total})` : statWindow === "published" ? `${en ? "Published courses" : "دورات منشورة"} (${counts.published})` : statWindow === "draft" ? `${en ? "Draft courses" : "دورات مسودة"} (${counts.draft})` : `${en ? "Archived courses" : "دورات مؤرشفة"} (${counts.archived})`;
+        return <FloatingWindow dir={en ? "ltr" : "rtl"} title={windowTitle} onClose={() => setStatWindow(null)} closeLabel={en ? "Close" : "إغلاق"}>
+          {bucket.length === 0 ? (
+            <FloatingWindowEmpty>{en ? "No courses in this group yet." : "لا توجد دورات في هذه الفئة بعد."}</FloatingWindowEmpty>
+          ) : (
+            <FloatingWindowList>{bucket.map((course) => <FloatingWindowRow key={course.id} title={en ? course.title_en : course.title_ar} meta={statusLabel(course.status, en)} href={`/dashboard/instructor/courses/${course.id}`} onNavigate={() => setStatWindow(null)} />)}</FloatingWindowList>
+          )}
+        </FloatingWindow>;
+      })()}
+      {detailCourse && (() => {
+        const title = en ? detailCourse.title_en : detailCourse.title_ar;
+        const category = (en ? detailCourse.category_en : detailCourse.category_ar).trim();
+        const level = (en ? detailCourse.level_en : detailCourse.level_ar).trim();
+        return <FloatingWindow dir={en ? "ltr" : "rtl"} title={title} onClose={() => setDetailCourse(null)} closeLabel={en ? "Close" : "إغلاق"}>
+          <div className="floating-window-facts">
+            <span>{en ? "Status" : "الحالة"}: {statusLabel(detailCourse.status, en)}</span>
+            {category && <span>{en ? "Category" : "التصنيف"}: {category}</span>}
+            {level && <span>{en ? "Level" : "المستوى"}: {level}</span>}
+            <span>{en ? "Updated" : "آخر تحديث"}: {formatUpdatedAt(detailCourse.updated_at, locale)}</span>
+          </div>
+          <p>{en ? "This course is assigned to your instructor account. Open the builder to author lessons and manage exams." : "هذه الدورة مسندة إلى حساب المدرّس الحالي. افتح المنشئ لإنشاء الدروس وإدارة الامتحانات."}</p>
+          <FloatingWindowActions>
+            <Link className="fw-primary" href={`/dashboard/instructor/courses/${detailCourse.id}`} onClick={() => setDetailCourse(null)}>{en ? "Open builder" : "فتح المنشئ"}</Link>
+            {detailCourse.status === "published" && <Link className="fw-secondary" href={`/courses/${detailCourse.slug}`} onClick={() => setDetailCourse(null)}>{en ? "View course" : "عرض الدورة"}</Link>}
+          </FloatingWindowActions>
+        </FloatingWindow>;
+      })()}
     </div>
   );
 }

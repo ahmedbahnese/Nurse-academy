@@ -1,0 +1,144 @@
+.manager {
+  display: grid;
+  gap: 20px;
+}
+
+.upload {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--pastel-lavender);
+}
+
+.uploadField {
+  display: grid;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.uploadField label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.uploadField input[type="file"] {
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  font-size: 13px;
+}
+
+.uploadField small {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.empty {
+  display: grid;
+  gap: 10px;
+  padding: 32px 24px;
+  border: 1px dashed var(--line);
+  border-radius: 16px;
+  background: var(--pastel-lavender);
+}
+
+.empty h2 {
+  margin: 0;
+}
+
+.empty p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.9;
+}
+
+.list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 6px 18px rgba(23, 59, 101, 0.06);
+}
+
+.rowMain {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.fileName {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--navy);
+  overflow-wrap: anywhere;
+}
+
+.rowMeta {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.rowPath {
+  color: var(--muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.rowActions {
+  display: flex;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.confirmText {
+  margin: 0 0 10px;
+  line-height: 1.9;
+  font-size: 14px;
+}
+
+.confirmName {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--pastel-lavender);
+  font-weight: 700;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .upload {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .rowActions > * {
+    flex: 1;
+  }
+}

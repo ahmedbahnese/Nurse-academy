@@ -26,3 +26,32 @@ export type ProfileSummary = {
 };
 
 export type AdminUser = ProfileSummary & { roles: AppRole[] };
+
+export type CmsPageStatus = "draft" | "published" | "archived";
+
+export type CmsPage = {
+  id: string;
+  slug: string;
+  title_ar: string;
+  title_en: string;
+  body_ar: string;
+  body_en: string;
+  status: CmsPageStatus;
+  published_at: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type MediaAsset = {
+  id: string;
+  owner_id: string | null;
+  academy_id: string | null;
+  course_id: string | null;
+  storage_path: string;
+  file_name: string;
+  mime_type: string;
+  byte_size: number;
+  is_private: boolean;
+  created_at: string;
+};

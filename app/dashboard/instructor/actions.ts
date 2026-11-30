@@ -2,8 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { randomUUID } from "node:crypto";
 import { requireCourseManager } from "@/lib/auth";
+import { notifyMany } from "@/lib/notifications";
 import { createClient } from "@/lib/supabase/server";
 import { sanitizeLessonHtml } from "@/lib/sanitize";
 
@@ -65,7 +65,7 @@ export async function createLessonAction(formData: FormData) {
   const { data: section } = await supabase.from("course_sections").select("id,course_id").eq("id", sectionId).eq("course_id", courseId).maybeSingle();
   if (!section) back(courseId, "forbidden");
   const { data: last } = await supabase.from("course_lessons").select("position").eq("section_id", sectionId).order("position", { ascending: false }).limit(1).maybeSingle();
-  const { error } = await supabase.from("course_lessons").insert({ section_id: sectionId, position: (last?.position ?? -1) + 1, slug, title_ar: text(formData, "title_ar", 160), title_en: text(formData, "title_en", 160), summary_ar: text(formData, "summary_ar"), summary_en: text(formData, "summary_en"), content_ar: text(formData, "content_ar"), content_en: text(formData, "content_en"), lesson_type: text(formData, "lesson_type", 20) || "text", status: "draft" });
+  const { error } = await supabase.from("course_lessons").insert({ section_id: sectionId, position: (last?.position ?? -1) + 1, slug, title_ar: text(formData, "title_ar", 160), title_en: text(formData, "title_en", 160), summary_ar: text(formData, "summary_ar"), summary_en: text(formData, "summary_en"), content_ar: sanitizeLessonHtml(text(formData, "content_ar", 100000)), content_en: sanitizeLessonHtml(text(formData, "content_en", 100000)), lesson_type: text(formData, "lesson_type", 20) || "text", status: "draft" });
   if (error) back(courseId, "lesson-error");
   revalidatePath(`/dashboard/instructor/courses/${courseId}`);
   back(courseId, "lesson-saved");
@@ -110,32 +110,27 @@ export async function reorderCourseLessonsAction(formData: FormData) {
   back(courseId, "lesson-reordered");
 }
 
-export async function uploadLessonResourceAction(formData: FormData) {
+export async function reorderCourseSectionsAction(formData: FormData) {
   await requireCourseManager();
   const courseId = text(formData, "course_id", 80);
-  const lessonId = text(formData, "lesson_id", 80);
-  const file = formData.get("file");
-  if (!uuid(courseId) || !uuid(lessonId) || !(file instanceof File) || file.size === 0 || file.size > 50 * 1024 * 1024) back(courseId, "file-invalid");
-  const allowed = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp", "audio/mpeg", "audio/wav", "video/mp4", "video/webm"]);
-  if (!allowed.has(file.type)) back(courseId, "file-type-invalid");
+  const orderValue = text(formData, "section_order", 200000);
+  if (!uuid(courseId)) back(courseId, "invalid");
+  let sectionIds: string[] = [];
+  try { sectionIds = JSON.parse(orderValue); } catch { back(courseId, "ordering-invalid"); }
+  if (!Array.isArray(sectionIds) || sectionIds.some((sectionId) => !uuid(sectionId))) back(courseId, "ordering-invalid");
   const supabase = await createClient();
-  const { data: lesson } = await supabase.from("course_lessons").select("id,section_id").eq("id", lessonId).maybeSingle();
-  if (!lesson) back(courseId, "forbidden");
-  const { data: section } = await supabase.from("course_sections").select("id,course_id").eq("id", lesson.section_id).eq("course_id", courseId).maybeSingle();
-  if (!section) back(courseId, "forbidden");
-  const safeName = file.name.toLowerCase().replace(/[^a-z0-9._-]+/g, "-").slice(-120) || "resource";
-  const storagePath = `course/${courseId}/${lessonId}-${randomUUID()}-${safeName}`;
-  const upload = await supabase.storage.from("course-resources").upload(storagePath, file, { contentType: file.type, upsert: false });
-  if (upload.error) back(courseId, "file-upload-error");
-  const resourceType = file.type.startsWith("video/") ? "video" : "file";
-  const result = await supabase.from("lesson_resources").insert({ lesson_id: lessonId, title_ar: file.name.slice(0, 160), title_en: file.name.slice(0, 160), resource_type: resourceType, storage_path: storagePath, is_public: false, position: 0 });
-  if (result.error) {
-    await supabase.storage.from("course-resources").remove([storagePath]);
-    back(courseId, "resource-save-error");
-  }
+  const { data: sections } = await supabase.from("course_sections").select("id").eq("course_id", courseId).limit(500);
+  const existingIds = (sections ?? []).map((item) => item.id).sort();
+  const submittedIds = [...sectionIds].sort();
+  if (existingIds.length !== submittedIds.length || existingIds.some((id, index) => id !== submittedIds[index]) || new Set(submittedIds).size !== submittedIds.length) back(courseId, "ordering-invalid");
+  // Atomic reorder: one SECURITY DEFINER RPC updates every section position
+  // in a single UPDATE statement (see 20261130040000_reorder_sections.sql).
+  // The RPC re-checks can_manage_course + exact set membership server-side.
+  // The lesson reorder path above is deliberately left untouched.
+  const { error } = await supabase.rpc("reorder_course_sections", { p_course_id: courseId, p_section_ids: sectionIds });
+  if (error) back(courseId, "section-ordering-save-error");
   revalidatePath(`/dashboard/instructor/courses/${courseId}`);
-  revalidatePath(`/courses/${courseId}`);
-  back(courseId, "resource-saved");
+  back(courseId, "section-reordered");
 }
 
 export async function updateLessonContentAction(formData: FormData) {
@@ -147,7 +142,7 @@ export async function updateLessonContentAction(formData: FormData) {
   const slug = text(formData, "slug", 120).toLowerCase();
   if (!uuid(courseId) || !uuid(lessonId) || !titleAr || !titleEn || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) back(courseId, "invalid");
   const supabase = await createClient();
-  const { data: lesson } = await supabase.from("course_lessons").select("id,section_id").eq("id", lessonId).maybeSingle();
+  const { data: lesson } = await supabase.from("course_lessons").select("id,section_id,status").eq("id", lessonId).maybeSingle();
   if (!lesson) back(courseId, "forbidden");
   const { data: section } = await supabase.from("course_sections").select("id,course_id").eq("id", lesson.section_id).eq("course_id", courseId).maybeSingle();
   if (!section) back(courseId, "forbidden");
@@ -164,6 +159,31 @@ export async function updateLessonContentAction(formData: FormData) {
   };
   const { error } = await supabase.from("course_lessons").update(payload).eq("id", lessonId);
   if (error) back(courseId, "lesson-save-error");
+  // New lesson published (draft -> published): notify every student
+  // enrolled in the course. Only when the course itself is published —
+  // students cannot open lessons of a draft course. Best-effort only:
+  // notifyMany() never throws, so a missing notify_user RPC live can
+  // never fail the lesson save. No notification on un-publish or edits.
+  if (payload.status === "published" && lesson?.status !== "published") {
+    const { data: course } = await supabase.from("courses").select("id,title_ar,title_en,status").eq("id", courseId).maybeSingle();
+    if (course?.status === "published") {
+      const { data: enrollments } = await supabase
+        .from("course_enrollments")
+        .select("student_id")
+        .eq("course_id", courseId)
+        .in("status", ["active", "completed"])
+        .limit(1000);
+      const studentIds = (enrollments ?? []).map((row) => row.student_id as string).filter(Boolean);
+      if (studentIds.length > 0) {
+        await notifyMany(supabase, studentIds, {
+          titleAr: "درس جديد في دورتك",
+          titleEn: "New lesson in your course",
+          bodyAr: `تم نشر درس جديد «${titleAr}» في دورة «${course.title_ar}».`,
+          bodyEn: `A new lesson "${titleEn}" was published in "${course.title_en}".`
+        });
+      }
+    }
+  }
   revalidatePath(`/dashboard/instructor/courses/${courseId}`);
   revalidatePath(`/dashboard/instructor/courses/${courseId}/lessons/${lessonId}`);
   revalidatePath(`/courses/${courseId}`);

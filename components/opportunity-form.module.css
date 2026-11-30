@@ -1,0 +1,45 @@
+/* Opportunity admin form — layout only. Colours, buttons, inputs and pills
+   come from the global Lavender tokens in app/globals.css. */
+
+.card {
+  margin-top: 16px;
+}
+
+.card h3 {
+  margin: 0;
+  color: var(--navy);
+  font-size: 18px;
+}
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.form {
+  margin-top: 18px;
+}
+
+.form :global(.form-grid) {
+  margin: 0 0 18px;
+}
+
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+/* No global .status-expired pill exists; expired uses the same shape as the
+   other status pills with its own muted Lavender-grey tone. */
+.statusExpired {
+  color: #6d5a7d;
+  background: #f0eaf6;
+}

@@ -50,6 +50,28 @@ export type SeoMetadataOptions = {
   openGraphType?: "website" | "article";
 };
 
+export type PrivateMetadataOptions = {
+  title: string;
+  description: string;
+  path: string;
+};
+
+/**
+ * Metadata for private/account pages: never indexed, never followed.
+ * Same title/description/canonical behaviour as createSeoMetadata, but
+ * with social tags omitted — private pages should not produce share cards.
+ */
+export function createPrivateMetadata({ title, description, path }: PrivateMetadataOptions): Metadata {
+  return createSeoMetadata({
+    title,
+    description,
+    path,
+    index: false,
+    follow: false,
+    includeSocial: false
+  });
+}
+
 export function createSeoMetadata({
   title: rawTitle,
   description: rawDescription,

@@ -1,0 +1,108 @@
+/* Multi-file resource upload queue styles (new styles live in a CSS Module
+   next to the component; app/globals.css is not touched). Tokens come from
+   the global Lavender theme in globals.css. */
+
+.uploader {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.picker {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.picker input[type="file"] {
+  width: 210px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--ink);
+  background: var(--pastel-lavender);
+  font-size: 10px;
+}
+
+.hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.queue {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.queueItem {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--pastel-lavender);
+}
+
+.status-done {
+  border-color: var(--teal);
+  background: var(--mint);
+}
+
+.status-failed {
+  border-color: #e5baba;
+  background: #fffafa;
+}
+
+.fileInfo {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fileInfo strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.fileInfo small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.errorText {
+  color: #a33c3c;
+}
+
+.progressTrack {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--soft-lavender);
+}
+
+.progressFill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--primary-lavender);
+  transition: width 0.2s ease;
+}
+
+.itemActions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+@media (max-width: 760px) {
+  .picker input[type="file"] {
+    width: 100%;
+  }
+}

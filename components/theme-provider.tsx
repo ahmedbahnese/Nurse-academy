@@ -17,16 +17,19 @@ function isThemePreference(value: string | null): value is ThemePreference {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [preference, setPreferenceState] = useState<ThemePreference>("system");
-
-  useEffect(() => {
+  // Read the stored preference once, in a lazy initializer (guarded for
+  // SSR) instead of syncing it in an effect, so the first render already
+  // uses the saved preference and there is no post-mount flash.
+  const [preference, setPreferenceState] = useState<ThemePreference>(() => {
+    if (typeof window === "undefined") return "system";
     try {
       const stored = window.localStorage.getItem(STORAGE_KEY);
-      if (isThemePreference(stored)) setPreferenceState(stored);
+      return isThemePreference(stored) ? stored : "system";
     } catch {
       // Keep the device-default appearance when browser storage is unavailable.
+      return "system";
     }
-  }, []);
+  });
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)");

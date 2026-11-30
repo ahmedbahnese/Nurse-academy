@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createSeoMetadata } from "@/lib/seo";
+import { InstructorCourseGrid } from "@/components/instructor-course-grid";
 import type { ManagedCourse } from "@/lib/supabase/types";
 
 export const metadata: Metadata = createSeoMetadata({
@@ -45,8 +46,6 @@ export default async function InstructorDashboardPage() {
   const { courses, hasError } = await loadAssignedCourses(user.id);
   const isEnglish = user.preferredLanguage === "en";
   const name = user.displayName || user.email.split("@")[0];
-  const publishedCount = courses.filter((course) => course.status === "published").length;
-  const draftCount = courses.filter((course) => course.status === "draft").length;
 
   return (
     <main className="instructor-dashboard" dir={isEnglish ? "ltr" : "rtl"}>
@@ -65,41 +64,10 @@ export default async function InstructorDashboardPage() {
           <div className="instructor-hero-mark" aria-hidden="true">✚</div>
         </section>
 
-        <section className="instructor-stats" aria-label={isEnglish ? "Course summary" : "ملخص الدورات"}>
-          <article><span>{isEnglish ? "Assigned courses" : "الدورات المسندة"}</span><strong>{courses.length}</strong></article>
-          <article><span>{isEnglish ? "Published" : "منشورة"}</span><strong>{publishedCount}</strong></article>
-          <article><span>{isEnglish ? "Drafts" : "مسودات"}</span><strong>{draftCount}</strong></article>
-        </section>
-
-        <section className="instructor-section">
-          <div className="instructor-section-heading">
-            <div>
-              <span className="instructor-kicker">{isEnglish ? "YOUR COURSES" : "دوراتك"}</span>
-              <h2>{isEnglish ? "Assigned courses" : "الدورات المسندة إليك"}</h2>
-            </div>
-            <span className="instructor-count">{courses.length}</span>
-          </div>
-
-          {hasError ? (
-            <div className="instructor-empty"><h3>{isEnglish ? "Courses could not be loaded" : "تعذر تحميل الدورات"}</h3><p>{isEnglish ? "Please try again later. Your access scope has not been changed." : "يرجى المحاولة لاحقًا. لم يتغير نطاق صلاحياتك."}</p></div>
-          ) : courses.length === 0 ? (
-            <div className="instructor-empty"><h3>{isEnglish ? "No assigned courses yet" : "لا توجد دورات مسندة بعد"}</h3><p>{isEnglish ? "Courses assigned to your instructor account will appear here." : "ستظهر هنا الدورات التي يسندها مدير الأكاديمية إلى حسابك."}</p></div>
-          ) : (
-            <div className="instructor-course-grid">
-              {courses.map((course) => (
-                <article className="instructor-course-card" key={course.id}>
-                  <div className="instructor-course-card-top"><span className={`instructor-status instructor-status-${course.status}`}>{course.status === "published" ? (isEnglish ? "Published" : "منشورة") : course.status === "draft" ? (isEnglish ? "Draft" : "مسودة") : (isEnglish ? "Archived" : "مؤرشفة")}</span><span aria-hidden="true">✦</span></div>
-                  <h3>{isEnglish ? course.title_en : course.title_ar}</h3>
-                  <p>{isEnglish ? (course.category_en || course.category_ar || "Nursing education") : (course.category_ar || course.category_en || "تعليم التمريض")}</p>
-                  <div className="instructor-course-card-footer"><Link href={`/dashboard/instructor/courses/${course.id}`}>{isEnglish ? "Open builder →" : "فتح المنشئ ←"}</Link>{course.status === "published" && <Link href={`/courses/${course.slug}`}>{isEnglish ? "View course →" : "عرض الدورة ←"}</Link>}</div>
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
+        <InstructorCourseGrid courses={courses} hasError={hasError} isEnglish={isEnglish} />
 
         <section className="instructor-planned">
-          <div><span className="instructor-kicker">{isEnglish ? "NEXT, WITH APPROVED SERVER WORKFLOWS" : "لاحقًا بعد اعتماد العمليات الخادمية"}</span><h2>{isEnglish ? "More instructor tools are intentionally pending" : "أدوات المدرس الإضافية مؤجلة عمدًا"}</h2><p>{isEnglish ? "Course authoring, student analytics, exams, messages, and exports remain disabled until their server actions and RLS policies are approved." : "يبقى إنشاء المحتوى وتحليلات الطلاب والامتحانات والرسائل والتصدير معطلًا إلى حين اعتماد العمليات الخادمية وسياسات RLS الخاصة بها."}</p></div>
+          <div><span className="instructor-kicker">{isEnglish ? "AVAILABLE NOW · STILL BEING BUILT" : "متاح الآن · وما زال قيد الإنشاء"}</span><h2>{isEnglish ? "Authoring, exams, analytics and messages are available — exports are next" : "إنشاء المحتوى والامتحانات والتحليلات والرسائل متاحة الآن — والتصدير قادم"}</h2><p>{isEnglish ? "Open any assigned course to author lessons and manage its exams and assignments. Student analytics and messages are available from your dashboard. Exports are not built yet." : "افتح أي دورة مسندة إليك لإنشاء الدروس وإدارة امتحاناتها وواجباتها. تحليلات الطلاب والرسائل متاحة من لوحتك. أما التصدير فلم يُبنَ بعد."}</p></div>
           <span className="instructor-lock" aria-hidden="true">◇</span>
         </section>
       </div>

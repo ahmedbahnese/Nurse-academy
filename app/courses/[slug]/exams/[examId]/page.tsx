@@ -1,10 +1,17 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { createPrivateMetadata } from "@/lib/seo";
 import { createClient } from "@/lib/supabase/server";
 import { startExamAction, submitExamAction } from "@/app/exams/actions";
 
 export const dynamic = "force-dynamic";
+
+export const metadata = createPrivateMetadata({
+  title: "الامتحان | Nurse Academy",
+  description: "صفحة امتحان خاصة بالطالب المسجل — غير مفهرسة.",
+  path: "/courses"
+});
 type Props = { params: Promise<{ slug: string; examId: string }>; searchParams: Promise<{ attempt?: string; status?: string; certificate?: string }> };
 
 export default async function StudentExamPage({ params, searchParams }: Props) {

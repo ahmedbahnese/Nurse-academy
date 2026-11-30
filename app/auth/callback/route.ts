@@ -20,7 +20,11 @@ export async function GET(request: NextRequest) {
     return privateRedirect("/login?error=configuration");
   }
 
-  const response = privateRedirect("/dashboard");
+  const requestedNext = request.nextUrl.searchParams.get("next");
+  const next = requestedNext && requestedNext.startsWith("/") && !requestedNext.startsWith("//") && !requestedNext.startsWith("/\\")
+    ? requestedNext
+    : "/dashboard";
+  const response = privateRedirect(next);
   const supabase = createServerClient(supabaseUrl, supabaseKey, {
     cookieOptions: { sameSite: "none", secure: true },
     cookies: {

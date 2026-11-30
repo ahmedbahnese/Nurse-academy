@@ -98,6 +98,9 @@ main { flex: 1; }
 .course-exam-card { align-items: flex-start; flex-direction: column; }
 .course-exam-card h3, .course-exam-card p { margin: 0; }
 .course-exam-card small { color: var(--muted); }
+.course-enroll-card { display: grid; gap: 12px; }
+.course-enroll-card p { margin: 0; }
+.course-enroll-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 @media (max-width: 800px) { .course-exams-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .certificate-actions .button { flex: 1 1 220px; text-align: center; } }
 @media (max-width: 560px) { .container { width: min(100% - 24px, 1160px); } .exam-card, .exam-create-card, .exam-question-card { padding: 16px; } .course-exams-grid { grid-template-columns: 1fr; } .certificate-actions { flex-direction: column; } .certificate-actions .button { width: 100%; } }
 .platform-admin-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 28px; }
@@ -839,6 +842,14 @@ main { flex: 1; }
 .student-lesson-meta > span { display: inline-flex; align-items: center; gap: 5px; }
 .student-lesson-content { min-height: 130px; padding: 20px 0; color: #514d60; font-size: 14px; line-height: 2; white-space: normal; }
 .student-lesson-content p { margin: 0 0 15px; white-space: pre-wrap; }
+.student-lesson-content h1, .student-lesson-content h2, .student-lesson-content h3, .student-lesson-content h4 { margin: 22px 0 10px; color: var(--navy); line-height: 1.4; }
+.student-lesson-content ul, .student-lesson-content ol { margin: 0 0 15px; padding-inline-start: 22px; }
+.student-lesson-content li { margin-bottom: 6px; }
+.student-lesson-content blockquote { margin: 0 0 15px; padding: 10px 16px; border-inline-start: 4px solid var(--primary-lavender); background: var(--pastel-lavender); }
+.student-lesson-content table { width: 100%; margin-bottom: 15px; border-collapse: collapse; }
+.student-lesson-content td, .student-lesson-content th { padding: 8px; border: 1px solid var(--line); }
+.student-lesson-content img { max-width: 100%; border-radius: 12px; }
+.student-lesson-content a { color: #6255cf; }
 .student-lesson-no-content { color: #9a96a5; font-style: italic; }
 .student-lesson-resources { margin-top: 10px; padding: 17px; border: 1px solid #eceaf2; border-radius: 14px; background: #fcfbff; }
 .student-lesson-resources h2 { margin: 0 0 10px; font-size: 15px; }
@@ -1204,3 +1215,116 @@ main { flex: 1; }
 :root[data-theme="dark"] .admin-console .admin-empty-side-card p,
 :root[data-theme="dark"] .admin-console .admin-profile-card > p { color: #aab7c7; }
 :root[data-theme="dark"] .admin-console .admin-load-error { color: #f2c6cc; background: #38242a; border-color: #69434a; }
+
+/* ------------------------------------------------------------------ */
+/* Design pass (2026-11-30): floating windows, dashboard heroes and   */
+/* clickable stat cards. Lavender identity only — no new palette.     */
+/* ------------------------------------------------------------------ */
+
+/* The legacy instructor page (/dashboard/instructor) renders its own
+   shell inside the layout, so hide the global header/footer here just
+   like the other dashboards do — otherwise the site nav and the page's
+   own topbar both show. */
+.site-frame:has(.instructor-dashboard) > .site-header,
+.site-frame:has(.instructor-dashboard) > .site-footer { display: none; }
+.site-frame:has(.instructor-dashboard) > main { display: flex; min-height: 100vh; }
+
+/* --- Draggable closable floating windows --------------------------- */
+.floating-window-backdrop { position: fixed; z-index: 200; inset: 0; display: grid; place-items: center; padding: 18px; background: rgba(38, 34, 66, .38); backdrop-filter: blur(4px); }
+.floating-window {
+  --fw-surface: #ffffff;
+  --fw-ink: #302a3b;
+  --fw-muted: #8b8496;
+  --fw-line: #eae2f5;
+  --fw-soft: #f6f2fa;
+  --fw-accent: #7655a8;
+  --fw-accent-soft: #eeecff;
+  position: fixed; left: 50%; top: 50%; z-index: 201; display: flex; flex-direction: column; max-height: min(78vh, 640px); overflow: hidden;
+  border: 1px solid var(--fw-line); border-radius: 20px; color: var(--fw-ink); background: var(--fw-surface);
+  box-shadow: 0 28px 70px rgba(40, 35, 80, .28); transform: translate(-50%, -50%);
+}
+.floating-window:focus { outline: none; }
+.floating-window-header { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--fw-line); background: linear-gradient(120deg, var(--fw-soft), var(--fw-surface) 70%); cursor: grab; touch-action: none; user-select: none; }
+.floating-window-header.is-dragging { cursor: grabbing; }
+.floating-window-drag-hint { color: var(--fw-muted); font-size: 14px; letter-spacing: 1px; }
+.floating-window-title { flex: 1; min-width: 0; overflow: hidden; color: var(--fw-accent); font-size: 16px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.floating-window-close { display: grid; flex: 0 0 auto; width: 32px; height: 32px; place-items: center; border: 1px solid var(--fw-line); border-radius: 10px; color: var(--fw-muted); background: var(--fw-surface); cursor: pointer; font-size: 13px; }
+.floating-window-close:hover { color: var(--fw-accent); border-color: var(--fw-accent); background: var(--fw-accent-soft); }
+.floating-window-body { overflow-y: auto; padding: 16px; line-height: 1.75; font-size: 13px; }
+.floating-window-body h3 { margin: 0 0 6px; color: var(--fw-accent); font-size: 17px; }
+.floating-window-body p { margin: 0 0 10px; color: var(--fw-muted); }
+.floating-window-body p:last-child { margin-bottom: 0; }
+.floating-window-list { display: grid; gap: 8px; }
+.floating-window-row { display: flex; align-items: center; gap: 10px; padding: 11px 13px; border: 1px solid var(--fw-line); border-radius: 12px; background: var(--fw-soft); }
+.floating-window-row-title { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 700; }
+.floating-window-row-meta { flex: 0 0 auto; color: var(--fw-muted); font-size: 11px; white-space: nowrap; }
+a.floating-window-row { color: inherit; text-decoration: none; }
+a.floating-window-row:hover { border-color: var(--fw-accent); background: var(--fw-accent-soft); }
+.floating-window-row-arrow { flex: 0 0 auto; color: var(--fw-accent); font-size: 13px; font-weight: 800; }
+.floating-window-empty { padding: 22px 12px; border: 1px dashed var(--fw-line); border-radius: 12px; color: var(--fw-muted); text-align: center; }
+.floating-window-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--fw-line); }
+.floating-window-actions a, .floating-window-actions button { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 15px; border-radius: 999px; font-size: 12px; font-weight: 800; }
+.floating-window-actions .fw-primary { color: #fff; background: var(--fw-accent); }
+.floating-window-actions .fw-secondary { border: 1px solid var(--fw-line); color: var(--fw-accent); background: var(--fw-surface); }
+.floating-window-progress { height: 8px; overflow: hidden; margin: 6px 0 12px; border-radius: 99px; background: var(--fw-line); }
+.floating-window-progress span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #9879c7, #7655a8); }
+.floating-window-facts { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 12px; color: var(--fw-muted); font-size: 11px; }
+.floating-window-facts span { display: inline-flex; align-items: center; gap: 4px; }
+:root[data-theme="dark"] .floating-window { --fw-surface: #1a2534; --fw-ink: #e8edf5; --fw-muted: #aab6c6; --fw-line: #334153; --fw-soft: #202c3b; --fw-accent: #b9a5ec; --fw-accent-soft: #302d48; }
+@media (max-width: 640px) {
+  .floating-window-backdrop { align-items: end; padding: 0; }
+  .floating-window { position: fixed; left: 0 !important; top: auto !important; bottom: 0; width: 100% !important; max-width: none; max-height: 88vh; border-radius: 22px 22px 0 0; transform: none !important; }
+  .floating-window-header { cursor: default; }
+  .floating-window-drag-hint { display: none; }
+}
+
+/* --- Gradient hero headers (admin) --------------------------------- */
+.admin-hero { position: relative; overflow: hidden; padding: 30px 32px; border: 1px solid #e9e5fc; border-radius: 24px; background: linear-gradient(115deg, #eae2f5, #ffffff 62%, #e8f4f0); box-shadow: 0 18px 45px rgba(118, 85, 168, .1); }
+.admin-hero::after { content: ""; position: absolute; width: 220px; height: 220px; inset-inline-end: -70px; top: -110px; border: 1px solid rgba(152, 121, 199, .25); border-radius: 50%; box-shadow: 0 0 0 28px rgba(152, 121, 199, .05), 0 0 0 56px rgba(152, 121, 199, .035); pointer-events: none; }
+.admin-hero .section-kicker { color: #9879c7; }
+.admin-hero .page-title { color: #7655a8; }
+.admin-hero .page-description { color: #8b8496; }
+.admin-hero.admin-heading { margin-bottom: 22px; }
+
+/* --- Bigger, clickable stat cards ---------------------------------- */
+button.admin-stat-card, button.student-stat-card, button.instructor-stat-card { font: inherit; text-align: start; cursor: pointer; }
+.admin-stat-card { min-height: 108px; padding: 20px; transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+button.admin-stat-card:hover, button.admin-stat-card:focus-visible { transform: translateY(-3px); border-color: #cbbbe4; box-shadow: 0 14px 30px rgba(118, 85, 168, .12); }
+.admin-stat-grid .admin-stat-card strong { font-size: 28px; }
+.admin-stat-hint, .student-stat-hint { color: #9879c7; font-size: 9px; font-weight: 800; opacity: 0; transition: opacity .18s ease; }
+button.admin-stat-card:hover .admin-stat-hint, button.admin-stat-card:focus-visible .admin-stat-hint,
+button.student-stat-card:hover .student-stat-hint, button.student-stat-card:focus-visible .student-stat-hint { opacity: 1; }
+button.student-stat-card { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+button.student-stat-card:hover, button.student-stat-card:focus-visible { transform: translateY(-3px); border-color: #d8d1f4; box-shadow: 0 12px 26px rgba(105, 91, 214, .14); }
+.instructor-dashboard button.student-stat-card:hover { border-color: #d8d1f4; }
+
+/* --- Richer hero gradients on the learner/instructor dashboards ---- */
+.student-hero { background: linear-gradient(105deg, #e9e2ff, #f7f5ff 55%, #d9eef2); border-color: #ddd3fa; box-shadow: 0 14px 34px rgba(105, 91, 214, .12); }
+.instructor-hero { background: linear-gradient(120deg, #eae2f5, #ffffff 65%, #e8f4f0); border-color: #e9e5fc; box-shadow: 0 22px 55px rgba(118, 85, 168, .12); }
+
+/* --- Course titles open the detail window -------------------------- */
+.student-course-title-button { padding: 0; border: 0; color: inherit; background: none; cursor: pointer; text-align: start; font: inherit; }
+.student-course-title-button:hover { color: var(--student-purple-dark, #5748c2); text-decoration: underline; text-underline-offset: 3px; }
+.instructor-course-title-button { padding: 0; border: 0; color: inherit; background: none; cursor: pointer; text-align: start; font: inherit; }
+.instructor-course-title-button:hover { color: var(--student-purple-dark, #5748c2); text-decoration: underline; text-underline-offset: 3px; }
+
+/* --- Legacy instructor page: clickable stat cards ------------------ */
+.instructor-stats button { font: inherit; text-align: start; cursor: pointer; transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+.instructor-stats button:hover, .instructor-stats button:focus-visible { transform: translateY(-3px); border-color: #cbbbe4; box-shadow: 0 14px 30px rgba(118, 85, 168, .12); }
+.instructor-stats button small { display: block; margin-top: 6px; color: #9879c7; font-size: 10px; font-weight: 800; opacity: 0; transition: opacity .18s ease; }
+.instructor-stats button:hover small, .instructor-stats button:focus-visible small { opacity: 1; }
+.instructor-stats .instructor-stat-card { display: grid; gap: 8px; min-height: 150px; padding: 22px; border: 1px solid #eae2f5; border-radius: 18px; background: rgba(255, 255, 255, .84); }
+.instructor-stats .instructor-stat-card span { color: #8b8496; font-size: 13px; font-weight: 800; }
+.instructor-stats .instructor-stat-card strong { color: #7655a8; font-size: 34px; line-height: 1; }
+
+/* --- Dark theme for the new hero + instructor-page stats ------------ */
+:root[data-theme="dark"] .admin-hero { border-color: #334153; background: linear-gradient(115deg, #2b2540, #1a2534 62%, #1d3338); box-shadow: 0 18px 45px rgba(0, 0, 0, .35); }
+:root[data-theme="dark"] .admin-hero .page-title { color: #d9c8f5; }
+:root[data-theme="dark"] .admin-hero .page-description { color: #aab6c6; }
+:root[data-theme="dark"] .student-hero { background: linear-gradient(105deg, #2b2540, #202c3b 55%, #1d3338); border-color: #334153; }
+:root[data-theme="dark"] .instructor-stats .instructor-stat-card { border-color: #334153; background: #1a2534; }
+:root[data-theme="dark"] .instructor-stats .instructor-stat-card strong { color: #d9c8f5; }
+:root[data-theme="dark"] .instructor-stats .instructor-stat-card span { color: #aab6c6; }
+@media (prefers-reduced-motion: reduce) {
+  .floating-window, button.admin-stat-card, button.student-stat-card, .instructor-stats button { transition: none !important; }
+}

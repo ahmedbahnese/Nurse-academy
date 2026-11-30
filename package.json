@@ -7,9 +7,13 @@
     "dev": "next dev --hostname 0.0.0.0 --port ${PORT:-3000}",
     "build": "next build",
     "start": "next start --hostname 0.0.0.0 --port ${PORT:-3000}",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
+    "@pdf-lib/fontkit": "^1.1.1",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.2",
     "@tiptap/extension-image": "^3.35.0",
@@ -22,6 +26,7 @@
     "@tiptap/extension-underline": "^3.35.0",
     "@tiptap/react": "^3.35.0",
     "@tiptap/starter-kit": "^3.35.0",
+    "arabic-persian-reshaper": "^1.0.1",
     "next": "15.5.29",
     "pdf-lib": "^1.17.1",
     "qrcode": "^1.5.4",
@@ -35,6 +40,10 @@
     "@types/react": "19.1.13",
     "@types/react-dom": "19.1.9",
     "@types/sanitize-html": "^2.16.2",
-    "typescript": "5.9.2"
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.4.6",
+    "typescript": "5.9.2",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
   }
 }

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireCourseManager, requireUser } from "@/lib/auth";
+import { notifyUser } from "@/lib/notifications";
 import { createClient } from "@/lib/supabase/server";
 
 function text(formData: FormData, key: string, max = 5000) {
@@ -45,7 +46,11 @@ export async function updateExamStatusAction(formData: FormData) {
   const supabase = await createClient();
   if (status === "published") {
     const { data: examQuestions } = await supabase.from("exam_questions").select("question_type").eq("exam_id", examId).limit(1000);
-    if (!examQuestions?.length || examQuestions.some((question) => question.question_type === "essay")) back(courseId, "publish-incomplete");
+    // Exams may contain essay questions now that manual grading exists
+    // (grade_essay_answer, staged migration 20261130030000_grade_essay):
+    // essay answers are graded by a teacher after submission. The only
+    // remaining publish requirement is at least one question.
+    if (!examQuestions?.length) back(courseId, "publish-incomplete");
   }
   const { error } = await supabase.from("exams").update({ status }).eq("id", examId).eq("course_id", courseId);
   if (error) back(courseId, "save-error");
@@ -104,6 +109,52 @@ export async function submitExamAction(formData: FormData) {
   const { data, error } = await supabase.rpc("submit_exam_attempt", { p_attempt_id: attemptId, p_answers: answers });
   const result = Array.isArray(data) ? data[0] : data;
   if (error || !result) redirect(`/courses/${slug}/exams/${examId}?attempt=${attemptId}&status=submit-error`);
+  // Exam graded. The RPC auto-issues a certificate on pass when all
+  // lessons are complete (submit_exam_attempt, 20261126080000) and
+  // returns its id as certificate_id — confirmed in code, so the
+  // certificate notification below fires only on a real auto-issue.
+  // The student notifies themselves, which notify_user() always allows;
+  // notifyUser() never throws, so a missing RPC live can never block
+  // the result redirect.
+  const { data: exam } = await supabase.from("exams").select("title_ar,title_en,course_id").eq("id", examId).maybeSingle();
+  const examTitleAr = (exam?.title_ar as string) || "";
+  const examTitleEn = (exam?.title_en as string) || "";
+  let courseTitleAr = "";
+  let courseTitleEn = "";
+  if (exam?.course_id) {
+    const { data: course } = await supabase.from("courses").select("title_ar,title_en").eq("id", exam.course_id as string).maybeSingle();
+    if (course) {
+      courseTitleAr = course.title_ar as string;
+      courseTitleEn = course.title_en as string;
+    }
+  }
+  const scoreText = typeof result.score_percent === "number" ? `${result.score_percent}%` : null;
+  if (result.passed) {
+    await notifyUser(supabase, {
+      userId: user.id,
+      titleAr: "مبروك! اجتزت الامتحان",
+      titleEn: "Congratulations! You passed the exam",
+      bodyAr: `اجتزت امتحان «${examTitleAr}»${courseTitleAr ? ` في دورة «${courseTitleAr}»` : ""}${scoreText ? ` بنتيجة ${scoreText}` : ""}.`,
+      bodyEn: `You passed "${examTitleEn}"${courseTitleEn ? ` in "${courseTitleEn}"` : ""}${scoreText ? ` with ${scoreText}` : ""}.`
+    });
+  } else {
+    await notifyUser(supabase, {
+      userId: user.id,
+      titleAr: "تم إعلان نتيجة امتحانك",
+      titleEn: "Your exam result is ready",
+      bodyAr: `تم تصحيح امتحان «${examTitleAr}»${courseTitleAr ? ` في دورة «${courseTitleAr}»` : ""}${scoreText ? ` — نتيجتك ${scoreText} ولم يتم تحقيق درجة النجاح هذه المرة` : " — ولم يتم تحقيق درجة النجاح هذه المرة"}. يمكنك إعادة المحاولة حسب المحاولات المتاحة.`,
+      bodyEn: `Your "${examTitleEn}" exam${courseTitleEn ? ` in "${courseTitleEn}"` : ""} has been graded${scoreText ? ` — you scored ${scoreText} and did not reach the passing grade this time` : " — you did not reach the passing grade this time"}. You may retry within your remaining attempts.`
+    });
+  }
+  if (result.certificate_id) {
+    await notifyUser(supabase, {
+      userId: user.id,
+      titleAr: "تم إصدار شهادتك",
+      titleEn: "Your certificate has been issued",
+      bodyAr: `تم إصدار شهادة إتمام دورة «${courseTitleAr || examTitleAr}». يمكنك عرضها وتحميلها من لوحة حسابك.`,
+      bodyEn: `Your completion certificate for "${courseTitleEn || examTitleEn}" has been issued. You can view and download it from your dashboard.`
+    });
+  }
   revalidatePath("/dashboard");
   revalidatePath(`/courses/${slug}`);
   redirect(`/courses/${slug}/exams/${examId}?status=${result.passed ? "passed" : "graded"}${result.certificate_id ? `&certificate=${result.certificate_id}` : ""}`);

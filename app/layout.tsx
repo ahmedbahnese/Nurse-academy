@@ -5,6 +5,7 @@ import { LanguageProvider } from "@/components/language-provider";
 import { SiteHeader } from "@/components/site-header";
 import { ThemeProvider } from "@/components/theme-provider";
 import { SiteFooter } from "@/components/site-footer";
+import { getDisabledModules } from "@/lib/platform-modules";
 import { DEFAULT_DESCRIPTION, DEFAULT_KEYWORDS, OG_IMAGE_PATH, SITE_NAME, SITE_URL } from "@/lib/seo";
 import "./globals.css";
 
@@ -72,7 +73,19 @@ const globalStructuredData = {
   ]
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // Fail-open: getDisabledModules() never throws (any read failure means
+  // "nothing disabled"), but the try/catch keeps the whole layout from
+  // ever crashing on a module-config read. Note: reading via cookies()
+  // makes this layout dynamic, so routes that were statically rendered
+  // now render on request — see the batch 3 report.
+  let disabledModules: string[] = [];
+  try {
+    disabledModules = await getDisabledModules();
+  } catch {
+    disabledModules = [];
+  }
+
   return (
     <html lang="ar" dir="rtl" suppressHydrationWarning>
       <body>
@@ -80,7 +93,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <ThemeProvider>
           <LanguageProvider>
             <div className="site-frame">
-              <SiteHeader />
+              <SiteHeader disabledModules={disabledModules} />
               <main>{children}</main>
               <SiteFooter />
             </div>

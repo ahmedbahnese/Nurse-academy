@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState } from "react";
 
 const UPDATE_EVENT = "nurse-academy:avatar-updated";
@@ -52,6 +53,6 @@ export function AccountAvatar({ userId, name, className = "" }: { userId: string
   }, [userId]);
 
   return <span className={`account-avatar ${className}`.trim()} role="img" aria-label={name ? `Profile picture: ${name}` : "Profile picture"}>
-    {image ? <img src={image} alt="" /> : fallback || "N"}
+    {image ? <Image src={image} alt="" width={96} height={96} unoptimized /> : fallback || "N"}
   </span>;
 }

@@ -1,0 +1,79 @@
+/* Public contact form (Lavender tokens from app/globals.css). */
+
+.form {
+  display: grid;
+  gap: 14px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+@media (max-width: 640px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.field input,
+.field textarea {
+  font: inherit;
+  font-weight: 400;
+  border: 1px solid var(--soft-lavender);
+  border-radius: 10px;
+  padding: 12px;
+  background: #fff;
+  color: inherit;
+  width: 100%;
+  box-sizing: border-box;
+  line-height: 1.8;
+  resize: vertical;
+}
+
+.meta {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.error {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #fff1f1;
+  color: #8c2f2f;
+  font-weight: 700;
+  line-height: 1.7;
+}
+
+.sent {
+  padding: 26px;
+  border: 1px solid var(--soft-lavender);
+  border-radius: 18px;
+  background: var(--pastel-lavender);
+  text-align: center;
+}
+
+.sent h2 {
+  margin: 0 0 10px;
+  color: var(--navy);
+}
+
+.sent p {
+  max-width: 560px;
+  margin: 0 auto 18px;
+  color: var(--muted);
+  line-height: 1.85;
+}

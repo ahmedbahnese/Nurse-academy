@@ -1,0 +1,185 @@
+/* Teacher assignment-grading list (Lavender tokens from app/globals.css).
+   Mirrors essay-grading-list.module.css; the two lists share the same
+   visual language and should stay in sync. */
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 18px;
+}
+
+.filterButton {
+  border: 1px solid var(--primary-lavender);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--deep-purple);
+  font-weight: 700;
+  font-size: 0.9rem;
+  padding: 8px 16px;
+  cursor: pointer;
+}
+
+.filterButtonActive {
+  background: var(--primary-lavender);
+  color: #fff;
+}
+
+.list {
+  display: grid;
+  gap: 16px;
+}
+
+.card {
+  border: 1px solid var(--soft-lavender);
+  border-radius: 16px;
+  background: var(--pastel-lavender);
+  padding: 18px;
+  box-shadow: 0 2px 10px rgb(118 85 168 / 0.08);
+}
+
+.cardHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.studentName {
+  display: block;
+  font-size: 1.05rem;
+  color: var(--deep-purple);
+}
+
+.studentEmail {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.examTitle {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-top: 6px;
+}
+
+.badgePending,
+.badgeGraded,
+.badgeReturned {
+  flex-shrink: 0;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 800;
+  padding: 6px 12px;
+  white-space: nowrap;
+}
+
+.badgeReturned {
+  background: var(--pastel-pink);
+  color: #9c4055;
+}
+
+.badgePending {
+  background: var(--pastel-yellow);
+  color: #7a5b00;
+}
+
+.badgeGraded {
+  background: var(--mint);
+  color: #236e52;
+}
+
+.answerExcerpt {
+  margin: 14px 0 8px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.7;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.feedback {
+  margin: 8px 0 0;
+  font-size: 0.9rem;
+  line-height: 1.7;
+  color: var(--deep-purple);
+}
+
+.cardFooter {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.cardActions {
+  display: inline-flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.windowMeta {
+  display: grid;
+  gap: 4px;
+  font-size: 0.9rem;
+  color: var(--muted);
+  margin-bottom: 16px;
+}
+
+.windowHeading {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  color: var(--deep-purple);
+}
+
+.windowAnswer {
+  margin: 0 0 18px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--pastel-lavender);
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.8;
+}
+
+.form {
+  display: grid;
+  gap: 14px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.field input,
+.field textarea {
+  font: inherit;
+  font-weight: 400;
+  border: 1px solid var(--soft-lavender);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #fff;
+  color: inherit;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.7;
+  color: var(--muted);
+}

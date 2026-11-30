@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { AccountAvatar } from "@/components/account-avatar";
+import { FloatingWindow, FloatingWindowActions, FloatingWindowEmpty, FloatingWindowList, FloatingWindowRow } from "@/components/floating-window";
 import { signOutAction } from "@/app/auth/actions";
 import { updateStudentLanguageAction } from "@/app/dashboard/actions";
 import { DashboardActions, DashboardScrollButtons } from "@/components/dashboard-controls";
@@ -73,39 +74,50 @@ export function StudentDashboard(props: Props) {
   const { setLocale } = useLanguage();
   const router = useRouter();
   const [locale, setLocalLocale] = useState<Locale>(initialLocale);
+  // When the server-provided locale prop changes, adjust local state
+  // during render (the React docs pattern for "adjusting state when a prop
+  // changes") instead of syncing it in an effect.
+  const [prevInitialLocale, setPrevInitialLocale] = useState<Locale>(initialLocale);
+  if (initialLocale !== prevInitialLocale) {
+    setPrevInitialLocale(initialLocale);
+    setLocalLocale(initialLocale);
+  }
   const [tab, setTab] = useState<CourseTab>("all");
   const [sort, setSort] = useState<SortOrder>("progress-desc");
-  const [favorites, setFavorites] = useState<string[]>([]);
-  const [favoritesLoaded, setFavoritesLoaded] = useState(false);
+  const favoriteKey = `nurse-academy:favorites:v1:${userId}`;
+  // Favorites are browser-local (not a server record). Read them once in a
+  // lazy initializer — guarded for SSR — instead of loading them in an
+  // effect, so the star state is correct on the first render.
+  const [favorites, setFavorites] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const stored = window.localStorage.getItem(favoriteKey);
+      const parsed = stored ? JSON.parse(stored) : [];
+      return Array.isArray(parsed) ? parsed.filter((value): value is string => typeof value === "string") : [];
+    } catch {
+      return [];
+    }
+  });
+  const [statWindow, setStatWindow] = useState<"all" | "completed" | "active" | null>(null);
+  const [detailCourse, setDetailCourse] = useState<DashboardCourse | null>(null);
   const [languagePending, startLanguageTransition] = useTransition();
   const ar = locale === "ar";
   const safeName = displayName.trim() || email.split("@")[0] || (ar ? "الطالب" : "Student");
-  const favoriteKey = `nurse-academy:favorites:v1:${userId}`;
 
+  // Keep the app-wide locale in step with the server-provided value. This
+  // effect only calls the context setter (not a local useState setter), so
+  // it does not trigger a cascading render of this component.
   useEffect(() => {
-    setLocalLocale(initialLocale);
     setLocale(initialLocale);
   }, [initialLocale, setLocale]);
 
   useEffect(() => {
     try {
-      const stored = window.localStorage.getItem(favoriteKey);
-      const parsed = stored ? JSON.parse(stored) : [];
-      if (Array.isArray(parsed)) setFavorites(parsed.filter((value): value is string => typeof value === "string"));
-    } catch {
-      setFavorites([]);
-    }
-    setFavoritesLoaded(true);
-  }, [favoriteKey]);
-
-  useEffect(() => {
-    if (!favoritesLoaded) return;
-    try {
       window.localStorage.setItem(favoriteKey, JSON.stringify(favorites));
     } catch {
       // The UI remains usable when browser storage is disabled; it is not a server-side favorite record.
     }
-  }, [favoriteKey, favorites, favoritesLoaded]);
+  }, [favoriteKey, favorites]);
 
   const visibleCourses = useMemo(() => {
     let items = [...courses];
@@ -234,8 +246,8 @@ export function StudentDashboard(props: Props) {
             const pastel = ["mint", "lavender", "yellow", "pink", "sky"][index % 5];
             const buttonText = course.status === "completed" ? (ar ? "مراجعة الدورة" : "Review Course") : course.progress > 0 ? (ar ? "متابعة التعلم" : "Continue") : (ar ? "ابدأ الدورة" : "Start Course");
             return <article className="student-course-card" key={course.id}>
-              <div className={`student-course-art student-pastel-${pastel}`}><span className="student-course-art-symbol" aria-hidden="true"><Icon name={index % 2 ? "book" : "lesson"} size={31} /></span><span className="student-course-category">{course.status === "completed" ? labels.completed : labels.inProgress}</span><button type="button" disabled={!favoritesLoaded} aria-pressed={favorite} aria-label={favorite ? (ar ? `إزالة ${title} من المفضلة` : `Remove ${title} from favourites`) : (ar ? `إضافة ${title} إلى المفضلة` : `Add ${title} to favourites`)} className={`student-favorite ${favorite ? "is-favorite" : ""}`} onClick={() => toggleFavorite(course.id)}><Icon name="star" size={18} /></button><span className="student-course-decoration" aria-hidden="true" /></div>
-              <div className="student-course-card-body"><div className="student-course-title-row"><h3>{title}</h3><span className="student-enrolled-date"><Icon name="calendar" size={12} />{displayDate(course.enrolledAt, locale)}</span></div>
+              <div className={`student-course-art student-pastel-${pastel}`}><span className="student-course-art-symbol" aria-hidden="true"><Icon name={index % 2 ? "book" : "lesson"} size={31} /></span><span className="student-course-category">{course.status === "completed" ? labels.completed : labels.inProgress}</span><button type="button" aria-pressed={favorite} aria-label={favorite ? (ar ? `إزالة ${title} من المفضلة` : `Remove ${title} from favourites`) : (ar ? `إضافة ${title} إلى المفضلة` : `Add ${title} to favourites`)} className={`student-favorite ${favorite ? "is-favorite" : ""}`} onClick={() => toggleFavorite(course.id)}><Icon name="star" size={18} /></button><span className="student-course-decoration" aria-hidden="true" /></div>
+              <div className="student-course-card-body"><div className="student-course-title-row"><h3><button type="button" className="student-course-title-button" onClick={() => setDetailCourse(course)} aria-label={ar ? `${title} — عرض التفاصيل` : `${title} — view details`}>{title}</button></h3><span className="student-enrolled-date"><Icon name="calendar" size={12} />{displayDate(course.enrolledAt, locale)}</span></div>
                 {description ? <p className="student-course-description">{description}</p> : <p className="student-course-description student-course-description-muted">{ar ? "لم يضف ناشر الدورة وصفًا بعد." : "The course publisher has not added a description."}</p>}
                 <div className="student-course-facts"><span><Icon name="lesson" size={14} />{course.lessonCount} {ar ? "درس" : "lessons"}</span><span><Icon name="resource" size={14} />{course.resourceCount} {ar ? "مورد" : "resources"}</span><span className="student-cert-unavailable" title={ar ? "لا يوجد سجل شهادات في المخطط الحالي" : "No certification records are available in the current schema"}><Icon name="certificate" size={14} />{ar ? "الشهادات غير متاحة" : "Certificates not tracked"}</span></div>
                 <div className="student-progress-row"><div className="student-progress-meta"><span>{ar ? "التقدم" : "Progress"}</span><strong>{course.progress}%</strong></div><div className="student-progress-track" role="progressbar" aria-label={`${title} ${ar ? "التقدم" : "progress"}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={course.progress}><span style={{ width: `${course.progress}%` }} /></div></div>
@@ -254,9 +266,9 @@ export function StudentDashboard(props: Props) {
             <h2>{safeName}</h2><p className="student-profile-email" dir="ltr">{email}</p><span className="student-role-pill"><Icon name="person" size={13} />{ar ? "طالب" : "Student"}</span>
             <div className="student-profile-divider" />
             <div className="student-stats-grid" id="student-progress">
-              <article className="student-stat-card student-stat-lavender"><span className="student-stat-icon"><Icon name="book" size={17} /></span><strong>{courses.length}</strong><small>{labels.total}</small></article>
-              <article className="student-stat-card student-stat-mint"><span className="student-stat-icon"><Icon name="check" size={17} /></span><strong>{courses.filter((course) => course.status === "completed").length}</strong><small>{labels.completeLabel}</small></article>
-              <article className="student-stat-card student-stat-yellow"><span className="student-stat-icon"><Icon name="chart" size={17} /></span><strong>{courses.filter((course) => course.status === "active").length}</strong><small>{labels.activeLabel}</small></article>
+              <button type="button" className="student-stat-card student-stat-lavender" onClick={() => setStatWindow("all")} aria-label={ar ? `${labels.total}: ${courses.length} — عرض التفاصيل` : `${labels.total}: ${courses.length} — view details`}><span className="student-stat-icon"><Icon name="book" size={17} /></span><strong>{courses.length}</strong><small>{labels.total}</small><span className="student-stat-hint">{ar ? "عرض التفاصيل" : "View details"}</span></button>
+              <button type="button" className="student-stat-card student-stat-mint" onClick={() => setStatWindow("completed")} aria-label={ar ? `${labels.completeLabel}: ${courses.filter((course) => course.status === "completed").length} — عرض التفاصيل` : `${labels.completeLabel}: ${courses.filter((course) => course.status === "completed").length} — view details`}><span className="student-stat-icon"><Icon name="check" size={17} /></span><strong>{courses.filter((course) => course.status === "completed").length}</strong><small>{labels.completeLabel}</small><span className="student-stat-hint">{ar ? "عرض التفاصيل" : "View details"}</span></button>
+              <button type="button" className="student-stat-card student-stat-yellow" onClick={() => setStatWindow("active")} aria-label={ar ? `${labels.activeLabel}: ${courses.filter((course) => course.status === "active").length} — عرض التفاصيل` : `${labels.activeLabel}: ${courses.filter((course) => course.status === "active").length} — view details`}><span className="student-stat-icon"><Icon name="chart" size={17} /></span><strong>{courses.filter((course) => course.status === "active").length}</strong><small>{labels.activeLabel}</small><span className="student-stat-hint">{ar ? "عرض التفاصيل" : "View details"}</span></button>
               <article className="student-stat-card student-stat-pink"><span className="student-stat-icon"><Icon name="certificate" size={17} /></span><strong className="student-stat-unavailable">—</strong><small>{labels.certificate}</small><span className="student-stat-footnote">{ar ? "غير متاح في النظام الحالي" : "Not tracked in current system"}</span></article>
             </div>
           </div>
@@ -270,6 +282,38 @@ export function StudentDashboard(props: Props) {
       </aside>
 
       <DashboardScrollButtons locale={locale} />
+      {statWindow && (() => {
+        const bucket = statWindow === "all" ? courses : courses.filter((course) => course.status === (statWindow === "completed" ? "completed" : "active"));
+        const windowTitle = statWindow === "all" ? `${labels.total} (${courses.length})` : statWindow === "completed" ? `${labels.completeLabel} (${bucket.length})` : `${labels.activeLabel} (${bucket.length})`;
+        return <FloatingWindow dir={ar ? "rtl" : "ltr"} title={windowTitle} onClose={() => setStatWindow(null)} closeLabel={ar ? "إغلاق" : "Close"}>
+          {bucket.length === 0 ? (
+            <FloatingWindowEmpty>{ar ? "لا توجد دورات في هذا القسم بعد." : "No courses in this group yet."}</FloatingWindowEmpty>
+          ) : (
+            <FloatingWindowList>{bucket.map((course) => <FloatingWindowRow key={course.id} title={ar ? course.title_ar : course.title_en} meta={`${course.progress}% · ${course.completedLessons}/${course.lessonCount}`} href={`/courses/${course.slug}`} onNavigate={() => setStatWindow(null)} />)}</FloatingWindowList>
+          )}
+        </FloatingWindow>;
+      })()}
+      {detailCourse && (() => {
+        const title = ar ? detailCourse.title_ar : detailCourse.title_en;
+        const description = (ar ? detailCourse.description_ar : detailCourse.description_en).trim();
+        const continueHref = detailCourse.lessonSlug ? `/courses/${detailCourse.slug}/lessons/${detailCourse.lessonSlug}` : `/courses/${detailCourse.slug}`;
+        const buttonText = detailCourse.status === "completed" ? (ar ? "مراجعة الدورة" : "Review Course") : detailCourse.progress > 0 ? (ar ? "متابعة التعلم" : "Continue") : (ar ? "ابدأ الدورة" : "Start Course");
+        return <FloatingWindow dir={ar ? "rtl" : "ltr"} title={title} onClose={() => setDetailCourse(null)} closeLabel={ar ? "إغلاق" : "Close"}>
+          {description ? <p>{description}</p> : <p>{ar ? "لم يضف ناشر الدورة وصفًا بعد." : "The course publisher has not added a description."}</p>}
+          <div className="floating-window-progress" role="progressbar" aria-label={`${title} ${ar ? "التقدم" : "progress"}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={detailCourse.progress}><span style={{ width: `${detailCourse.progress}%` }} /></div>
+          <div className="floating-window-facts">
+            <span>{ar ? "التقدم" : "Progress"}: {detailCourse.progress}%</span>
+            <span>{detailCourse.completedLessons} / {detailCourse.lessonCount} {ar ? "دروس مكتملة" : "lessons complete"}</span>
+            <span>{detailCourse.resourceCount} {ar ? "مورد" : "resources"}</span>
+            <span>{ar ? "الحالة" : "Status"}: {detailCourse.status === "completed" ? labels.completed : labels.inProgress}</span>
+            <span>{ar ? "تاريخ التسجيل" : "Enrolled"}: {displayDate(detailCourse.enrolledAt, locale)}</span>
+          </div>
+          <FloatingWindowActions>
+            <Link className="fw-primary" href={continueHref} onClick={() => setDetailCourse(null)}>{buttonText}</Link>
+            <Link className="fw-secondary" href={`/courses/${detailCourse.slug}`} onClick={() => setDetailCourse(null)}>{ar ? "صفحة الدورة" : "Course page"}</Link>
+          </FloatingWindowActions>
+        </FloatingWindow>;
+      })()}
     </div>
   );
 }

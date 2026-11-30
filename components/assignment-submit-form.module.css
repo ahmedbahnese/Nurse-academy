@@ -1,0 +1,59 @@
+/* Student assignment text-answer form (Lavender tokens from app/globals.css). */
+
+.form {
+  display: grid;
+  gap: 14px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.field textarea {
+  font: inherit;
+  font-weight: 400;
+  border: 1px solid var(--soft-lavender);
+  border-radius: 10px;
+  padding: 12px;
+  background: #fff;
+  color: inherit;
+  width: 100%;
+  box-sizing: border-box;
+  line-height: 1.8;
+  resize: vertical;
+}
+
+.field textarea:disabled {
+  background: var(--pastel-lavender);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.meta {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+.disabledNote {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--pastel-yellow);
+  color: #7a5b00;
+  font-weight: 700;
+  line-height: 1.7;
+}

@@ -1,9 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { createPrivateMetadata } from "@/lib/seo";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
+
+export const metadata = createPrivateMetadata({
+  title: "شهادتي | Nurse Academy",
+  description: "صفحة شهادة خاصة بصاحبها — غير مفهرسة.",
+  path: "/certificates"
+});
 export default async function CertificatePage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
   const { id } = await params;

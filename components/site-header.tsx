@@ -5,19 +5,29 @@ import { usePathname } from "next/navigation";
 import { useLanguage } from "@/components/language-provider";
 import { BrandMark } from "@/components/brand-mark";
 
-export function SiteHeader() {
+/**
+ * `disabledModules` hides nav entries whose module the admin switched
+ * off: catalog maps to the `courses` module; academies and instructors
+ * are not modules and are always shown. The "Published courses" CTA
+ * also points at /catalog, so it is hidden together with the catalog
+ * entry when `courses` is disabled. Language toggle and brand are
+ * untouched. Defaults to [] (nothing hidden) so existing usages keep
+ * working; the root layout passes the real list.
+ */
+export function SiteHeader({ disabledModules = [] }: { disabledModules?: string[] }) {
   const pathname = usePathname();
   const { locale, toggleLocale } = useLanguage();
+  const disabled = new Set(disabledModules);
   const copy = locale === "ar"
     ? { catalog: "الدورات", academies: "الأكاديميات", instructors: "المدرسون", account: "حسابي / الدخول", cta: "الدورات المنشورة", lang: "English" }
     : { catalog: "Courses", academies: "Academies", instructors: "Instructors", account: "Account / Sign in", cta: "Published courses", lang: "العربية" };
 
   const nav = [
-    { href: "/catalog", label: copy.catalog },
-    { href: "/academies", label: copy.academies },
-    { href: "/instructors", label: copy.instructors },
-    { href: "/login", label: copy.account }
-  ];
+    { href: "/catalog", label: copy.catalog, module: "courses" },
+    { href: "/academies", label: copy.academies, module: null },
+    { href: "/instructors", label: copy.instructors, module: null },
+    { href: "/login", label: copy.account, module: null }
+  ].filter((item) => item.module === null || !disabled.has(item.module));
 
   return (
     <header className="site-header">
@@ -33,7 +43,9 @@ export function SiteHeader() {
         </nav>
         <div className="header-actions">
           <button type="button" className="language-toggle" onClick={toggleLocale} aria-label={locale === "ar" ? "Switch to English" : "التبديل إلى العربية"}>{copy.lang}</button>
-          <Link className="button button-primary button-small" href="/catalog">{copy.cta}</Link>
+          {!disabled.has("courses") && (
+            <Link className="button button-primary button-small" href="/catalog">{copy.cta}</Link>
+          )}
         </div>
       </div>
     </header>

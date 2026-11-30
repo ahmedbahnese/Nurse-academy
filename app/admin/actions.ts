@@ -149,3 +149,27 @@ export async function saveCourseTeachersAction(formData: FormData) {
   revalidatePath("/dashboard");
   redirect("/admin?status=assignment-saved");
 }
+
+// Known platform module keys (must match the seed in
+// 20261130050000_platform_modules.sql). Only these keys can be toggled;
+// anything else is rejected so a crafted form value cannot create
+// arbitrary config rows. This is config only: no module page reads
+// platform_modules yet, so toggling does not hide a module from the UI
+// today — enforcement is a separate follow-up.
+const PLATFORM_MODULE_KEYS = ["courses", "exams", "assignments", "certificates", "opportunities", "cms", "media", "messages", "notifications", "nurse_ai"] as const;
+
+export async function togglePlatformModuleAction(formData: FormData) {
+  await requireRole("admin");
+  const key = value(formData, "module_key");
+  const enabledRaw = value(formData, "enabled");
+  if (!(PLATFORM_MODULE_KEYS as readonly string[]).includes(key) || (enabledRaw !== "true" && enabledRaw !== "false")) {
+    redirect("/admin/platform?status=module-error");
+  }
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("platform_modules")
+    .upsert({ key, enabled: enabledRaw === "true", updated_at: new Date().toISOString() }, { onConflict: "key" });
+  if (error) redirect("/admin/platform?status=module-error");
+  revalidatePath("/admin/platform");
+  redirect("/admin/platform?status=module-saved");
+}

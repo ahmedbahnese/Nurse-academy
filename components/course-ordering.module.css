@@ -1,0 +1,46 @@
+/* Section drag-and-drop styles for CourseOrdering (new styles live in a CSS
+   Module next to the component; app/globals.css is not touched). Tokens come
+   from the global Lavender theme in globals.css. */
+
+.orderSaveForms {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: grab;
+  border-radius: 9px;
+}
+
+.sectionHeader:active {
+  cursor: grabbing;
+}
+
+.sectionHeader h4 {
+  flex: 1;
+  min-width: 0;
+}
+
+.sectionHandle {
+  color: var(--deep-purple);
+  font-size: 14px;
+  line-height: 1;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.sectionHint {
+  color: var(--muted);
+  font-size: 10px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.sectionDragging {
+  opacity: 0.55;
+}

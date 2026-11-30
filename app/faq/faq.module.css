@@ -1,0 +1,23 @@
+/* FAQ answers inside the global .module <details> elements (Lavender tokens from app/globals.css). */
+
+.answer {
+  padding: 0 16px 16px;
+}
+
+.answer p {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.85;
+}
+
+.answer p:last-child {
+  margin-bottom: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}

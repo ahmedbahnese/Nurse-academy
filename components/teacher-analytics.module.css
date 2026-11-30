@@ -1,0 +1,29 @@
+/* Teacher analytics section (instructor dashboard).
+   Card visuals reuse the dashboard's shared `.student-stat-card` classes
+   from globals.css so the section matches the existing stat rows; only
+   analytics-specific layout lives here. */
+
+.section {
+  margin-top: 24px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 13px;
+}
+
+.windowNote {
+  margin: 0 0 12px;
+  color: var(--platform-muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+@media (max-width: 900px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+}

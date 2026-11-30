@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { sanitizeLessonHtml } from "@/lib/sanitize";
 import { createClient } from "@/lib/supabase/server";
 import { markLessonCompleteAction } from "@/app/dashboard/actions";
 
@@ -69,13 +70,18 @@ export default async function EnrolledLessonPage({ params, searchParams }: Props
   const status = query.status === "completed" ? (ar ? "تم حفظ إكمال الدرس." : "Lesson completion saved.") : query.status === "error" ? (ar ? "تعذر حفظ التقدم. تحقق من التسجيل وحاول مجددًا." : "Progress could not be saved. Check your enrollment and try again.") : "";
   const content = ar ? lesson.content_ar : lesson.content_en;
   const summary = ar ? lesson.summary_ar : lesson.summary_en;
+  // Content is sanitized on save (create + update). Sanitize again at render so
+  // rows stored before sanitization can never reach the learner raw. Plain-text
+  // rows (no HTML tags) keep the old paragraph rendering.
+  const sanitizedContent = content ? sanitizeLessonHtml(content) : "";
+  const hasRichContent = /<[a-z][\s\S]*>/i.test(sanitizedContent);
 
   return <div className="student-lesson-page" dir={ar ? "rtl" : "ltr"}>
     <div className="student-lesson-shell">
       <div className="student-lesson-breadcrumbs"><Link href="/dashboard">{ar ? "لوحة الطالب" : "Student dashboard"}</Link><span>›</span><Link href={`/courses/${course.slug}`}>{courseTitle}</Link><span>›</span><span>{title}</span></div>
       <header className="student-lesson-heading"><span className="student-overline">{section ? (ar ? section.title_ar : section.title_en) : ""}</span><h1>{title}</h1>{summary && <p>{summary}</p>}<div className="student-lesson-meta">{lesson.duration_minutes !== null && <span><IconClock />{lesson.duration_minutes} {ar ? "دقيقة" : "min"}</span>}<span>{index + 1} / {lessons.length} {ar ? "درس" : "lessons"}</span></div></header>
       {status && <p className={`student-lesson-notice ${query.status === "error" ? "is-error" : ""}`} role="status">{status}</p>}
-      <article className="student-lesson-content">{content ? content.split(/\n{2,}/).map((paragraph, i) => <p key={i}>{paragraph}</p>) : <p className="student-lesson-no-content">{ar ? "لم يضف ناشر الدورة محتوى نصيًا لهذا الدرس بعد." : "The course publisher has not added lesson text yet."}</p>}</article>
+      <article className="student-lesson-content">{sanitizedContent ? (hasRichContent ? <div dangerouslySetInnerHTML={{ __html: sanitizedContent }} /> : sanitizedContent.split(/\n{2,}/).map((paragraph, i) => <p key={i}>{paragraph}</p>)) : <p className="student-lesson-no-content">{ar ? "لم يضف ناشر الدورة محتوى نصيًا لهذا الدرس بعد." : "The course publisher has not added lesson text yet."}</p>}</article>
       {safeResources.length > 0 && <section className="student-lesson-resources"><h2>{ar ? "موارد الدرس" : "Lesson resources"}</h2><ul>{safeResources.map((resource) => <li key={resource.id}>{resource.href ? <a href={resource.href} target="_blank" rel="noreferrer">{ar ? resource.title_ar : resource.title_en}<span>{ar ? "فتح المورد ↗" : "Open resource ↗"}</span></a> : <span>{ar ? resource.title_ar : resource.title_en}</span>}</li>)}</ul></section>}
       <footer className="student-lesson-footer"><div className="student-lesson-pager">{previous ? <Link href={`/courses/${slug}/lessons/${previous.slug}`} className="student-outline-button">{ar ? "الدرس السابق" : "Previous lesson"}</Link> : <span />}{next && <Link href={`/courses/${slug}/lessons/${next.slug}`} className="student-outline-button">{ar ? "الدرس التالي" : "Next lesson"}</Link>}</div><div className="student-lesson-completion">{completed ? <span className="student-lesson-completed"><IconCheck />{ar ? "أكملت هذا الدرس" : "Lesson completed"}</span> : <form action={markLessonCompleteAction}><input type="hidden" name="course_slug" value={slug} /><input type="hidden" name="lesson_id" value={lesson.id} /><input type="hidden" name="lesson_slug" value={lesson.slug} /><button type="submit" className="student-primary-button">{ar ? "إتمام الدرس وحفظ التقدم" : "Mark complete and save progress"}</button></form>}</div></footer>
       <Link href="/dashboard" className="student-lesson-back">{ar ? "العودة إلى دوراتي" : "Back to my courses"}</Link>

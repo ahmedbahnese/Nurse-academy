@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
@@ -23,9 +23,14 @@ export default function LessonEditor({ courseId, lessonId, titleArabic, titleEng
     immediatelyRender: false,
     extensions: [StarterKit, Underline, Link.configure({ openOnClick: false, protocols: ["http", "https", "mailto"] }), TextAlign.configure({ types: ["heading", "paragraph"] }), Image.configure({ allowBase64: false }), Table.configure({ resizable: true }), TableRow, TableHeader, TableCell],
     content: initialArabic,
-    onUpdate: ({ editor: next }) => { const html = next.getHTML(); language === "ar" ? setContentArabic(html) : setContentEnglish(html); setDirty(true); },
+    onUpdate: ({ editor: next }) => { const html = next.getHTML(); if (language === "ar") { setContentArabic(html); } else { setContentEnglish(html); } setDirty(true); },
   });
-  useEffect(() => { if (!editor) return; const next = language === "ar" ? contentArabic : contentEnglish; editor.commands.setContent(next, { emitUpdate: false }); }, [language]);
+  // Swap the editor content when the active language changes. The ref
+  // guard keeps typing from re-seeding the editor (which would move the
+  // caret): the effect only calls setContent on a real language switch,
+  // even though it lists every value it reads as a dependency.
+  const previousLanguageRef = useRef<"ar" | "en">(language);
+  useEffect(() => { if (!editor) return; if (previousLanguageRef.current === language) return; previousLanguageRef.current = language; const next = language === "ar" ? contentArabic : contentEnglish; editor.commands.setContent(next, { emitUpdate: false }); }, [language, contentArabic, contentEnglish, editor]);
   useEffect(() => { const handler = (event: BeforeUnloadEvent) => { if (dirty) { event.preventDefault(); event.returnValue = ""; } }; window.addEventListener("beforeunload", handler); return () => window.removeEventListener("beforeunload", handler); }, [dirty]);
   if (!editor) return <div className="editor-loading">جارٍ تحميل محرر الدرس…</div>;
   const command = (run: () => boolean) => { run(); editor.commands.focus(); setDirty(true); };

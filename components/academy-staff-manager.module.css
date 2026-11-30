@@ -1,0 +1,250 @@
+/* Academy staff manager — Lavender identity, hand-rolled (no Tailwind).
+   Tokens come from app/globals.css; fallbacks keep the module readable alone. */
+
+.staffSection {
+  margin-top: 26px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line, #dfe7ef);
+}
+
+.subHeading {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 8px;
+}
+
+.subHeading h3 {
+  margin: 0;
+  color: var(--navy, #173b65);
+  font-size: 18px;
+}
+
+.count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--soft-lavender, #efe9f7);
+  color: var(--primary-lavender, #9879c7);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.staffNote {
+  margin: 0 0 16px;
+  color: var(--muted, #617489);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.assignForm {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  margin-bottom: 14px;
+  border: 1px solid var(--line, #dfe7ef);
+  border-radius: var(--radius-lg, 18px);
+  background: var(--soft-lavender, #efe9f7);
+}
+
+.formField {
+  display: grid;
+  gap: 6px;
+}
+
+.formField label {
+  color: var(--navy, #173b65);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.formField input {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line, #dfe7ef);
+  border-radius: 12px;
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+}
+
+.permissionFieldset {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+
+.permissionFieldset legend {
+  margin-bottom: 6px;
+  color: var(--navy, #173b65);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.permissionOption {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line, #dfe7ef);
+  border-radius: 12px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.permissionOption input {
+  margin-top: 3px;
+  accent-color: var(--primary-lavender, #9879c7);
+}
+
+.permissionOption span {
+  display: grid;
+  gap: 2px;
+}
+
+.permissionOption small {
+  color: var(--muted, #617489);
+  line-height: 1.6;
+}
+
+.messageOk,
+.messageError {
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.messageOk {
+  border: 1px solid #bfe3cf;
+  background: var(--soft-mint, #e4f4ec);
+  color: #2c6e4f;
+}
+
+.messageError {
+  border: 1px solid #e5baba;
+  background: #fffafa;
+  color: #9c3b3b;
+}
+
+.staffList {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.staffRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.6fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--line, #dfe7ef);
+  border-radius: 14px;
+  background: #fff;
+}
+
+.staffIdentity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  color: var(--navy, #173b65);
+  font-size: 14px;
+}
+
+.staffIdentity span {
+  color: var(--muted, #617489);
+  font-size: 12px;
+}
+
+.profileNote {
+  font-size: 12px;
+}
+
+.roleBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--soft-mint, #e4f4ec);
+  color: #2c6e4f;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.permissionChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.permissionChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 10px;
+  border-radius: 999px;
+  background: var(--soft-lavender, #efe9f7);
+  color: #57448a;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.permissionChip button {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  color: #9c4055;
+  cursor: pointer;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.permissionChip button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.noPermissions {
+  color: var(--muted, #617489);
+  font-size: 13px;
+}
+
+.removeNote {
+  grid-column: 1 / -1;
+  color: var(--muted, #617489);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.staffFootnote {
+  margin: 12px 0 0;
+  color: var(--muted, #617489);
+  font-size: 12px;
+}
+
+@media (max-width: 900px) {
+  .staffRow {
+    grid-template-columns: 1fr;
+    align-items: start;
+  }
+
+  .permissionFieldset {
+    grid-template-columns: 1fr;
+  }
+}

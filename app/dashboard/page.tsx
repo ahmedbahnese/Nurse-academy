@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { ManagedCourse } from "@/lib/supabase/types";
 import { StudentDashboard } from "@/components/student-dashboard";
 import { InstructorDashboard, type InstructorDashboardCourse } from "@/components/instructor-dashboard";
+import { loadTeacherAnalytics } from "@/lib/instructor-analytics";
 import { createSeoMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = createSeoMetadata({
@@ -137,9 +138,9 @@ async function loadInstructorDashboard(userId: string) {
     .eq("teacher_id", userId)
     .limit(500);
 
-  if (assignmentError) return { courses: [] as InstructorDashboardCourse[], loadError: true };
+  if (assignmentError) return { courses: [] as InstructorDashboardCourse[], loadError: true, analytics: await loadTeacherAnalytics([]) };
   const courseIds = [...new Set((assignmentRows ?? []).map((row) => row.course_id as string))];
-  if (courseIds.length === 0) return { courses: [] as InstructorDashboardCourse[], loadError: false };
+  if (courseIds.length === 0) return { courses: [] as InstructorDashboardCourse[], loadError: false, analytics: await loadTeacherAnalytics([]) };
 
   const { data: courseRows, error: courseError } = await supabase
     .from("courses")
@@ -148,9 +149,12 @@ async function loadInstructorDashboard(userId: string) {
     .order("updated_at", { ascending: false })
     .limit(500);
 
+  const analytics = await loadTeacherAnalytics(courseIds);
+
   return {
     courses: (courseRows ?? []) as InstructorDashboardCourse[],
-    loadError: Boolean(courseError)
+    loadError: Boolean(courseError),
+    analytics
   };
 }
 

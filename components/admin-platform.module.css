@@ -1,0 +1,163 @@
+/* Super-admin platform sections (components/admin-platform-modules.tsx +
+   app/admin/platform/page.tsx). Lavender tokens only — no new palette,
+   no globals.css changes. */
+
+.section {
+  margin-top: 34px;
+}
+
+.sectionTitle {
+  margin: 0 0 6px;
+  color: var(--navy);
+  font-size: 22px;
+}
+
+.sectionNote {
+  max-width: 720px;
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.notice {
+  margin: 0 0 18px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  color: #236e78;
+  background: var(--soft-teal);
+  font-weight: 800;
+  font-size: 13px;
+}
+
+.noticeError {
+  color: #9c4055;
+  background: var(--pastel-pink);
+}
+
+.list {
+  display: grid;
+  gap: 10px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.rowMain {
+  display: grid;
+  gap: 2px;
+}
+
+.rowMain strong {
+  color: var(--navy);
+  font-size: 15px;
+}
+
+.rowMain small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.count {
+  color: var(--navy);
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.countMuted {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.toggle {
+  min-width: 96px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.toggleOn {
+  color: #fff;
+  border-color: var(--primary-lavender);
+  background: var(--primary-lavender);
+}
+
+.toggleOff {
+  color: var(--muted);
+  background: #fff;
+}
+
+.defaultTag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: var(--deep-purple);
+  background: var(--soft-lavender);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.empty {
+  padding: 18px;
+  border: 1px dashed #cbbbe4;
+  border-radius: var(--radius-md);
+  color: var(--muted);
+  background: var(--pastel-lavender);
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.linkCard {
+  display: grid;
+  gap: 6px;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  color: inherit;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  text-decoration: none;
+}
+
+.linkCard strong {
+  color: var(--navy);
+  font-size: 17px;
+}
+
+.linkCard span {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.linkCard b {
+  color: var(--primary-lavender);
+  font-size: 12px;
+}
+
+.auditMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.auditDetail {
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.7;
+}

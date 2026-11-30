@@ -1,0 +1,113 @@
+.editor {
+  display: grid;
+  gap: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--pastel-lavender);
+}
+
+.toolbar button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--navy);
+  background: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.toolbar button:hover {
+  border-color: var(--primary-lavender);
+}
+
+.toolbar button.active {
+  color: #fff;
+  background: var(--primary-lavender);
+  border-color: var(--primary-lavender);
+}
+
+.content {
+  min-height: 260px;
+  padding: 16px 18px;
+}
+
+.content :global(.tiptap) {
+  min-height: 220px;
+  outline: none;
+  line-height: 1.9;
+  color: #514d60;
+  font-size: 14px;
+}
+
+.content :global(.tiptap) h1,
+.content :global(.tiptap) h2,
+.content :global(.tiptap) h3,
+.content :global(.tiptap) h4 {
+  margin: 22px 0 10px;
+  color: var(--navy);
+  line-height: 1.4;
+}
+
+.content :global(.tiptap) p {
+  margin: 0 0 15px;
+}
+
+.content :global(.tiptap) ul,
+.content :global(.tiptap) ol {
+  margin: 0 0 15px;
+  padding-inline-start: 22px;
+}
+
+.content :global(.tiptap) blockquote {
+  margin: 0 0 15px;
+  padding: 10px 16px;
+  border-inline-start: 4px solid var(--primary-lavender);
+  background: var(--pastel-lavender);
+}
+
+.content :global(.tiptap) table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.content :global(.tiptap) td,
+.content :global(.tiptap) th {
+  padding: 8px;
+  border: 1px solid var(--line);
+}
+
+.content :global(.tiptap) img {
+  max-width: 100%;
+  border-radius: 12px;
+}
+
+.content :global(.tiptap) a {
+  color: #6255cf;
+}
+
+.loading {
+  padding: 24px;
+  color: var(--muted);
+  background: var(--pastel-lavender);
+  border-radius: 14px;
+}
+
+.unsaved {
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+  color: #9c4055;
+  font-size: 12px;
+  font-weight: 700;
+}
