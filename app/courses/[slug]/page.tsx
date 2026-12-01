@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { breadcrumbSchema, JsonLd } from "@/components/json-ld";
 import { ManagedCourseDetail } from "@/components/managed-course-detail";
 import { getCurrentUser } from "@/lib/auth";
+import { loadCourseNav } from "@/lib/course-progress";
 import { createClient } from "@/lib/supabase/server";
 import { createSeoMetadata, SITE_NAME, SITE_URL } from "@/lib/seo";
 import type { ManagedCourse } from "@/lib/supabase/types";
@@ -57,38 +58,53 @@ export default async function CoursePage({ params, searchParams }: PageProps) {
     const supabase = await createClient();
     const user = await getCurrentUser();
     const isStudent = Boolean(user?.roles.includes("student"));
-    let isEnrolled = false;
-    let firstLessonSlug: string | null = null;
-    if (isStudent && user) {
-      const { data: enrollment } = await supabase
-        .from("course_enrollments")
-        .select("id")
-        .eq("course_id", managed.id)
-        .eq("student_id", user.id)
-        .in("status", ["active", "completed"])
-        .limit(1)
-        .maybeSingle();
-      isEnrolled = Boolean(enrollment);
-      if (isEnrolled) {
-        const { data: sectionRows } = await supabase
-          .from("course_sections")
-          .select("id")
-          .eq("course_id", managed.id)
-          .order("position", { ascending: true })
-          .limit(500);
-        const sectionIds = (sectionRows ?? []).map((section) => section.id);
-        if (sectionIds.length) {
-          const { data: lessonRows } = await supabase
+    const studentId = isStudent && user ? user.id : null;
+    // Public content — the same list every visitor sees, BEFORE enrollment:
+    // sections, published lessons, published exams. After migration
+    // 20261201090000 (EXECUTE on private.is_admin() for anon) these read
+    // fine for signed-out visitors; on any read failure the lists come
+    // back empty and the content section hides itself. The nav also gives
+    // the correctly ordered first lesson (sections by position, then
+    // lessons by position — the old query ordered lessons by position
+    // alone and could pick a later section's lesson first).
+    const { data: sectionRows } = await supabase
+      .from("course_sections")
+      .select("id,title_ar,title_en,position")
+      .eq("course_id", managed.id)
+      .order("position", { ascending: true })
+      .limit(500);
+    const sectionIds = (sectionRows ?? []).map((section) => section.id);
+    const [{ data: lessonRows }, { data: examRows }, { data: enrollment }] = await Promise.all([
+      sectionIds.length
+        ? supabase
             .from("course_lessons")
-            .select("slug")
+            .select("id,section_id,slug,title_ar,title_en,position,duration_minutes,checklist")
             .in("section_id", sectionIds)
             .eq("status", "published")
             .order("position", { ascending: true })
-            .limit(1);
-          firstLessonSlug = lessonRows?.[0]?.slug ?? null;
-        }
-      }
-    }
+            .limit(500)
+        : Promise.resolve({ data: [] as never[] }),
+      supabase
+        .from("exams")
+        .select("id,lesson_id,title_ar,title_en,duration_minutes,pass_percent")
+        .eq("course_id", managed.id)
+        .eq("status", "published")
+        .order("created_at", { ascending: false })
+        .limit(50),
+      studentId
+        ? supabase
+            .from("course_enrollments")
+            .select("id")
+            .eq("course_id", managed.id)
+            .eq("student_id", studentId)
+            .in("status", ["active", "completed"])
+            .limit(1)
+            .maybeSingle()
+        : Promise.resolve({ data: null })
+    ]);
+    const isEnrolled = Boolean(enrollment);
+    const nav = await loadCourseNav(supabase, sectionRows ?? [], lessonRows ?? [], examRows ?? [], studentId, null);
+    const firstLessonSlug = isEnrolled ? nav.sections[0]?.lessons[0]?.slug ?? null : null;
     const courseUrl = `${SITE_URL}/courses/${managed.slug}`;
     const courseName = managed.title_ar || managed.title_en;
     const description = managed.description_ar || managed.description_en || `دورة منشورة في كتالوج ${SITE_NAME}.`;
@@ -118,7 +134,6 @@ export default async function CoursePage({ params, searchParams }: PageProps) {
       ]
     };
 
-    const { data: publishedExams } = await supabase.from("exams").select("id,title_ar,title_en,duration_minutes,pass_percent").eq("course_id", managed.id).eq("status", "published").order("created_at", { ascending: false }).limit(50);
     // Published assignments (assignments_public_read: published assignment
     // of a published course). Students see their own submissions alongside
     // (submissions_self_read); other visitors see the assignments only.
@@ -130,7 +145,7 @@ export default async function CoursePage({ params, searchParams }: PageProps) {
     return (
       <>
         <JsonLd data={structuredData} />
-        <ManagedCourseDetail course={managed} exams={publishedExams ?? []} assignments={publishedAssignments ?? []} assignmentSubmissions={myAssignmentSubmissions ?? []} enrollment={{ isSignedIn: Boolean(user), isStudent, isEnrolled }} firstLessonSlug={firstLessonSlug} enrollStatus={query.enroll ?? ""} />
+        <ManagedCourseDetail course={managed} exams={examRows ?? []} assignments={publishedAssignments ?? []} assignmentSubmissions={myAssignmentSubmissions ?? []} enrollment={{ isSignedIn: Boolean(user), isStudent, isEnrolled }} firstLessonSlug={firstLessonSlug} enrollStatus={query.enroll ?? ""} nav={nav} />
       </>
     );
   }

@@ -90,6 +90,7 @@ function NavRow({
   meta,
   done,
   current,
+  locked,
   onNavigate
 }: {
   href: string;
@@ -98,47 +99,73 @@ function NavRow({
   meta?: string;
   done: boolean;
   current?: boolean;
+  /** Locked rows (visitor is not enrolled): they link to the enroll card
+      (#enroll) and show a lock instead of a ✓ — the content is visible
+      before enrollment, but the lesson itself only opens after enrolling. */
+  locked?: boolean;
   onNavigate?: () => void;
 }) {
   return (
     <li className={current ? "is-current" : ""}>
-      <Link prefetch href={href} onClick={onNavigate} aria-current={current ? "page" : undefined}>
+      <Link prefetch href={locked ? "#enroll" : href} onClick={onNavigate} aria-current={current ? "page" : undefined}>
         <TypeIcon kind={kind} />
         <span className="course-navigator-title">{title}</span>
         {meta && <span className="course-navigator-duration">{meta}</span>}
-        {done && (
-          <span className="course-navigator-done" aria-label="✓">
-            ✓
+        {locked ? (
+          <span className="course-navigator-lock" aria-label="🔒">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <rect x="5" y="11" width="14" height="9" rx="2" />
+              <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+            </svg>
           </span>
+        ) : (
+          done && (
+            <span className="course-navigator-done" aria-label="✓">
+              ✓
+            </span>
+          )
         )}
       </Link>
     </li>
   );
 }
 
-function CourseNavigatorList({
+/**
+ * The course content list, shared by the lesson-page navigator and the
+ * course page. On the course page it is the same list Ahmed asked for:
+ * visible BEFORE enrollment (locked rows link to the enroll card), and
+ * direct lesson links once enrolled — so picking a lesson opens it
+ * instead of leaving the visitor stuck on the course page.
+ */
+export function CourseContentList({
   courseSlug,
   nav,
   ar,
+  locked = false,
+  showProgress = true,
   onNavigate
 }: {
   courseSlug: string;
   nav: CourseNav;
   ar: boolean;
+  locked?: boolean;
+  showProgress?: boolean;
   onNavigate?: () => void;
 }) {
   return (
     <div className="course-navigator-list">
-      <div className="course-navigator-progress">
-        <strong>{ar ? "تقدّمك في الدورة" : "Your progress"}</strong>
-        <span>
-          {nav.completedTotal} / {nav.totalLessons} {ar ? "درس" : "lessons"}
-        </span>
-      </div>
-      {nav.sections.map((section) => {
+      {showProgress && !locked && (
+        <div className="course-navigator-progress">
+          <strong>{ar ? "تقدّمك في الدورة" : "Your progress"}</strong>
+          <span>
+            {nav.completedTotal} / {nav.totalLessons} {ar ? "درس" : "lessons"}
+          </span>
+        </div>
+      )}
+      {nav.sections.map((section, sectionIndex) => {
         const isCurrentSection = section.lessons.some((lesson) => lesson.state === "current");
         return (
-          <details key={section.id} className="course-navigator-section" open={isCurrentSection}>
+          <details key={section.id} className="course-navigator-section" open={isCurrentSection || (locked && sectionIndex === 0)}>
             <summary>
               <span>{ar ? section.title_ar : section.title_en}</span>
               <span className="course-navigator-count">
@@ -157,6 +184,7 @@ function CourseNavigatorList({
                       meta={lesson.duration_minutes !== null ? `${lesson.duration_minutes} ${ar ? "د" : "min"}` : undefined}
                       done={lesson.state === "completed"}
                       current={lesson.state === "current"}
+                      locked={locked}
                       onNavigate={onNavigate}
                     />
                     {lesson.checklistState !== "none" && (
@@ -166,6 +194,7 @@ function CourseNavigatorList({
                         title={ar ? "قائمة التحقق" : "Checklist"}
                         meta={`${lesson.checklistDone}/${lesson.checklistTotal}`}
                         done={lesson.checklistState === "completed"}
+                        locked={locked}
                         onNavigate={onNavigate}
                       />
                     )}
@@ -175,6 +204,7 @@ function CourseNavigatorList({
                         kind="exam"
                         title={ar ? lesson.examTitleAr || "اختبار الدرس" : lesson.examTitleEn || "Lesson test"}
                         done={lesson.examState === "passed"}
+                        locked={locked}
                         onNavigate={onNavigate}
                       />
                     )}
@@ -187,4 +217,18 @@ function CourseNavigatorList({
       })}
     </div>
   );
+}
+
+function CourseNavigatorList({
+  courseSlug,
+  nav,
+  ar,
+  onNavigate
+}: {
+  courseSlug: string;
+  nav: CourseNav;
+  ar: boolean;
+  onNavigate?: () => void;
+}) {
+  return <CourseContentList courseSlug={courseSlug} nav={nav} ar={ar} onNavigate={onNavigate} />;
 }

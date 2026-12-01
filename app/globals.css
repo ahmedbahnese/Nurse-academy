@@ -1481,7 +1481,7 @@ button.student-stat-card:hover, button.student-stat-card:focus-visible { transfo
   .hero-unified .hero-layout { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* --- Batch 7: social sign-in (Google / Apple / Microsoft) --- */
+/* --- Batch 7: social sign-in (Google / Microsoft) --- */
 .oauth-buttons { display: grid; gap: 10px; margin-top: 20px; }
 .oauth-button { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 700; cursor: pointer; box-shadow: 0 1px 3px rgb(60 40 110 / 0.06); }
 .oauth-button:hover { border-color: var(--primary-lavender); }
@@ -1510,7 +1510,10 @@ button.student-stat-card:hover, button.student-stat-card:focus-visible { transfo
 .course-navigator-title { flex: 1; min-width: 0; }
 .course-navigator-duration { flex: none; color: #9a96a5; font-size: 10px; }
 .course-navigator-done { display: grid; flex: none; width: 22px; height: 22px; place-items: center; border-radius: 6px; background: #65a30d; color: #fff; font-size: 13px; font-weight: 800; line-height: 1; }
+.course-navigator-lock { display: grid; flex: none; width: 22px; height: 22px; place-items: center; border-radius: 6px; background: #e8e5f0; color: #9a96a5; }
 .student-lesson-checklist, .student-lesson-exam { scroll-margin-top: 20px; }
+#enroll { scroll-margin-top: 20px; }
+.course-content-list .course-navigator-list { max-width: 760px; }
 .course-navigator-open { display: none; width: 100%; margin-bottom: 14px; padding: 11px 14px; border: 1px solid var(--primary-lavender); border-radius: 12px; background: #fff; color: var(--deep-purple); font-size: 13px; font-weight: 750; cursor: pointer; }
 .lesson-skeleton-line { height: 14px; margin: 12px 0; border-radius: 7px; background: #eceaf2; animation: lesson-skeleton-pulse 1.4s ease-in-out infinite; }
 .lesson-skeleton-title { height: 30px; width: 70%; }
