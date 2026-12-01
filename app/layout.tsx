@@ -103,9 +103,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               <Suspense fallback={<SiteHeader />}>
                 <SiteHeaderWithModules />
               </Suspense>
-              <Suspense fallback={null}>
-                <RolePreviewBanner />
-              </Suspense>
+              {/* Client component (reads the display-only label cookie
+                  after hydration) — no server dynamic read here, so
+                  static pages keep their ISR. */}
+              <RolePreviewBanner />
               <main>{children}</main>
               <SiteFooter />
             </div>

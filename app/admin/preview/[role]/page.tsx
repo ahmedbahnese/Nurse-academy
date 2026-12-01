@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { requireAdminAccount } from "@/lib/auth";
-import { parsePreviewRole, previewTargetPath, PREVIEW_COOKIE, PREVIEW_COOKIE_MAX_AGE_SECONDS } from "@/lib/role-preview";
+import { parsePreviewRole, previewTargetPath, PREVIEW_COOKIE, PREVIEW_LABEL_COOKIE, PREVIEW_COOKIE_MAX_AGE_SECONDS } from "@/lib/role-preview";
 import { createSeoMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = createSeoMetadata({
@@ -28,12 +28,15 @@ export default async function RolePreviewPage({ params }: { params: Promise<{ ro
   const previewRole = parsePreviewRole(role);
   if (!previewRole) notFound();
   const store = await cookies();
-  store.set(PREVIEW_COOKIE, previewRole, {
-    httpOnly: true,
-    sameSite: "lax",
+  const cookieOptions = {
+    sameSite: "lax" as const,
     path: "/",
     maxAge: PREVIEW_COOKIE_MAX_AGE_SECONDS,
     secure: process.env.NODE_ENV === "production",
-  });
+  };
+  store.set(PREVIEW_COOKIE, previewRole, { ...cookieOptions, httpOnly: true });
+  // Display-only mirror for the client-side banner (see lib/role-preview.ts):
+  // same role, same expiry — the banner reads this one, enforcement reads the httpOnly one.
+  store.set(PREVIEW_LABEL_COOKIE, previewRole, { ...cookieOptions, httpOnly: false });
   redirect(previewTargetPath(previewRole));
 }

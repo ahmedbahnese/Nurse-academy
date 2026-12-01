@@ -231,7 +231,10 @@ export async function updateLessonContentAction(formData: FormData) {
   }
   revalidatePath(`/dashboard/instructor/courses/${courseId}`);
   revalidatePath(`/dashboard/instructor/courses/${courseId}/lessons/${lessonId}`);
-  revalidatePath(`/courses/${courseId}`);
+  // D6 fix: the public course URL uses the course SLUG, not its UUID —
+  // the old revalidatePath(`/courses/${courseId}`) was a silent no-op.
+  const { data: courseRow } = await supabase.from("courses").select("slug").eq("id", courseId).maybeSingle();
+  if (courseRow?.slug) revalidatePath(`/courses/${courseRow.slug}`);
   back(courseId, translationFailed ? "lesson-updated-no-translation" : "lesson-updated");
 }
 

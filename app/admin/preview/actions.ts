@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
-import { PREVIEW_COOKIE } from "@/lib/role-preview";
+import { PREVIEW_COOKIE, PREVIEW_LABEL_COOKIE } from "@/lib/role-preview";
 
 /**
  * End a role preview and return to the admin panel. Any signed-in user
@@ -17,5 +17,6 @@ export async function exitRolePreviewAction(): Promise<never> {
   await getCurrentUser();
   const store = await cookies();
   store.delete(PREVIEW_COOKIE);
+  store.delete(PREVIEW_LABEL_COOKIE);
   redirect("/admin");
 }

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireCourseManager, requireUser } from "@/lib/auth";
+import { normalizeExamAnswers } from "@/lib/exam-answers";
 import { notifyUser } from "@/lib/notifications";
 import { createClient } from "@/lib/supabase/server";
 import { autoFillBilingual } from "@/lib/translate";
@@ -202,7 +203,10 @@ export async function submitExamAction(formData: FormData) {
     } else answers[questionId] = { answer: value.slice(0, 500) };
   }
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("submit_exam_attempt", { p_attempt_id: attemptId, p_answers: answers });
+  // Canonicalise before grading AND before storing: the RPC compares
+  // multi-select answers as sets (migration 20261201110000), and the
+  // stored attempt keeps the same canonical form.
+  const { data, error } = await supabase.rpc("submit_exam_attempt", { p_attempt_id: attemptId, p_answers: normalizeExamAnswers(answers) });
   const result = Array.isArray(data) ? data[0] : data;
   if (error || !result) redirect(`/courses/${slug}/exams/${examId}?attempt=${attemptId}&status=submit-error`);
   // Exam graded. The RPC auto-issues a certificate on pass when all

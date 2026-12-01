@@ -19,8 +19,7 @@ export default async function VerifyCertificatePage({ searchParams }: PageProps)
     // (certificate_number, issued_at, revoked_at, course_title_ar,
     // course_title_en) and NO student name by design. A revoked
     // certificate returns a row with revoked_at set; an unknown number
-    // returns zero rows. (Arg name p_number per SECURITY-FIX-NOTES.md
-    // §(c) — TO-CONFIRM against the live signature.)
+    // returns zero rows.
     const result = await supabase.rpc("verify_certificate", { p_number: certificateNumber });
     if (result.error) errorMessage = "تعذر التحقق من الشهادة حاليًا.";
     const rows = Array.isArray(result.data) ? result.data : result.data ? [result.data] : [];

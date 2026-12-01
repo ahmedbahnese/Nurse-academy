@@ -35,12 +35,41 @@ export const PREVIEW_ROLES: readonly PreviewRole[] = ["student", "academy-manage
 
 export const PREVIEW_COOKIE = "na_view_as";
 
+/**
+ * Display-only mirror of the preview role (Batch 12 fix). The banner
+ * used to be a server component that read the httpOnly cookie in the
+ * root layout — but a dynamic read in the shared layout flipped the
+ * WHOLE app dynamic (every route ƒ, catalog ISR lost). The banner is
+ * now a client component that reads THIS cookie from document.cookie,
+ * so the layout stays fully static. This cookie carries only the role
+ * name (display text, not a secret); enforcement still reads the
+ * httpOnly `na_view_as` cookie server-side, so tampering with the
+ * label can only change the strip's wording, never any permission.
+ * Same value, same 8-hour expiry, same path — set and deleted together
+ * with the enforcement cookie.
+ */
+export const PREVIEW_LABEL_COOKIE = "na_view_as_label";
+
 /** A preview lasts one working session (8 hours), then it ends by itself. */
 export const PREVIEW_COOKIE_MAX_AGE_SECONDS = 8 * 60 * 60;
 
 export function parsePreviewRole(value: string | null | undefined): PreviewRole | null {
   if (!value) return null;
   return (PREVIEW_ROLES as readonly string[]).includes(value) ? (value as PreviewRole) : null;
+}
+
+/**
+ * Read the preview role out of a `document.cookie`-style header string
+ * ("a=b; na_view_as_label=student; c=d"). Pure — used by the client
+ * banner, tested in tests/role-preview.test.ts.
+ */
+export function readPreviewRoleFromCookieString(header: string | null | undefined): PreviewRole | null {
+  if (!header) return null;
+  for (const part of header.split(";")) {
+    const [name, ...rest] = part.trim().split("=");
+    if (name === PREVIEW_LABEL_COOKIE) return parsePreviewRole(decodeURIComponent(rest.join("=")));
+  }
+  return null;
 }
 
 /** The real dashboard a preview role opens. */

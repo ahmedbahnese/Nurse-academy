@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parsePreviewRole, previewEffectiveRoles, previewRoleLabel, previewTargetPath } from "../lib/role-preview";
+import { parsePreviewRole, previewEffectiveRoles, previewRoleLabel, previewTargetPath, readPreviewRoleFromCookieString } from "../lib/role-preview";
 
 describe("parsePreviewRole", () => {
   it("accepts exactly the four preview roles and nothing else", () => {
@@ -39,5 +39,16 @@ describe("previewRoleLabel", () => {
     expect(previewRoleLabel("student", "en")).toBe("Student");
     expect(previewRoleLabel("academy-manager", "ar")).toBe("مدير أكاديمية");
     expect(previewRoleLabel("independent-instructor", "en")).toBe("Independent instructor");
+  });
+});
+
+describe("readPreviewRoleFromCookieString", () => {
+  it("finds the label cookie among other cookies and ignores bad values", () => {
+    expect(readPreviewRoleFromCookieString("session=abc; na_view_as_label=student; theme=dark")).toBe("student");
+    expect(readPreviewRoleFromCookieString("na_view_as_label=academy-manager")).toBe("academy-manager");
+    expect(readPreviewRoleFromCookieString("na_view_as_label=admin")).toBeNull();
+    expect(readPreviewRoleFromCookieString("na_view_as=student")).toBeNull();
+    expect(readPreviewRoleFromCookieString("")).toBeNull();
+    expect(readPreviewRoleFromCookieString(null)).toBeNull();
   });
 });
