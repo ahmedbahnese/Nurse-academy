@@ -155,7 +155,7 @@ export function AdminPanel({ users, courses, assignments, status = "", loadError
       </section>
 
       <section className="admin-section" id="courses" aria-labelledby="courses-title">
-        <div className="admin-section-heading"><div><p className="section-kicker">02</p><h2 id="courses-title">{copy.courses} <span className="count-pill">{loadError ? "—" : courses.length}</span></h2></div></div>
+        <div className="admin-section-heading"><div><p className="section-kicker">02</p><h2 id="courses-title">{copy.courses} <span className="count-pill">{loadError ? "—" : courses.length}</span></h2></div><Link href="/admin/quick-course" className="button button-secondary button-small">{ar ? "إنشاء كورس سريع — لصق قائمة مواضيع" : "Quick course — paste a topic list"}</Link></div>
         {!loadError && <form action={createCourseAction} className="admin-course-form detail-card">
           <h3>{copy.add}</h3>
           <div className="form-grid">

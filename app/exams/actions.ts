@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { requireCourseManager, requireUser } from "@/lib/auth";
 import { notifyUser } from "@/lib/notifications";
 import { createClient } from "@/lib/supabase/server";
+import { autoFillBilingual } from "@/lib/translate";
 
 function text(formData: FormData, key: string, max = 5000) {
   const value = formData.get(key);
@@ -74,6 +75,101 @@ export async function createQuestionAction(formData: FormData) {
   if (error) back(courseId, "question-error");
   revalidatePath(`/dashboard/instructor/courses/${courseId}/exams`);
   back(courseId, "question-saved");
+}
+
+type BuilderQuestionInput = {
+  prompt_ar: string;
+  prompt_en: string;
+  question_type: string;
+  options: unknown;
+  answer: unknown;
+  answers: unknown;
+  points: unknown;
+};
+
+function isBuilderQuestion(value: unknown): value is BuilderQuestionInput {
+  if (typeof value !== "object" || value === null) return false;
+  const item = value as Record<string, unknown>;
+  return typeof item.prompt_ar === "string" && typeof item.prompt_en === "string" && typeof item.question_type === "string";
+}
+
+/**
+ * Bulk-save a whole exam's question set from the Google-Forms-like
+ * builder: positions are assigned automatically (0..N in the order the
+ * creator arranged the cards — no manual numbering). Existing questions
+ * are replaced in one delete + one bulk insert, so a failed insert can
+ * never leave a half-written set.
+ *
+ * Safety: if the exam already has attempts, the save is refused —
+ * replacing questions would corrupt graded history. The creator sees an
+ * honest notice instead of silent damage.
+ */
+export async function saveExamQuestionsAction(formData: FormData) {
+  await requireCourseManager();
+  const courseId = text(formData, "course_id", 80);
+  const examId = text(formData, "exam_id", 80);
+  if (!uuid(courseId) || !uuid(examId)) back(courseId, "invalid");
+  const raw = formData.get("questions");
+  if (typeof raw !== "string" || raw.length > 500000) back(courseId, "questions-invalid");
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); } catch { back(courseId, "questions-invalid"); }
+  if (!Array.isArray(parsed) || parsed.length > 50 || !parsed.every(isBuilderQuestion)) back(courseId, "questions-invalid");
+  const supabase = await createClient();
+  const { data: exam } = await supabase.from("exams").select("id,course_id").eq("id", examId).eq("course_id", courseId).maybeSingle();
+  if (!exam) back(courseId, "forbidden");
+  const { data: attempts } = await supabase.from("exam_attempts").select("id").eq("exam_id", examId).limit(1);
+  if (attempts?.length) back(courseId, "exam-has-attempts");
+  const cleaned: Array<{ prompt_ar: string; prompt_en: string; question_type: string; options: string[]; answer_key: { answer: string } | { answers: string[] }; points: number }> = [];
+  for (const item of parsed) {
+    const questionType = item.question_type;
+    if (!["mcq", "true_false", "multiple_choice", "essay"].includes(questionType)) back(courseId, "questions-invalid");
+    const promptAr = item.prompt_ar.trim().slice(0, 5000);
+    const promptEn = item.prompt_en.trim().slice(0, 5000);
+    if (!promptAr) back(courseId, "questions-invalid");
+    const points = Math.min(100, Math.max(0.1, Number(item.points) || 1));
+    if (questionType === "essay") {
+      cleaned.push({ prompt_ar: promptAr, prompt_en: promptEn, question_type: questionType, options: [], answer_key: { answer: "" }, points });
+      continue;
+    }
+    if (!Array.isArray(item.options)) back(courseId, "questions-invalid");
+    const options = item.options.filter((option): option is string => typeof option === "string").map((option) => option.trim().slice(0, 200)).filter(Boolean);
+    if (options.length < 2 || options.length > 20 || new Set(options).size !== options.length) back(courseId, "questions-invalid");
+    if (questionType === "multiple_choice") {
+      if (!Array.isArray(item.answers)) back(courseId, "questions-invalid");
+      const answers = [...new Set(item.answers.filter((answer): answer is string => typeof answer === "string" && options.includes(answer)))].sort();
+      if (answers.length < 1) back(courseId, "questions-invalid");
+      cleaned.push({ prompt_ar: promptAr, prompt_en: promptEn, question_type: questionType, options, answer_key: { answers }, points });
+    } else {
+      if (typeof item.answer !== "string" || !options.includes(item.answer)) back(courseId, "questions-invalid");
+      cleaned.push({ prompt_ar: promptAr, prompt_en: promptEn, question_type: questionType, options, answer_key: { answer: item.answer }, points });
+    }
+  }
+  // English prompts: auto-fill the empty side (free providers,
+  // server-side). A failed translation never blocks the save — the
+  // question stays Arabic-only and the notice says so honestly.
+  const filled = await Promise.all(cleaned.map(async (item) => {
+    if (item.prompt_en) return { ...item, failed: false };
+    const result = await autoFillBilingual(item.prompt_ar, "");
+    return { ...item, prompt_en: result.en, failed: result.failed };
+  }));
+  const translationFailed = filled.some((item) => item.failed);
+  const { error: deleteError } = await supabase.from("exam_questions").delete().eq("exam_id", examId);
+  if (deleteError) back(courseId, "question-error");
+  if (filled.length) {
+    const { error: insertError } = await supabase.from("exam_questions").insert(filled.map((item, index) => ({
+      exam_id: examId,
+      question_type: item.question_type,
+      prompt_ar: item.prompt_ar,
+      prompt_en: item.prompt_en,
+      points: item.points,
+      position: index,
+      options: item.options,
+      answer_key: item.answer_key,
+    })));
+    if (insertError) back(courseId, "question-error");
+  }
+  revalidatePath(`/dashboard/instructor/courses/${courseId}/exams`);
+  back(courseId, translationFailed ? "questions-saved-no-translation" : "questions-saved");
 }
 
 export async function startExamAction(formData: FormData) {

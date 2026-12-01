@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { autoFillBilingual } from "@/lib/translate";
+import { parseTopicList, resolveUniqueSlug, slugifyTitle } from "@/lib/quick-course";
 import type { CourseStatus } from "@/lib/supabase/types";
 
 function value(formData: FormData, key: string) {
@@ -94,6 +96,87 @@ export async function deleteCourseAction(formData: FormData) {
   revalidatePath("/admin");
   revalidatePath("/catalog");
   redirect("/admin?status=course-deleted");
+}
+
+const QUICK_LESSON_PLACEHOLDER_AR = "محتوى الدرس لم يُكتب بعد — أضف فيديو تعليميًا أو نصًا أو قائمة تحقق من محرر الدرس.";
+const QUICK_LESSON_PLACEHOLDER_EN = "Lesson content not written yet — add an instructional video, text, or a checklist from the lesson editor.";
+
+/**
+ * Quick course creator (admin only): paste a topic list, one topic per
+ * line, and the course is built automatically — one section + one lesson
+ * per topic, positions 0..N in paste order, slugs generated
+ * (lesson-1..N, unique within the course; the lesson page resolves a
+ * slug inside its course). No hand-typed slugs, no manual numbering.
+ *
+ * Lessons start as drafts with an honest placeholder content note, so
+ * nothing looks finished before it is: the creator adds video/content
+ * in the Course Builder and publishes each lesson before the course
+ * itself can be published (the existing publish gate enforces this).
+ */
+export async function createCourseQuickAction(formData: FormData) {
+  const admin = await requireRole("admin");
+  const quickPage = "/admin/quick-course";
+  const titleAr = value(formData, "title_ar").slice(0, 160);
+  const { topics, errors } = parseTopicList(value(formData, "topics"));
+  if (!titleAr || topics.length === 0 || errors.length) redirect(`${quickPage}?status=${errors.length ? "topics-invalid" : "invalid"}`);
+  const [title, description, category, level] = await Promise.all([
+    autoFillBilingual(titleAr, value(formData, "title_en").slice(0, 160)),
+    autoFillBilingual(value(formData, "description_ar").slice(0, 5000), value(formData, "description_en").slice(0, 5000)),
+    autoFillBilingual(value(formData, "category_ar").slice(0, 100) || "التمريض", value(formData, "category_en").slice(0, 100) || "Nursing"),
+    autoFillBilingual(value(formData, "level_ar").slice(0, 80), value(formData, "level_en").slice(0, 80)),
+  ]);
+  const translationFailed = title.failed || description.failed || category.failed || level.failed;
+  const supabase = await createClient();
+  const { data: existingSlugs } = await supabase.from("courses").select("slug").limit(5000);
+  const taken = new Set((existingSlugs ?? []).map((row) => row.slug as string));
+  const base = slugifyTitle(title.en) || slugifyTitle(title.ar) || `course-${Date.now().toString(36)}`;
+  const slug = resolveUniqueSlug(base, taken);
+  const { data: course, error: courseError } = await supabase.from("courses").insert({
+    title_ar: title.ar,
+    title_en: title.en,
+    slug,
+    description_ar: description.ar,
+    description_en: description.en,
+    category_ar: category.ar,
+    category_en: category.en,
+    level_ar: level.ar,
+    level_en: level.en,
+    status: "draft",
+    created_by: admin.id,
+  }).select("id").single();
+  if (courseError || !course) redirect(`${quickPage}?status=course-error`);
+  let partial = false;
+  for (const [index, topic] of topics.entries()) {
+    const { data: section, error: sectionError } = await supabase.from("course_sections").insert({
+      course_id: course.id,
+      position: index,
+      title_ar: topic.title_ar,
+      title_en: "",
+    }).select("id").single();
+    if (sectionError || !section) { partial = true; break; }
+    const { error: lessonError } = await supabase.from("course_lessons").insert({
+      section_id: section.id,
+      position: 0,
+      slug: `lesson-${index + 1}`,
+      title_ar: topic.title_ar,
+      title_en: "",
+      summary_ar: topic.title_ar,
+      summary_en: "",
+      content_ar: QUICK_LESSON_PLACEHOLDER_AR,
+      content_en: QUICK_LESSON_PLACEHOLDER_EN,
+      lesson_type: "text",
+      status: "draft",
+      duration_minutes: topic.duration_minutes,
+      video_url: null,
+      video_allow_external: false,
+      checklist: [],
+    });
+    if (lessonError) { partial = true; break; }
+  }
+  revalidatePath("/admin");
+  revalidatePath("/catalog");
+  if (partial) redirect(`/dashboard/instructor/courses/${course.id}?status=course-quick-partial`);
+  redirect(`/dashboard/instructor/courses/${course.id}?status=${translationFailed ? "course-quick-created-no-translation" : "course-quick-created"}`);
 }
 
 export async function updateUserRoleAction(formData: FormData) {

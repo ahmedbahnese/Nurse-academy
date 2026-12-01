@@ -1524,3 +1524,20 @@ button.student-stat-card:hover, button.student-stat-card:focus-visible { transfo
   .course-navigator { display: none; }
   .course-navigator-open { display: block; }
 }
+
+/* Batch 10 — Google-Forms-like exam builder + quick course creator */
+.exam-builder { display: grid; gap: 16px; }
+.exam-paste-card pre { background: var(--pastel-lavender); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 14px; line-height: 1.8; white-space: pre-wrap; }
+.exam-builder-form { display: grid; gap: 16px; }
+.exam-question-card { display: grid; gap: 12px; }
+.exam-question-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.exam-question-head label { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.exam-question-head input[type="number"] { width: 72px; }
+.exam-question-tools { margin-inline-start: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+.exam-options { display: grid; gap: 8px; }
+.exam-option-row { display: flex; align-items: center; gap: 8px; }
+.exam-option-row input[type="text"] { flex: 1; }
+.exam-option-row input:not([type="text"]) { accent-color: var(--primary-lavender, #9879c7); width: 18px; height: 18px; }
+.exam-builder-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.quick-course-card ol { display: grid; gap: 6px; margin: 0 0 18px; padding-inline-start: 20px; line-height: 1.8; }
+.quick-course-card code { background: var(--pastel-lavender); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
