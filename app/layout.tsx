@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { Suspense } from "react";
 import { JsonLd } from "@/components/json-ld";
 import { LanguageProvider } from "@/components/language-provider";
 import { SiteHeader } from "@/components/site-header";
@@ -73,19 +74,24 @@ const globalStructuredData = {
   ]
 };
 
-export default async function RootLayout({ children }: { children: ReactNode }) {
-  // Fail-open: getDisabledModules() never throws (any read failure means
-  // "nothing disabled"), but the try/catch keeps the whole layout from
-  // ever crashing on a module-config read. Note: reading via cookies()
-  // makes this layout dynamic, so routes that were statically rendered
-  // now render on request — see the batch 3 report.
+// The disabled-modules read goes through cookies() (Supabase SSR client),
+// so it MUST NOT run in the layout itself: that would make every route
+// dynamic (the whole app was ƒ before this change, even /about). Instead it
+// lives in this async component behind a Suspense boundary: the layout and
+// the page shell prerender statically, and the header streams in per
+// request. Fail-open is preserved — on any read failure the header renders
+// with nothing hidden, and the fallback is the same header with [].
+async function SiteHeaderWithModules() {
   let disabledModules: string[] = [];
   try {
     disabledModules = await getDisabledModules();
   } catch {
     disabledModules = [];
   }
+  return <SiteHeader disabledModules={disabledModules} />;
+}
 
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="ar" dir="rtl" suppressHydrationWarning>
       <body>
@@ -93,7 +99,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <ThemeProvider>
           <LanguageProvider>
             <div className="site-frame">
-              <SiteHeader disabledModules={disabledModules} />
+              <Suspense fallback={<SiteHeader />}>
+                <SiteHeaderWithModules />
+              </Suspense>
               <main>{children}</main>
               <SiteFooter />
             </div>

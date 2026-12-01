@@ -6,33 +6,44 @@ import { sanitizeLessonHtml } from "@/lib/sanitize";
 import { createClient } from "@/lib/supabase/server";
 import { parseVideoUrl } from "@/lib/video";
 import { parseChecklist, isChecklistComplete } from "@/lib/checklist";
-import { markLessonCompleteAction, toggleChecklistItemAction } from "@/app/dashboard/actions";
+import { buildCourseNav } from "@/lib/course-nav";
+import { CourseNavigator } from "@/components/course-navigator";
+import { LessonChecklist, MarkCompleteButton } from "@/components/lesson-interactions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "درس الدورة | Nurse Academy", robots: { index: false, follow: false } };
 
-type Props = { params: Promise<{ slug: string; lessonSlug: string }>; searchParams: Promise<{ status?: string }> };
+type Props = { params: Promise<{ slug: string; lessonSlug: string }> };
 type CourseSection = { id: string; position: number; title_ar: string; title_en: string };
 type CourseLesson = { id: string; section_id: string; slug: string; position: number; title_ar: string; title_en: string; summary_ar: string; summary_en: string; content_ar: string; content_en: string; duration_minutes: number | null; video_url: string | null; video_allow_external: boolean; checklist: unknown };
 type CourseResource = { id: string; title_ar: string; title_en: string; resource_type: string; external_url: string | null; storage_path: string | null };
 type LessonExam = { id: string; title_ar: string; title_en: string; duration_minutes: number | null; pass_percent: number; max_attempts: number };
 type ExamAttempt = { id: string; status: string; score_percent: number | null; attempt_number: number; submitted_at: string | null; graded_at: string | null };
 
-export default async function EnrolledLessonPage({ params, searchParams }: Props) {
-  const user = await requireUser();
-  if (!user.roles.includes("student")) redirect("/dashboard");
-  const [{ slug, lessonSlug }, query] = await Promise.all([params, searchParams]);
+export default async function EnrolledLessonPage({ params }: Props) {
+  const { slug, lessonSlug } = await params;
   const supabase = await createClient();
-  const { data: course } = await supabase.from("courses").select("id,title_ar,title_en,slug").eq("slug", slug).eq("status", "published").maybeSingle();
+  // Step 1 (parallel): the session check and the course lookup do not
+  // depend on each other — running them together saves a round-trip on
+  // every lesson load.
+  const [user, { data: course }] = await Promise.all([
+    requireUser(),
+    supabase.from("courses").select("id,title_ar,title_en,slug").eq("slug", slug).eq("status", "published").maybeSingle()
+  ]);
+  if (!user.roles.includes("student")) redirect("/dashboard");
   if (!course) notFound();
 
-  const { data: enrollment } = await supabase.from("course_enrollments").select("id").eq("course_id", course.id).eq("student_id", user.id).in("status", ["active", "completed"]).limit(1).maybeSingle();
+  // Step 2 (parallel): enrollment and sections both need only the course.
+  const [{ data: enrollment }, { data: sectionRows }] = await Promise.all([
+    supabase.from("course_enrollments").select("id").eq("course_id", course.id).eq("student_id", user.id).in("status", ["active", "completed"]).limit(1).maybeSingle(),
+    supabase.from("course_sections").select("id,position,title_ar,title_en").eq("course_id", course.id).order("position", { ascending: true }).limit(500)
+  ]);
   if (!enrollment) redirect("/dashboard?access=course-required");
-
-  const { data: sectionRows } = await supabase.from("course_sections").select("id,position,title_ar,title_en").eq("course_id", course.id).order("position", { ascending: true }).limit(500);
   const sections = (sectionRows ?? []) as CourseSection[];
   if (!sections.length) notFound();
   const sectionIds = sections.map((section) => section.id);
+
+  // Step 3: the published lessons of this course, in order.
   const { data: lessonRows } = await supabase
     .from("course_lessons")
     .select("id,section_id,slug,position,title_ar,title_en,summary_ar,summary_en,content_ar,content_en,duration_minutes,video_url,video_allow_external,checklist")
@@ -41,39 +52,61 @@ export default async function EnrolledLessonPage({ params, searchParams }: Props
     .order("position", { ascending: true })
     .limit(1000);
   const lessons = (lessonRows ?? []) as CourseLesson[];
-  const sectionPosition = new Map(sections.map((section) => [section.id, section.position]));
-  lessons.sort((a, b) => (sectionPosition.get(a.section_id) ?? 0) - (sectionPosition.get(b.section_id) ?? 0) || a.position - b.position);
   const lesson = lessons.find((item) => item.slug === lessonSlug);
   if (!lesson) notFound();
 
-  const [{ data: ownProgress }, { data: resourceRows }, { data: examRows }, { data: doneRows }] = await Promise.all([
+  // Step 4 (parallel): this lesson's progress, resources, exam, checklist
+  // ticks — plus the per-lesson data the navigator needs: every lesson's
+  // completion state, every checklist's ticked count, and this course's
+  // published exams (so the navigator can show the Moodle-style rows:
+  // video / checklist / exam, each with its own ✓).
+  const lessonIds = lessons.map((item) => item.id);
+  const [{ data: ownProgress }, { data: resourceRows }, { data: examRows }, { data: doneRows }, { data: allProgressRows }, { data: allChecklistRows }, { data: courseExamRows }] = await Promise.all([
     supabase.from("learning_progress").select("id,progress_percent,completed_at,updated_at").eq("student_id", user.id).eq("lesson_id", lesson.id).order("updated_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("lesson_resources").select("id,title_ar,title_en,resource_type,external_url,storage_path").eq("lesson_id", lesson.id).order("position", { ascending: true }).limit(100),
     supabase.from("exams").select("id,title_ar,title_en,duration_minutes,pass_percent,max_attempts").eq("course_id", course.id).eq("lesson_id", lesson.id).eq("status", "published").order("created_at", { ascending: true }).limit(5),
     supabase.from("lesson_checklist_progress").select("item_id").eq("student_id", user.id).eq("lesson_id", lesson.id).eq("done", true).limit(500),
+    supabase.from("learning_progress").select("lesson_id,progress_percent,completed_at").eq("student_id", user.id).in("lesson_id", lessonIds).limit(1000),
+    supabase.from("lesson_checklist_progress").select("lesson_id,item_id").eq("student_id", user.id).in("lesson_id", lessonIds).eq("done", true).limit(1000),
+    supabase.from("exams").select("id,lesson_id,title_ar,title_en,pass_percent").eq("course_id", course.id).eq("status", "published").in("lesson_id", lessonIds).limit(100)
   ]);
   const completed = Boolean(ownProgress?.completed_at || Number(ownProgress?.progress_percent ?? 0) >= 100);
+  const completedLessonIds = new Set(
+    (allProgressRows ?? [])
+      .filter((row) => (row as { completed_at: string | null; progress_percent: number | null }).completed_at || Number((row as { progress_percent: number | null }).progress_percent ?? 0) >= 100)
+      .map((row) => (row as { lesson_id: string }).lesson_id)
+  );
+  const checklistDoneCounts = new Map<string, number>();
+  for (const row of (allChecklistRows ?? []) as { lesson_id: string; item_id: string }[]) {
+    checklistDoneCounts.set(row.lesson_id, (checklistDoneCounts.get(row.lesson_id) ?? 0) + 1);
+  }
+  const checklistExtras = new Map(
+    lessons.map((item) => [item.id, { total: parseChecklist(item.checklist).length, done: checklistDoneCounts.get(item.id) ?? 0 }])
+  );
+  // Passed = a non-in-progress attempt whose score meets the exam's pass mark.
+  const courseExamList = (courseExamRows ?? []) as { id: string; lesson_id: string; title_ar: string; title_en: string; pass_percent: number }[];
+  let examAttempts: { exam_id: string; score_percent: number | null; status: string }[] = [];
+  if (courseExamList.length > 0) {
+    const { data: attemptRows } = await supabase
+      .from("exam_attempts")
+      .select("exam_id,score_percent,status")
+      .eq("student_id", user.id)
+      .in("exam_id", courseExamList.map((exam) => exam.id))
+      .limit(500);
+    examAttempts = (attemptRows ?? []) as typeof examAttempts;
+  }
+  const examExtras = new Map(
+    courseExamList.map((exam) => {
+      const passed = examAttempts.some(
+        (attempt) => attempt.exam_id === exam.id && attempt.status !== "in_progress" && attempt.score_percent !== null && attempt.score_percent >= Number(exam.pass_percent ?? 60)
+      );
+      return [exam.lesson_id, { title_ar: exam.title_ar, title_en: exam.title_en, passed }];
+    })
+  );
+  const nav = buildCourseNav(sections, lessons, completedLessonIds, lessonSlug, { checklist: checklistExtras, exams: examExtras });
   const ar = user.preferredLanguage !== "en";
   const section = sections.find((item) => item.id === lesson.section_id);
-  const index = lessons.findIndex((item) => item.id === lesson.id);
-  const previous = index > 0 ? lessons[index - 1] : null;
-  const next = index >= 0 && index < lessons.length - 1 ? lessons[index + 1] : null;
-  const resources = (resourceRows ?? []) as CourseResource[];
-  const safeResources = resources.map((resource) => {
-    let href: string | null = null;
-    if (resource.storage_path) {
-      href = `/api/resources/${resource.id}`;
-    } else if (resource.external_url) {
-      try {
-        const parsed = new URL(resource.external_url);
-        if (parsed.protocol === "https:" || parsed.protocol === "http:") href = parsed.href;
-      } catch { href = null; }
-    }
-    return { ...resource, href };
-  });
-  const title = ar ? lesson.title_ar : lesson.title_en;
-  const courseTitle = ar ? course.title_ar : course.title_en;
-  const status = query.status === "completed" ? (ar ? "تم حفظ إكمال الدرس." : "Lesson completion saved.") : query.status === "checklist-saved" ? (ar ? "تم حفظ قائمة التحقق." : "Checklist saved.") : query.status === "checklist-incomplete" ? (ar ? "أكمل كل بنود قائمة التحقق أولًا." : "Complete every checklist item first.") : query.status === "error" ? (ar ? "تعذر حفظ التقدم. تحقق من التسجيل وحاول مجددًا." : "Progress could not be saved. Check your enrollment and try again.") : "";
+
   const content = ar ? lesson.content_ar : lesson.content_en;
   const summary = ar ? lesson.summary_ar : lesson.summary_en;
   // Content is sanitized on save (create + update). Sanitize again at render so
@@ -112,21 +145,36 @@ export default async function EnrolledLessonPage({ params, searchParams }: Props
       : { score: null, passed: false, pending: true }
     : null;
 
+  const title = ar ? lesson.title_ar : lesson.title_en;
+  const courseTitle = ar ? course.title_ar : course.title_en;
+  const resources = (resourceRows ?? []) as CourseResource[];
+  const safeResources = resources.map((resource) => {
+    let href: string | null = null;
+    if (resource.storage_path) {
+      href = `/api/resources/${resource.id}`;
+    } else if (resource.external_url) {
+      try {
+        const parsed = new URL(resource.external_url);
+        if (parsed.protocol === "https:" || parsed.protocol === "http:") href = parsed.href;
+      } catch { href = null; }
+    }
+    return { ...resource, href };
+  });
+
   return <div className="student-lesson-page" dir={ar ? "rtl" : "ltr"}>
-    <div className="student-lesson-shell">
-      <div className="student-lesson-breadcrumbs"><Link href="/dashboard">{ar ? "لوحة الطالب" : "Student dashboard"}</Link><span>›</span><Link href={`/courses/${course.slug}`}>{courseTitle}</Link><span>›</span><span>{title}</span></div>
-      <header className="student-lesson-heading"><span className="student-overline">{section ? (ar ? section.title_ar : section.title_en) : ""}</span><h1>{title}</h1>{summary && <p>{summary}</p>}<div className="student-lesson-meta">{lesson.duration_minutes !== null && <span><IconClock />{lesson.duration_minutes} {ar ? "دقيقة" : "min"}</span>}<span>{index + 1} / {lessons.length} {ar ? "درس" : "lessons"}</span></div></header>
-      {status && <p className={`student-lesson-notice ${query.status === "error" || query.status === "checklist-incomplete" ? "is-error" : ""}`} role="status">{status}</p>}
-      {videoPlayable && <section className="student-lesson-video"><h2>{ar ? "فيديو الدرس" : "Lesson video"}</h2><div className="lesson-video-player">{video.kind === "direct" ? <video src={video.embedUrl!} controls preload="metadata" /> : <iframe src={video.embedUrl!} title={title} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />}</div>{lesson.video_allow_external && video.watchUrl && <p><a href={video.watchUrl} target="_blank" rel="noreferrer">{ar ? "فتح الفيديو في مصدره ↗" : "Open the video at its source ↗"}</a></p>}</section>}
-      <article className="student-lesson-content">{sanitizedContent ? (hasRichContent ? <div dangerouslySetInnerHTML={{ __html: sanitizedContent }} /> : sanitizedContent.split(/\n{2,}/).map((paragraph, i) => <p key={i}>{paragraph}</p>)) : <p className="student-lesson-no-content">{ar ? "لم يضف ناشر الدورة محتوى نصيًا لهذا الدرس بعد." : "The course publisher has not added lesson text yet."}</p>}</article>
-      {safeResources.length > 0 && <section className="student-lesson-resources"><h2>{ar ? "موارد الدرس" : "Lesson resources"}</h2><ul>{safeResources.map((resource) => <li key={resource.id}>{resource.resource_type === "video" && resource.href ? <><video src={resource.href} controls preload="metadata" /><span>{ar ? resource.title_ar : resource.title_en}</span></> : resource.href ? <a href={resource.href} target="_blank" rel="noreferrer">{ar ? resource.title_ar : resource.title_en}<span>{ar ? "فتح المورد ↗" : "Open resource ↗"}</span></a> : <span>{ar ? resource.title_ar : resource.title_en}</span>}</li>)}</ul></section>}
-      {checklist.length > 0 && <section className="student-lesson-checklist"><h2>{ar ? "قائمة التحقق" : "Checklist"}</h2><p>{ar ? `أكمل كل البنود لفتح اختبار الدرس (${doneIds.size}/${checklist.length}).` : `Complete every item to unlock the lesson test (${doneIds.size}/${checklist.length}).`}</p><ul>{checklist.map((item) => {
-        const itemDone = doneIds.has(item.id);
-        return <li key={item.id} className={itemDone ? "is-done" : ""}><form action={toggleChecklistItemAction}><input type="hidden" name="course_slug" value={slug} /><input type="hidden" name="lesson_id" value={lesson.id} /><input type="hidden" name="lesson_slug" value={lesson.slug} /><input type="hidden" name="item_id" value={item.id} /><input type="hidden" name="done" value={itemDone ? "false" : "true"} /><button type="submit" className="checklist-toggle" aria-pressed={itemDone}>{itemDone ? "✓" : "○"}</button></form><span>{ar ? item.text_ar || item.text_en : item.text_en || item.text_ar}</span></li>;
-      })}</ul></section>}
-      {lessonExam && <section className="student-lesson-exam"><h2>{ar ? "اختبار الدرس" : "Lesson test"}</h2><p><strong>{ar ? lessonExam.title_ar : lessonExam.title_en}</strong></p><p>{ar ? `نسبة النجاح: ${lessonExam.pass_percent}%` : `Pass mark: ${lessonExam.pass_percent}%`}{lessonExam.duration_minutes ? (ar ? ` · المدة: ${lessonExam.duration_minutes} دقيقة` : ` · ${lessonExam.duration_minutes} minutes`) : ""}{ar ? ` · المحاولات: ${lessonExam.max_attempts}` : ` · Attempts: ${lessonExam.max_attempts}`}</p>{attemptResult ? <div className="student-exam-result"><p>{attemptResult.pending ? (ar ? "تم تسليم محاولتك — النتيجة بعد التصحيح اليدوي." : "Your attempt was submitted — the result comes after manual grading.") : attemptResult.passed ? (ar ? `أحسنت! نتيجتك ${attemptResult.score}% — ناجح.` : `Well done! You scored ${attemptResult.score}% — passed.`) : (ar ? `نتيجتك ${attemptResult.score}% — لم تحقق درجة النجاح هذه المرة.` : `You scored ${attemptResult.score}% — below the passing grade this time.`)}</p><Link href={`/courses/${slug}/exams/${lessonExam.id}`} className="student-outline-button">{ar ? "عرض تفاصيل النتيجة" : "View result details"}</Link></div> : !checklistDone ? <p className="student-exam-locked">{ar ? "أكمل قائمة التحقق أولًا لفتح الاختبار." : "Complete the checklist first to unlock the test."}</p> : <Link href={`/courses/${slug}/exams/${lessonExam.id}`} className="student-primary-button">{ar ? "ابدأ الاختبار" : "Start the test"}</Link>}</section>}
-      <footer className="student-lesson-footer"><div className="student-lesson-pager">{previous ? <Link href={`/courses/${slug}/lessons/${previous.slug}`} className="student-outline-button">{ar ? "الدرس السابق" : "Previous lesson"}</Link> : <span />}{next && <Link href={`/courses/${slug}/lessons/${next.slug}`} className="student-outline-button">{ar ? "الدرس التالي" : "Next lesson"}</Link>}</div><div className="student-lesson-completion">{completed ? <span className="student-lesson-completed"><IconCheck />{ar ? "أكملت هذا الدرس" : "Lesson completed"}</span> : checklist.length > 0 && !checklistDone ? <span className="student-lesson-locked-note">{ar ? "أكمل قائمة التحقق لإتمام الدرس." : "Complete the checklist to finish the lesson."}</span> : <form action={markLessonCompleteAction}><input type="hidden" name="course_slug" value={slug} /><input type="hidden" name="lesson_id" value={lesson.id} /><input type="hidden" name="lesson_slug" value={lesson.slug} /><button type="submit" className="student-primary-button">{ar ? "إتمام الدرس وحفظ التقدم" : "Mark complete and save progress"}</button></form>}</div></footer>
-      <Link href="/dashboard" className="student-lesson-back">{ar ? "العودة إلى دوراتي" : "Back to my courses"}</Link>
+    <div className="student-lesson-layout">
+      <CourseNavigator courseSlug={slug} nav={nav} ar={ar} />
+      <div className="student-lesson-shell">
+        <div className="student-lesson-breadcrumbs"><Link href="/dashboard">{ar ? "لوحة الطالب" : "Student dashboard"}</Link><span>›</span><Link href={`/courses/${course.slug}`}>{courseTitle}</Link><span>›</span><span>{title}</span></div>
+        <header className="student-lesson-heading"><span className="student-overline">{section ? (ar ? section.title_ar : section.title_en) : ""}</span><h1>{title}</h1>{summary && <p>{summary}</p>}<div className="student-lesson-meta">{lesson.duration_minutes !== null && <span><IconClock />{lesson.duration_minutes} {ar ? "دقيقة" : "min"}</span>}<span>{nav.currentIndex + 1} / {lessons.length} {ar ? "درس" : "lessons"}</span></div></header>
+        {videoPlayable && <section className="student-lesson-video"><h2>{ar ? "فيديو الدرس" : "Lesson video"}</h2><div className="lesson-video-player">{video.kind === "direct" ? <video src={video.embedUrl!} controls preload="metadata" /> : <iframe src={video.embedUrl!} title={title} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />}</div>{lesson.video_allow_external && video.watchUrl && <p><a href={video.watchUrl} target="_blank" rel="noreferrer">{ar ? "فتح الفيديو في مصدره ↗" : "Open the video at its source ↗"}</a></p>}</section>}
+        <article className="student-lesson-content">{sanitizedContent ? (hasRichContent ? <div dangerouslySetInnerHTML={{ __html: sanitizedContent }} /> : sanitizedContent.split(/\n{2,}/).map((paragraph, i) => <p key={i}>{paragraph}</p>)) : <p className="student-lesson-no-content">{ar ? "لم يضف ناشر الدورة محتوى نصيًا لهذا الدرس بعد." : "The course publisher has not added lesson text yet."}</p>}</article>
+        {safeResources.length > 0 && <section className="student-lesson-resources"><h2>{ar ? "موارد الدرس" : "Lesson resources"}</h2><ul>{safeResources.map((resource) => <li key={resource.id}>{resource.resource_type === "video" && resource.href ? <><video src={resource.href} controls preload="metadata" /><span>{ar ? resource.title_ar : resource.title_en}</span></> : resource.href ? <a href={resource.href} target="_blank" rel="noreferrer">{ar ? resource.title_ar : resource.title_en}<span>{ar ? "فتح المورد ↗" : "Open resource ↗"}</span></a> : <span>{ar ? resource.title_ar : resource.title_en}</span>}</li>)}</ul></section>}
+        {checklist.length > 0 && <section className="student-lesson-checklist" id="checklist"><h2>{ar ? "قائمة التحقق" : "Checklist"}</h2><LessonChecklist courseSlug={slug} lessonId={lesson.id} lessonSlug={lesson.slug} items={checklist.map((item) => ({ id: item.id, text_ar: item.text_ar, text_en: item.text_en }))} initialDoneIds={[...doneIds]} ar={ar} /></section>}
+        {lessonExam && <section className="student-lesson-exam" id="exam"><h2>{ar ? "اختبار الدرس" : "Lesson test"}</h2><p><strong>{ar ? lessonExam.title_ar : lessonExam.title_en}</strong></p><p>{ar ? `نسبة النجاح: ${lessonExam.pass_percent}%` : `Pass mark: ${lessonExam.pass_percent}%`}{lessonExam.duration_minutes ? (ar ? ` · المدة: ${lessonExam.duration_minutes} دقيقة` : ` · ${lessonExam.duration_minutes} minutes`) : ""}{ar ? ` · المحاولات: ${lessonExam.max_attempts}` : ` · Attempts: ${lessonExam.max_attempts}`}</p>{attemptResult ? <div className="student-exam-result"><p>{attemptResult.pending ? (ar ? "تم تسليم محاولتك — النتيجة بعد التصحيح اليدوي." : "Your attempt was submitted — the result comes after manual grading.") : attemptResult.passed ? (ar ? `أحسنت! نتيجتك ${attemptResult.score}% — ناجح.` : `Well done! You scored ${attemptResult.score}% — passed.`) : (ar ? `نتيجتك ${attemptResult.score}% — لم تحقق درجة النجاح هذه المرة.` : `You scored ${attemptResult.score}% — below the passing grade this time.`)}</p><Link href={`/courses/${slug}/exams/${lessonExam.id}`} className="student-outline-button">{ar ? "عرض تفاصيل النتيجة" : "View result details"}</Link></div> : !checklistDone ? <p className="student-exam-locked">{ar ? "أكمل قائمة التحقق أولًا لفتح الاختبار." : "Complete the checklist first to unlock the test."}</p> : <Link href={`/courses/${slug}/exams/${lessonExam.id}`} className="student-primary-button">{ar ? "ابدأ الاختبار" : "Start the test"}</Link>}</section>}
+        <footer className="student-lesson-footer"><div className="student-lesson-pager">{nav.previousSlug ? <Link prefetch href={`/courses/${slug}/lessons/${nav.previousSlug}`} className="student-outline-button">{ar ? "الدرس السابق" : "Previous lesson"}</Link> : <span />}{nav.nextSlug && <Link prefetch href={`/courses/${slug}/lessons/${nav.nextSlug}`} className="student-outline-button">{ar ? "الدرس التالي" : "Next lesson"}</Link>}</div><div className="student-lesson-completion">{completed ? <span className="student-lesson-completed"><IconCheck />{ar ? "أكملت هذا الدرس" : "Lesson completed"}</span> : checklist.length > 0 && !checklistDone ? <span className="student-lesson-locked-note">{ar ? "أكمل قائمة التحقق لإتمام الدرس." : "Complete the checklist to finish the lesson."}</span> : <MarkCompleteButton courseSlug={slug} lessonId={lesson.id} lessonSlug={lesson.slug} ar={ar} />}</div></footer>
+        <Link href="/dashboard" className="student-lesson-back">{ar ? "العودة إلى دوراتي" : "Back to my courses"}</Link>
+      </div>
     </div>
   </div>;
 }

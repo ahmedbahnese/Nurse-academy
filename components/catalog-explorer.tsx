@@ -7,9 +7,15 @@ import type { ManagedCourse } from "@/lib/supabase/types";
 
 type Localized = { ar: string; en: string };
 
-export function CatalogExplorer({ initialQuery = "", managedCourses = [], coursesLoadError = false }: { initialQuery?: string; managedCourses?: ManagedCourse[]; coursesLoadError?: boolean }) {
+export function CatalogExplorer({ managedCourses = [], coursesLoadError = false }: { managedCourses?: ManagedCourse[]; coursesLoadError?: boolean }) {
   const { locale } = useLanguage();
-  const [query, setQuery] = useState(initialQuery);
+  // The initial search text comes from ?q= in the URL, read in the state
+  // initializer (client only) so the catalog page itself can stay a cached
+  // (ISR) page: useSearchParams() suspends during static prerendering and
+  // stalled the build past 60s, and setState-in-effect trips the linter.
+  const [query, setQuery] = useState(
+    () => (typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("q") ?? "")
+  );
   const [categoryKey, setCategoryKey] = useState("all");
   const [levelKey, setLevelKey] = useState("all");
   // Newest first by default; title sort is locale-aware.

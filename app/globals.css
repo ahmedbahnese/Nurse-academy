@@ -1480,3 +1480,44 @@ button.student-stat-card:hover, button.student-stat-card:focus-visible { transfo
   .hero-unified .hero-visual { display: none; }
   .hero-unified .hero-layout { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* --- Batch 7: social sign-in (Google / Apple / Microsoft) --- */
+.oauth-buttons { display: grid; gap: 10px; margin-top: 20px; }
+.oauth-button { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 700; cursor: pointer; box-shadow: 0 1px 3px rgb(60 40 110 / 0.06); }
+.oauth-button:hover { border-color: var(--primary-lavender); }
+.oauth-button svg { width: 18px; height: 18px; flex: none; }
+.auth-divider { display: flex; align-items: center; gap: 12px; margin: 20px 0 0; color: var(--muted); font-size: 12px; }
+.auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.auth-divider span { flex: none; }
+
+/* --- Batch 8: lesson navigator + faster lesson loads --- */
+.student-lesson-layout { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 20px; width: min(1240px, 100%); align-items: start; }
+.student-lesson-layout .student-lesson-shell { width: 100%; }
+.course-navigator { position: sticky; top: 20px; max-height: calc(100vh - 40px); overflow-y: auto; padding: 16px; border: 1px solid #e8e5f0; border-radius: 20px; background: #fff; box-shadow: 0 15px 40px rgba(67, 58, 119, 0.07); }
+.course-navigator-progress { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid #eceaf2; color: #28263a; font-size: 13px; }
+.course-navigator-progress span { color: #777386; font-size: 11px; font-weight: 700; }
+.course-navigator-section { border-bottom: 1px solid #f1f0f8; }
+.course-navigator-section:last-child { border-bottom: 0; }
+.course-navigator-section summary { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 12px 4px; color: #403c52; font-size: 12px; font-weight: 750; cursor: pointer; list-style: none; }
+.course-navigator-section summary::-webkit-details-marker { display: none; }
+.course-navigator-count { flex: none; color: #9a96a5; font-size: 10px; font-weight: 700; }
+.course-navigator-section ul { display: grid; gap: 2px; margin: 0 0 10px; padding: 0; list-style: none; }
+.course-navigator-section li a { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; color: #514d60; font-size: 12px; line-height: 1.6; text-decoration: none; }
+.course-navigator-section li a:hover { background: var(--pastel-lavender); }
+.course-navigator-section li.is-current a { background: var(--soft-lavender); color: #28263a; font-weight: 750; }
+.course-navigator-icon { display: grid; flex: none; width: 30px; height: 30px; place-items: center; border-radius: 8px; background: #a855f7; color: #fff; }
+.course-navigator-icon.is-exam { background: #84cc16; }
+.course-navigator-title { flex: 1; min-width: 0; }
+.course-navigator-duration { flex: none; color: #9a96a5; font-size: 10px; }
+.course-navigator-done { display: grid; flex: none; width: 22px; height: 22px; place-items: center; border-radius: 6px; background: #65a30d; color: #fff; font-size: 13px; font-weight: 800; line-height: 1; }
+.student-lesson-checklist, .student-lesson-exam { scroll-margin-top: 20px; }
+.course-navigator-open { display: none; width: 100%; margin-bottom: 14px; padding: 11px 14px; border: 1px solid var(--primary-lavender); border-radius: 12px; background: #fff; color: var(--deep-purple); font-size: 13px; font-weight: 750; cursor: pointer; }
+.lesson-skeleton-line { height: 14px; margin: 12px 0; border-radius: 7px; background: #eceaf2; animation: lesson-skeleton-pulse 1.4s ease-in-out infinite; }
+.lesson-skeleton-title { height: 30px; width: 70%; }
+.lesson-skeleton-video { aspect-ratio: 16 / 9; margin: 16px 0; border-radius: 14px; background: #eceaf2; animation: lesson-skeleton-pulse 1.4s ease-in-out infinite; }
+@keyframes lesson-skeleton-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@media (max-width: 900px) {
+  .student-lesson-layout { grid-template-columns: minmax(0, 1fr); }
+  .course-navigator { display: none; }
+  .course-navigator-open { display: block; }
+}

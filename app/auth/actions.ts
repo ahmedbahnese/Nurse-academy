@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { parseOAuthProvider } from "@/lib/oauth";
 import { createClient } from "@/lib/supabase/server";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://nurse-academy-two.vercel.app";
@@ -48,6 +49,29 @@ export async function signUpAction(formData: FormData) {
   if (error) redirect("/signup?error=signup");
   if (data.session) redirect("/dashboard");
   redirect("/signup?status=check-email");
+}
+
+export async function signInWithOAuthAction(formData: FormData) {
+  const mode = text(formData, "mode") === "signup" ? "signup" : "login";
+  const provider = parseOAuthProvider(text(formData, "provider"));
+  if (!provider) redirect(`/${mode}?error=invalid`);
+
+  // Keep the requested destination through the provider round-trip; the
+  // callback route reads ?next= and defaults to /dashboard.
+  const next = safeNextPath(text(formData, "next"));
+  const redirectTo = new URL("/auth/callback", siteUrl);
+  if (next !== "/dashboard") redirectTo.searchParams.set("next", next);
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider,
+    options: { redirectTo: redirectTo.toString() }
+  });
+  // The provider is not enabled in Supabase yet, or the provider itself
+  // rejected the request: show the honest "not available" notice, never a
+  // fake success.
+  if (error || !data.url) redirect(`/${mode}?error=oauth`);
+  redirect(data.url);
 }
 
 export async function signOutAction() {

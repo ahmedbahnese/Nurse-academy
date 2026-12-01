@@ -1,0 +1,115 @@
+// Course content navigator — Batch 8.
+//
+// Pure helper that turns the course's sections + lessons (+ the student's
+// completed lesson ids) into the structure the lesson-page navigator
+// renders. No Supabase, no React: unit-tested in tests/course-nav.test.ts.
+//
+// Lesson states:
+// - "current"   — the lesson being viewed right now.
+// - "completed" — learning_progress has completed_at or progress >= 100.
+// - "todo"      — published, not completed, not current.
+// Every published lesson is openable for an enrolled student; there is no
+// "locked" state here — the enrollment gate lives on the lesson page itself.
+
+export type CourseNavLessonInput = {
+  id: string;
+  section_id: string;
+  slug: string;
+  position: number;
+  title_ar: string;
+  title_en: string;
+  duration_minutes: number | null;
+};
+
+export type CourseNavSectionInput = {
+  id: string;
+  position: number;
+  title_ar: string;
+  title_en: string;
+};
+
+export type CourseNavLesson = CourseNavLessonInput & {
+  state: "current" | "completed" | "todo";
+  /** Checklist row (Moodle-style): "none" when the lesson has no items. */
+  checklistTotal: number;
+  checklistDone: number;
+  checklistState: "completed" | "todo" | "none";
+  /** Exam row: "none" when the lesson has no published exam. */
+  examState: "passed" | "todo" | "none";
+  examTitleAr: string;
+  examTitleEn: string;
+};
+
+export type CourseNavExtras = {
+  /** lessonId → { total items, ticked items } for the lesson checklists. */
+  checklist?: ReadonlyMap<string, { total: number; done: number }>;
+  /** lessonId → the lesson's published exam + whether the student passed it. */
+  exams?: ReadonlyMap<string, { title_ar: string; title_en: string; passed: boolean }>;
+};
+
+export type CourseNavSection = CourseNavSectionInput & {
+  lessons: CourseNavLesson[];
+  completedCount: number;
+};
+
+export type CourseNav = {
+  sections: CourseNavSection[];
+  totalLessons: number;
+  completedTotal: number;
+  currentIndex: number; // -1 when the current slug matches no lesson
+  previousSlug: string | null;
+  nextSlug: string | null;
+};
+
+export function buildCourseNav(
+  sections: CourseNavSectionInput[],
+  lessons: CourseNavLessonInput[],
+  completedLessonIds: ReadonlySet<string> | readonly string[],
+  currentSlug: string | null,
+  extras: CourseNavExtras = {}
+): CourseNav {
+  const completed = completedLessonIds instanceof Set ? completedLessonIds : new Set(completedLessonIds);
+  const orderedSections = [...sections].sort((a, b) => a.position - b.position);
+  const sectionPosition = new Map(orderedSections.map((section) => [section.id, section.position]));
+  const orderedLessons = [...lessons].sort(
+    (a, b) =>
+      (sectionPosition.get(a.section_id) ?? 0) - (sectionPosition.get(b.section_id) ?? 0) ||
+      a.position - b.position
+  );
+
+  const flat: CourseNavLesson[] = orderedLessons.map((lesson) => {
+    const checklist = extras.checklist?.get(lesson.id);
+    const checklistTotal = checklist?.total ?? 0;
+    const checklistDone = Math.min(checklist?.done ?? 0, checklistTotal);
+    const exam = extras.exams?.get(lesson.id);
+    return {
+      ...lesson,
+      state: lesson.slug === currentSlug ? "current" : completed.has(lesson.id) ? "completed" : "todo",
+      checklistTotal,
+      checklistDone,
+      checklistState: checklistTotal === 0 ? "none" : checklistDone >= checklistTotal ? "completed" : "todo",
+      examState: !exam ? "none" : exam.passed ? "passed" : "todo",
+      examTitleAr: exam?.title_ar ?? "",
+      examTitleEn: exam?.title_en ?? ""
+    };
+  });
+
+  const sectionsOut: CourseNavSection[] = orderedSections.map((section) => {
+    const sectionLessons = flat.filter((lesson) => lesson.section_id === section.id);
+    return {
+      ...section,
+      lessons: sectionLessons,
+      completedCount: sectionLessons.filter((lesson) => lesson.state === "completed").length
+    };
+  });
+
+  const currentIndex = flat.findIndex((lesson) => lesson.slug === currentSlug);
+  return {
+    sections: sectionsOut,
+    totalLessons: flat.length,
+    completedTotal: flat.filter((lesson) => lesson.state === "completed").length,
+    currentIndex,
+    previousSlug: currentIndex > 0 ? flat[currentIndex - 1].slug : null,
+    nextSlug: currentIndex >= 0 && currentIndex < flat.length - 1 ? flat[currentIndex + 1].slug : null
+  };
+}

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { breadcrumbSchema, JsonLd } from "@/components/json-ld";
 import { PageHero } from "@/components/page-hero";
 import { CatalogExplorer } from "@/components/catalog-explorer";
-import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
 import { createSeoMetadata, SITE_URL } from "@/lib/seo";
 import type { ManagedCourse } from "@/lib/supabase/types";
 
@@ -12,11 +12,15 @@ export const metadata: Metadata = createSeoMetadata({
   path: "/catalog",
   keywords: ["كتالوج دورات تمريض", "دورات تعليم صحي", "دورات منشورة"]
 });
-export const dynamic = "force-dynamic";
+// The catalog is the same for every visitor (no user data, published-only
+// query), so it is cached for 60s instead of re-rendered on every visit:
+// the measured TTFB was ~2.8s dynamic. A course published just now appears
+// here within a minute; drafts can never leak, the query still filters
+// status='published' at render time.
+export const revalidate = 60;
 
-export default async function CatalogPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const { q = "" } = await searchParams;
-  const supabase = await createClient();
+export default async function CatalogPage() {
+  const supabase = createPublicClient();
   const { data, error } = await supabase
     .from("courses")
     .select("id,title_ar,title_en,slug,description_ar,description_en,category_ar,category_en,level_ar,level_en,status,created_at,updated_at")
@@ -34,7 +38,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
         title={{ ar: "اكتشف الدورات", en: "Explore courses" }}
         description={{ ar: "تصفح الدورات المنشورة فعليًا في Nurse Academy. لا تظهر سجلات توضيحية أو تجريبية.", en: "Browse courses actually published in Nurse Academy. No illustrative or sample records are shown." }}
       />
-      <CatalogExplorer initialQuery={q} managedCourses={(data ?? []) as ManagedCourse[]} coursesLoadError={Boolean(error)} />
+      <CatalogExplorer managedCourses={(data ?? []) as ManagedCourse[]} coursesLoadError={Boolean(error)} />
     </>
   );
 }

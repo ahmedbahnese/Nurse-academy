@@ -1,36 +1,35 @@
 /**
  * Nurse Academy — platform module toggles, server-side reader.
  *
- * SERVER-ONLY: this module imports `@/lib/supabase/server`, which uses
- * `next/headers` cookies. Never import it from a client component, and
- * never import it from middleware.ts (Edge runtime — see middleware.ts
- * for the separate REST fetch used there).
+ * This module reads `public.platform_modules` with the PUBLIC (cookie-free)
+ * anon client, not the SSR client: the table holds only (key, enabled,
+ * updated_at) and has a public-read policy (migration
+ * 20261130100000_platform_modules_public_read, applied live 2026-11-30),
+ * so the anon read returns the same rows for every visitor — including the
+ * toggles the admin switched off. Using the SSR client here would call
+ * cookies(), which would make the root layout (and every route under it)
+ * dynamic; the public client keeps static pages static and the catalog
+ * cacheable (Batch 8). Never import this from middleware.ts (Edge
+ * runtime — see middleware.ts for the separate REST fetch used there).
  *
  * FAIL-OPEN, by design: `getEnabledModules()` NEVER throws and NEVER
  * returns an empty set. If the `platform_modules` table is unreadable
- * for any reason — migration 20261130050000 not applied yet, env vars
- * missing, Supabase unreachable, query error — every module is treated
- * as enabled. A missing config table must not take the site down, and
- * an admin toggle must never lock everyone out because of a read error.
- * A row that exists with `enabled: false` is the ONLY way a module is
- * treated as disabled; a key with no row at all defaults to enabled
- * (matching the admin UI's "افتراضي: مفعّل" for unseeded keys).
+ * for any reason — migration not applied yet, env vars missing, Supabase
+ * unreachable, query error — every module is treated as enabled. A
+ * missing config table must not take the site down, and an admin toggle
+ * must never lock everyone out because of a read error. A row that
+ * exists with `enabled: false` is the ONLY way a module is treated as
+ * disabled; a key with no row at all defaults to enabled (matching the
+ * admin UI's "افتراضي: مفعّل" for unseeded keys).
  *
- * RLS CAVEAT (read before relying on this live): `platform_modules`
- * has admin-only RLS (`public.is_admin()`), so a signed-in non-admin
- * or anonymous read returns ZERO rows — which this reader treats as
- * "unreadable" and fails open to all-enabled. Until a migration grants
- * public read of just (key, enabled) to anon/authenticated, toggling a
- * module off is only visible to admins (who can read the table); the
- * middleware and the header will keep failing open for everyone else.
- * That follow-up migration is NOT in this batch — no service-role key
- * exists in the repo and none was invented to work around RLS.
+ * Writes stay admin-only (platform_modules_admin_manage, unchanged);
+ * this reader only ever SELECTs (key, enabled).
  *
  * The result is memoized per request with React `cache()`, so the
  * layout and any page in the same request share one query.
  */
 import { cache } from "react";
-import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
 import { MODULE_KEYS, MODULE_LABELS } from "@/lib/platform-modules-keys";
 import type { PlatformModuleKey } from "@/lib/platform-modules-keys";
 
@@ -44,7 +43,7 @@ function allEnabled(): Set<PlatformModuleKey> {
 /** Enabled module keys. Fail-open: any read failure returns all keys. */
 export const getEnabledModules = cache(async (): Promise<Set<PlatformModuleKey>> => {
   try {
-    const supabase = await createClient();
+    const supabase = createPublicClient();
     const { data, error } = await supabase.from("platform_modules").select("key,enabled");
     // Error, no rows, or an empty result (e.g. RLS hiding the table
     // from a non-admin caller) all mean "unreadable" — fail open.

@@ -1,8 +1,37 @@
 "use client";
 
 import Link from "next/link";
-import { signInAction, signUpAction } from "@/app/auth/actions";
+import { signInAction, signInWithOAuthAction, signUpAction } from "@/app/auth/actions";
 import { useLanguage } from "@/components/language-provider";
+import { OAUTH_PROVIDER_IDS, oauthProviderBrand, type OAuthProvider } from "@/lib/oauth";
+
+function BrandMark({ provider }: { provider: OAuthProvider }) {
+  if (provider === "google") {
+    return (
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="#4285F4" d="M23.49 12.27c0-.85-.08-1.66-.22-2.45H12v4.64h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.09 3.56-5.16 3.56-8.81z" />
+        <path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.94-2.91l-3.87-3c-1.07.72-2.44 1.15-4.07 1.15-3.13 0-5.78-2.11-6.73-4.96H1.29v3.1A12 12 0 0 0 12 24z" />
+        <path fill="#FBBC05" d="M5.27 14.28A7.2 7.2 0 0 1 4.89 12c0-.79.14-1.56.38-2.28v-3.1H1.29a12 12 0 0 0 0 10.76l3.98-3.1z" />
+        <path fill="#EA4335" d="M12 4.76c1.76 0 3.34.61 4.59 1.8l3.44-3.44A11.97 11.97 0 0 0 12 0 12 12 0 0 0 1.29 6.6l3.98 3.1C6.22 6.87 8.87 4.76 12 4.76z" />
+      </svg>
+    );
+  }
+  if (provider === "apple") {
+    return (
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M17.05 20.28c-.98.95-2.05.86-3.08.4-1.09-.47-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.4C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.74.78 0 2.24-.93 3.8-.79 1.76.14 3.05.9 3.9 2.28-3.15 1.9-2.61 6.02.55 7.17-.6 1.57-1.38 3.13-3.33 3.57zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="#F35325" d="M1 1h10.5v10.5H1z" />
+      <path fill="#81BC06" d="M12.5 1H23v10.5H12.5z" />
+      <path fill="#05A6F0" d="M1 12.5h10.5V23H1z" />
+      <path fill="#FFBA08" d="M12.5 12.5H23V23H12.5z" />
+    </svg>
+  );
+}
 
 type AuthFormProps = {
   mode: "login" | "signup";
@@ -15,12 +44,13 @@ export function AuthForm({ mode, result = "", next = "/dashboard" }: AuthFormPro
   const ar = locale === "ar";
   const signup = mode === "signup";
   const copy = ar
-    ? { name: "الاسم الكامل", email: "البريد الإلكتروني", password: "كلمة المرور (8 أحرف على الأقل)", login: "تسجيل الدخول", signup: "إنشاء حساب طالب", noAccount: "ليس لديك حساب؟", hasAccount: "لديك حساب بالفعل؟", create: "إنشاء حساب", enter: "ادخل إلى حسابك", check: "تم إنشاء الحساب. راجع بريدك لتأكيد العنوان قبل تسجيل الدخول.", invalid: "تحقق من البيانات. يجب أن تكون كلمة المرور 8 أحرف على الأقل.", loginError: "تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور وتأكيد البريد.", signupError: "تعذر إنشاء الحساب. تحقق من البريد وحاول مرة أخرى.", confirmError: "رابط التأكيد غير صالح أو منتهي. أعد التسجيل أو اطلب رابطًا جديدًا.", passwordUpdated: "تم تحديث كلمة المرور. سجّل الدخول بكلمة المرور الجديدة.", forgot: "نسيت كلمة المرور؟", studentNote: "التسجيل العام ينشئ حساب طالب فقط. يعيّن المدير دور المدرس بعد الموافقة." }
-    : { name: "Full name", email: "Email address", password: "Password (at least 8 characters)", login: "Sign in", signup: "Create student account", noAccount: "New here?", hasAccount: "Already registered?", create: "Create an account", enter: "Sign in to your account", check: "Your account was created. Check your email to confirm your address before signing in.", invalid: "Check your details. Passwords must be at least 8 characters.", loginError: "Unable to sign in. Check your email, password, and email confirmation.", signupError: "Unable to create the account. Check the email and try again.", confirmError: "The confirmation link is invalid or expired. Sign up again or request a new link.", passwordUpdated: "Your password was updated. Sign in with your new password.", forgot: "Forgot your password?", studentNote: "Public sign-up creates a student account only. An administrator assigns teacher access." };
+    ? { name: "الاسم الكامل", email: "البريد الإلكتروني", password: "كلمة المرور (8 أحرف على الأقل)", login: "تسجيل الدخول", signup: "إنشاء حساب طالب", noAccount: "ليس لديك حساب؟", hasAccount: "لديك حساب بالفعل؟", create: "إنشاء حساب", enter: "ادخل إلى حسابك", check: "تم إنشاء الحساب. راجع بريدك لتأكيد العنوان قبل تسجيل الدخول.", invalid: "تحقق من البيانات. يجب أن تكون كلمة المرور 8 أحرف على الأقل.", loginError: "تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور وتأكيد البريد.", signupError: "تعذر إنشاء الحساب. تحقق من البريد وحاول مرة أخرى.", confirmError: "رابط التأكيد غير صالح أو منتهي. أعد التسجيل أو اطلب رابطًا جديدًا.", passwordUpdated: "تم تحديث كلمة المرور. سجّل الدخول بكلمة المرور الجديدة.", forgot: "نسيت كلمة المرور؟", studentNote: "التسجيل العام ينشئ حساب طالب فقط. يعيّن المدير دور المدرس بعد الموافقة.", continueWith: "المتابعة عبر", or: "أو", oauthError: "تسجيل الدخول عبر هذا المزود غير متاح حالياً. جرّب طريقة أخرى." }
+    : { name: "Full name", email: "Email address", password: "Password (at least 8 characters)", login: "Sign in", signup: "Create student account", noAccount: "New here?", hasAccount: "Already registered?", create: "Create an account", enter: "Sign in to your account", check: "Your account was created. Check your email to confirm your address before signing in.", invalid: "Check your details. Passwords must be at least 8 characters.", loginError: "Unable to sign in. Check your email, password, and email confirmation.", signupError: "Unable to create the account. Check the email and try again.", confirmError: "The confirmation link is invalid or expired. Sign up again or request a new link.", passwordUpdated: "Your password was updated. Sign in with your new password.", forgot: "Forgot your password?", studentNote: "Public sign-up creates a student account only. An administrator assigns teacher access.", continueWith: "Continue with", or: "or", oauthError: "This sign-in provider is not available right now. Try another method." };
 
   let notice = "";
   if (result === "check-email") notice = copy.check;
   else if (result === "password-updated") notice = copy.passwordUpdated;
+  else if (result === "oauth") notice = copy.oauthError;
   else if (result === "invalid") notice = signup ? copy.invalid : copy.loginError;
   else if (result === "signup") notice = copy.signupError;
   else if (result === "confirmation") notice = copy.confirmError;
@@ -34,6 +64,20 @@ export function AuthForm({ mode, result = "", next = "/dashboard" }: AuthFormPro
           <h1 className="section-title">{signup ? copy.create : copy.enter}</h1>
           {signup && <p className="section-copy">{copy.studentNote}</p>}
           {notice && <p className="form-message" role="status">{notice}</p>}
+          <div className="oauth-buttons">
+            {OAUTH_PROVIDER_IDS.map((provider) => (
+              <form key={provider} action={signInWithOAuthAction}>
+                <input type="hidden" name="provider" value={provider} />
+                <input type="hidden" name="mode" value={signup ? "signup" : "login"} />
+                <input type="hidden" name="next" value={next} />
+                <button className="oauth-button" type="submit">
+                  <BrandMark provider={provider} />
+                  <span>{copy.continueWith} {oauthProviderBrand(provider)}</span>
+                </button>
+              </form>
+            ))}
+          </div>
+          <p className="auth-divider" aria-hidden="true"><span>{copy.or}</span></p>
           <form action={signup ? signUpAction : signInAction} className="auth-form">
             {signup ? (
               <div className="form-field">
