@@ -6,6 +6,7 @@ import { LanguageProvider } from "@/components/language-provider";
 import { SiteHeader } from "@/components/site-header";
 import { ThemeProvider } from "@/components/theme-provider";
 import { SiteFooter } from "@/components/site-footer";
+import { RolePreviewBanner } from "@/components/role-preview-dashboard";
 import { getDisabledModules } from "@/lib/platform-modules";
 import { DEFAULT_DESCRIPTION, DEFAULT_KEYWORDS, OG_IMAGE_PATH, SITE_NAME, SITE_URL } from "@/lib/seo";
 import "./globals.css";
@@ -101,6 +102,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <div className="site-frame">
               <Suspense fallback={<SiteHeader />}>
                 <SiteHeaderWithModules />
+              </Suspense>
+              <Suspense fallback={null}>
+                <RolePreviewBanner />
               </Suspense>
               <main>{children}</main>
               <SiteFooter />

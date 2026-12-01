@@ -63,7 +63,7 @@ describe("translate (mocked providers)", () => {
 
   it("translates via MyMemory and never throws on provider failure", async () => {
     const { translateText, autoFillBilingual } = await import("../lib/translate");
-    const fetchMock = vi.fn(async () => myMemoryOk("Hello world"));
+    const fetchMock = vi.fn(async (url: string) => { void url; return myMemoryOk("Hello world"); });
     const fetchImpl = fetchMock as unknown as typeof fetch;
     await expect(translateText("مرحبا بالعالم", "en", fetchImpl)).resolves.toBe("Hello world");
     expect(fetchMock).toHaveBeenCalledOnce();

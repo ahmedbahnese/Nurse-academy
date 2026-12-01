@@ -1,23 +1,39 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { RolePreviewDashboard, type PreviewRole } from "@/components/role-preview-dashboard";
-import { requireRole } from "@/lib/auth";
+import { cookies } from "next/headers";
+import { notFound, redirect } from "next/navigation";
+import { requireAdminAccount } from "@/lib/auth";
+import { parsePreviewRole, previewTargetPath, PREVIEW_COOKIE, PREVIEW_COOKIE_MAX_AGE_SECONDS } from "@/lib/role-preview";
 import { createSeoMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = createSeoMetadata({
-  title: "معاينة واجهات الأدوار",
-  description: "معاينة خاصة للقراءة فقط لواجهات Nurse Academy دون انتحال مستخدم أو صلاحية.",
+  title: "فتح المنصة بدور",
+  description: "يفتح المدير لوحة الدور الحقيقية ببياناتها الحقيقية — طالب أو مدرس أو مدير أكاديمية.",
   path: "/admin/preview",
   index: false,
   follow: false
 });
 export const dynamic = "force-dynamic";
 
-const allowedRoles: PreviewRole[] = ["student", "academy-manager", "academy-instructor", "independent-instructor"];
-
+/**
+ * Real "view as role" (Batch 11) — this page used to render a mock
+ * dashboard with hardcoded module names and no data. Now it does the
+ * real thing: it sets the admin's preview cookie (admin-only, 8 hours)
+ * and redirects to that role's ACTUAL dashboard, where every page,
+ * guard and action enforces the narrowed role (see lib/auth.ts).
+ * The account stays the admin's own account — no impersonation.
+ */
 export default async function RolePreviewPage({ params }: { params: Promise<{ role: string }> }) {
-  const admin = await requireRole("admin");
+  await requireAdminAccount();
   const { role } = await params;
-  if (!allowedRoles.includes(role as PreviewRole)) notFound();
-  return <RolePreviewDashboard role={role as PreviewRole} locale={admin.preferredLanguage} />;
+  const previewRole = parsePreviewRole(role);
+  if (!previewRole) notFound();
+  const store = await cookies();
+  store.set(PREVIEW_COOKIE, previewRole, {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: PREVIEW_COOKIE_MAX_AGE_SECONDS,
+    secure: process.env.NODE_ENV === "production",
+  });
+  redirect(previewTargetPath(previewRole));
 }
