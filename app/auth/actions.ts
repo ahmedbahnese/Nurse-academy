@@ -62,10 +62,17 @@ export async function signInWithOAuthAction(formData: FormData) {
   const redirectTo = new URL("/auth/callback", siteUrl);
   if (next !== "/dashboard") redirectTo.searchParams.set("next", next);
 
+  // Batch 13 — account switching: the avatar menu's "switch account"
+  // signs out and lands on /login?switch=1, which passes prompt through
+  // so the provider shows its account chooser instead of silently
+  // re-using the last signed-in account. Only the exact value is
+  // honoured; anything else is ignored.
+  const prompt = text(formData, "prompt") === "select_account" ? "select_account" : undefined;
+
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider,
-    options: { redirectTo: redirectTo.toString() }
+    options: { redirectTo: redirectTo.toString(), ...(prompt ? { queryParams: { prompt } } : {}) }
   });
   // The provider is not enabled in Supabase yet, or the provider itself
   // rejected the request: show the honest "not available" notice, never a
@@ -78,6 +85,18 @@ export async function signOutAction() {
   const supabase = await createClient();
   await supabase.auth.signOut();
   redirect("/");
+}
+
+/**
+ * Batch 13 — switch account, from the avatar menu: sign out of the
+ * current account and land on /login?switch=1, where the OAuth buttons
+ * force the provider's account chooser (see signInWithOAuthAction).
+ * Email/password sign-in on that page works as usual.
+ */
+export async function switchAccountAction() {
+  const supabase = await createClient();
+  await supabase.auth.signOut();
+  redirect("/login?switch=1");
 }
 
 export async function requestPasswordResetAction(formData: FormData) {

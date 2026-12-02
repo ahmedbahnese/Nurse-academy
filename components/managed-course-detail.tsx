@@ -38,6 +38,7 @@ export function ManagedCourseDetail({ course, exams = [], assignments = [], assi
         title={{ ar: course.title_ar, en: course.title_en }}
         description={{ ar: course.description_ar, en: course.description_en }}
         parent={{ href: "/catalog", ar: "الدورات", en: "Courses" }}
+        bilingual
       />
       <section className="section section-tight">
         <div className="container managed-course-facts">

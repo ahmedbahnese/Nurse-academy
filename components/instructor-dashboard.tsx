@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { AccountAvatar } from "@/components/account-avatar";
 import { FloatingWindow, FloatingWindowActions, FloatingWindowEmpty, FloatingWindowList, FloatingWindowRow } from "@/components/floating-window";
+import { CourseTitle } from "@/components/course-title";
 import { TeacherAnalytics } from "@/components/teacher-analytics";
 import type { TeacherAnalyticsData } from "@/lib/instructor-analytics";
 import { signOutAction } from "@/app/auth/actions";
@@ -238,7 +239,7 @@ export function InstructorDashboard({ userId, displayName, email, locale: initia
                   const pastel = ["lavender", "mint", "yellow", "pink", "sky"][index % 5];
                   return <article className="student-course-card instructor-course-card" key={course.id}>
                     <div className={`student-course-art student-pastel-${pastel} instructor-course-art`}><span className="student-course-art-symbol"><Icon name="book" size={28} /></span><span className={`instructor-status ${statusClass}`}>{statusLabel(course.status, en)}</span><span className="student-course-decoration" aria-hidden="true" /></div>
-                    <div className="student-course-card-body"><div className="student-course-title-row"><h3><button type="button" className="instructor-course-title-button" onClick={() => setDetailCourse(course)} aria-label={en ? `${title} — view details` : `${title} — عرض التفاصيل`}>{title}</button></h3><span className="student-enrolled-date"><Icon name="calendar" size={12} />{formatUpdatedAt(course.updated_at, locale)}</span></div>
+                    <div className="student-course-card-body"><div className="student-course-title-row"><h3><button type="button" className="instructor-course-title-button" onClick={() => setDetailCourse(course)} aria-label={en ? `${title} — view details` : `${title} — عرض التفاصيل`}><CourseTitle titleEn={course.title_en} titleAr={course.title_ar} /></button></h3><span className="student-enrolled-date"><Icon name="calendar" size={12} />{formatUpdatedAt(course.updated_at, locale)}</span></div>
                       {category ? <p className="student-course-description">{category}{level ? ` · ${level}` : ""}</p> : <p className="student-course-description student-course-description-muted">{en ? "No category details are available." : "لا تتوفر تفاصيل الفئة."}</p>}
                       <div className="instructor-course-card-footer"><span>{en ? "Assigned to your instructor account" : "مسندة إلى حساب المدرّس الحالي"}</span>{course.status === "published" ? <Link href={`/courses/${course.slug}`} className="student-course-cta">{en ? "View course" : "عرض الدورة"}<Icon name="arrow" size={14} /></Link> : <span className="instructor-readonly-tag" title={unavailable}><Icon name="lock" size={13} />{en ? "View only" : "عرض فقط"}</span>}</div>
                     </div>
@@ -290,15 +291,14 @@ export function InstructorDashboard({ userId, displayName, email, locale: initia
           {bucket.length === 0 ? (
             <FloatingWindowEmpty>{en ? "No courses in this group yet." : "لا توجد دورات في هذه الفئة بعد."}</FloatingWindowEmpty>
           ) : (
-            <FloatingWindowList>{bucket.map((course) => <FloatingWindowRow key={course.id} title={en ? course.title_en : course.title_ar} meta={statusLabel(course.status, en)} href={`/dashboard/instructor/courses/${course.id}`} onNavigate={() => setStatWindow(null)} />)}</FloatingWindowList>
+            <FloatingWindowList>{bucket.map((course) => <FloatingWindowRow key={course.id} title={<CourseTitle titleEn={course.title_en} titleAr={course.title_ar} />} meta={statusLabel(course.status, en)} href={`/dashboard/instructor/courses/${course.id}`} onNavigate={() => setStatWindow(null)} />)}</FloatingWindowList>
           )}
         </FloatingWindow>;
       })()}
       {detailCourse && (() => {
-        const title = en ? detailCourse.title_en : detailCourse.title_ar;
         const category = (en ? detailCourse.category_en : detailCourse.category_ar).trim();
         const level = (en ? detailCourse.level_en : detailCourse.level_ar).trim();
-        return <FloatingWindow dir={en ? "ltr" : "rtl"} title={title} onClose={() => setDetailCourse(null)} closeLabel={en ? "Close" : "إغلاق"}>
+        return <FloatingWindow dir={en ? "ltr" : "rtl"} title={<CourseTitle titleEn={detailCourse.title_en} titleAr={detailCourse.title_ar} />} onClose={() => setDetailCourse(null)} closeLabel={en ? "Close" : "إغلاق"}>
           <div className="floating-window-facts">
             <span>{en ? "Status" : "الحالة"}: {statusLabel(detailCourse.status, en)}</span>
             {category && <span>{en ? "Category" : "التصنيف"}: {category}</span>}

@@ -9,9 +9,15 @@ import { useLanguage } from "@/components/language-provider";
 import { useThemePreference, type ThemePreference } from "@/components/theme-provider";
 
 type Locale = "ar" | "en";
-type Props = { userId: string; displayName: string; email: string; locale: Locale };
+type Props = { userId: string; displayName: string; email: string; locale: Locale; variant?: "page" | "window" };
 
-export function AccountSettings({ userId, displayName, email, locale: initialLocale }: Props) {
+/**
+ * Account settings form. Used as a full page (/account/settings) and —
+ * Batch 13 — inside a floating window opened from the avatar menu in
+ * the header. In "window" variant the page shell (heading + back link)
+ * is skipped because the window carries its own title and close button.
+ */
+export function AccountSettings({ userId, displayName, email, locale: initialLocale, variant = "page" }: Props) {
   const { setLocale } = useLanguage();
   const { preference, setPreference } = useThemePreference();
   const router = useRouter();
@@ -92,15 +98,9 @@ export function AccountSettings({ userId, displayName, email, locale: initialLoc
     }
   }
 
-  const themeLabel = (value: ThemePreference) => value === "light" ? (ar ? "نهاري" : "Light") : value === "dark" ? (ar ? "ليلي" : "Dark") : (ar ? "تلقائي حسب الجهاز" : "Automatic (device setting)");
+  const themeLabel = (value: ThemePreference) => value === "light" ? (ar ? "نهاري" : "Light") : (ar ? "ليلي" : "Dark");
 
-  return <main className="account-settings-page" dir={ar ? "rtl" : "ltr"}>
-    <div className="account-settings-shell">
-      <div className="account-settings-heading">
-        <div><span className="section-kicker">{ar ? "حسابك" : "YOUR ACCOUNT"}</span><h1>{ar ? "إعدادات الحساب" : "Account settings"}</h1><p>{ar ? "تحكّمي في بيانات الملف والمظهر وأمان الدخول." : "Manage your profile, appearance, and sign-in security."}</p></div>
-        <Link className="button button-secondary button-small" href="/dashboard">{ar ? "العودة إلى اللوحة" : "Back to dashboard"}</Link>
-      </div>
-
+  const body = <>
       <section className="account-settings-card" aria-labelledby="profile-settings-title">
         <div className="account-settings-section-heading"><div><span className="section-kicker">01</span><h2 id="profile-settings-title">{ar ? "الملف الشخصي" : "Profile"}</h2></div></div>
         <div className="account-avatar-row"><AccountAvatar userId={userId} name={name} className="account-settings-avatar" /><div><strong>{name}</strong><span dir="ltr">{email}</span><small>{ar ? "الصور محلية على هذا المتصفح فقط؛ لا تُرفع إلى Supabase ولا تتزامن بين الأجهزة." : "Photos stay in this browser only; they are not uploaded to Supabase or synced between devices."}</small></div></div>
@@ -117,8 +117,8 @@ export function AccountSettings({ userId, displayName, email, locale: initialLoc
 
       <section className="account-settings-card" aria-labelledby="appearance-settings-title">
         <div className="account-settings-section-heading"><div><span className="section-kicker">02</span><h2 id="appearance-settings-title">{ar ? "المظهر" : "Appearance"}</h2></div></div>
-        <label className="form-field account-theme-field"><span>{ar ? "نمط العرض" : "Color theme"}</span><select value={preference} onChange={(event) => setPreference(event.target.value as ThemePreference)}><option value="light">{themeLabel("light")}</option><option value="dark">{themeLabel("dark")}</option><option value="system">{themeLabel("system")}</option></select></label>
-        <p className="account-settings-note">{ar ? "يُحفظ اختيار المظهر في هذا المتصفح، ويستجيب الوضع التلقائي لإعداد الجهاز." : "Theme preference is stored in this browser. Automatic mode follows the device setting."}</p>
+        <label className="form-field account-theme-field"><span>{ar ? "نمط العرض" : "Color theme"}</span><select value={preference} onChange={(event) => setPreference(event.target.value as ThemePreference)}><option value="light">{themeLabel("light")}</option><option value="dark">{themeLabel("dark")}</option></select></label>
+        <p className="account-settings-note">{ar ? "يبدأ الموقع دائمًا بالوضع النهاري؛ اختيارك هنا يطبَّق على هذه الزيارة فقط." : "The site always starts in light mode; your choice here applies to this visit only."}</p>
       </section>
 
       <section className="account-settings-card" aria-labelledby="password-settings-title">
@@ -131,6 +131,18 @@ export function AccountSettings({ userId, displayName, email, locale: initialLoc
         </form>
         {passwordMessage && <p className="account-feedback" role="status">{passwordMessage}</p>}
       </section>
+    </>;
+
+  if (variant === "window") {
+    return <div className="account-settings-window" dir={ar ? "rtl" : "ltr"}>{body}</div>;
+  }
+  return <main className="account-settings-page" dir={ar ? "rtl" : "ltr"}>
+    <div className="account-settings-shell">
+      <div className="account-settings-heading">
+        <div><span className="section-kicker">{ar ? "حسابك" : "YOUR ACCOUNT"}</span><h1>{ar ? "إعدادات الحساب" : "Account settings"}</h1><p>{ar ? "تحكّمي في بيانات الملف والمظهر وأمان الدخول." : "Manage your profile, appearance, and sign-in security."}</p></div>
+        <Link className="button button-secondary button-small" href="/dashboard">{ar ? "العودة إلى اللوحة" : "Back to dashboard"}</Link>
+      </div>
+      {body}
     </div>
   </main>;
 }

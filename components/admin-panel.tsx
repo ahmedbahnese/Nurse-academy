@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { AccountAvatar } from "@/components/account-avatar";
 import { FloatingWindow, FloatingWindowActions, FloatingWindowEmpty, FloatingWindowList, FloatingWindowRow } from "@/components/floating-window";
+import { CourseTitle } from "@/components/course-title";
 import { ConfirmDialog } from "@/components/admin-confirm-dialog";
 import { useLanguage } from "@/components/language-provider";
 import { DashboardActions, DashboardScrollButtons } from "@/components/dashboard-controls";
@@ -179,7 +180,7 @@ export function AdminPanel({ users, courses, assignments, status = "", loadError
             return <article className="admin-course-card" key={course.id}>
               <form action={updateCourseAction} className="admin-course-form detail-card">
                 <input type="hidden" name="course_id" value={course.id} />
-                <div className="admin-course-card-heading"><h3>{course.title_ar}</h3><span className={`status-pill status-${course.status}`}>{localStatus(course.status)}</span></div>
+                <div className="admin-course-card-heading"><h3><CourseTitle titleEn={course.title_en} titleAr={course.title_ar} /></h3><span className={`status-pill status-${course.status}`}>{localStatus(course.status)}</span></div>
                 <div className="form-grid">
                   <Field label={copy.nameAr} name="title_ar" defaultValue={course.title_ar} required />
                   <Field label={copy.nameEn} name="title_en" defaultValue={course.title_en} required />
@@ -251,14 +252,13 @@ export function AdminPanel({ users, courses, assignments, status = "", loadError
         ) : (breakdown === "courses" ? courses : publishedCourses).length === 0 ? (
           <FloatingWindowEmpty>{ar ? "لا توجد دورات في هذه الفئة بعد." : "No courses in this group yet."}</FloatingWindowEmpty>
         ) : (
-          <FloatingWindowList>{(breakdown === "courses" ? courses : publishedCourses).map((course) => <FloatingWindowRow key={course.id} title={course.title_ar} meta={localStatus(course.status)} href={course.status === "published" ? `/courses/${course.slug}` : undefined} onNavigate={() => setBreakdown(null)} />)}</FloatingWindowList>
+          <FloatingWindowList>{(breakdown === "courses" ? courses : publishedCourses).map((course) => <FloatingWindowRow key={course.id} title={<CourseTitle titleEn={course.title_en} titleAr={course.title_ar} />} meta={localStatus(course.status)} href={course.status === "published" ? `/courses/${course.slug}` : undefined} onNavigate={() => setBreakdown(null)} />)}</FloatingWindowList>
         )}
         <FloatingWindowActions><a className="fw-secondary" href={breakdown === "students" || breakdown === "teachers" ? "#users" : "#courses"} onClick={() => setBreakdown(null)}>{breakdown === "students" || breakdown === "teachers" ? copy.users : copy.courses}</a></FloatingWindowActions>
       </FloatingWindow>}
       {detailCourse && (() => {
         const assignedTeacherNames = assignments.filter((item) => item.course_id === detailCourse.id).map((item) => teachers.find((teacher) => teacher.id === item.teacher_id)).filter((teacher): teacher is typeof teachers[number] => Boolean(teacher));
-        return <FloatingWindow dir={ar ? "rtl" : "ltr"} title={detailCourse.title_ar} onClose={() => setDetailCourse(null)} closeLabel={ar ? "إغلاق" : "Close"}>
-          <h3 dir="ltr">{detailCourse.title_en}</h3>
+        return <FloatingWindow dir={ar ? "rtl" : "ltr"} title={<CourseTitle titleEn={detailCourse.title_en} titleAr={detailCourse.title_ar} />} onClose={() => setDetailCourse(null)} closeLabel={ar ? "إغلاق" : "Close"}>
           <p>{detailCourse.description_ar || (ar ? "لم تُضف نبذة لهذه الدورة بعد." : "No Arabic description has been added yet.")}</p>
           <div className="floating-window-facts">
             <span>{ar ? "الحالة" : "Status"}: {localStatus(detailCourse.status)}</span>

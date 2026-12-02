@@ -30,9 +30,11 @@ type AuthFormProps = {
   mode: "login" | "signup";
   result?: string;
   next?: string;
+  /** Batch 13: from the avatar menu's "switch account" — force the provider's account chooser. */
+  forceAccountChooser?: boolean;
 };
 
-export function AuthForm({ mode, result = "", next = "/dashboard" }: AuthFormProps) {
+export function AuthForm({ mode, result = "", next = "/dashboard", forceAccountChooser = false }: AuthFormProps) {
   const { locale } = useLanguage();
   const ar = locale === "ar";
   const signup = mode === "signup";
@@ -57,12 +59,14 @@ export function AuthForm({ mode, result = "", next = "/dashboard" }: AuthFormPro
           <h1 className="section-title">{signup ? copy.create : copy.enter}</h1>
           {signup && <p className="section-copy">{copy.studentNote}</p>}
           {notice && <p className="form-message" role="status">{notice}</p>}
+          {forceAccountChooser && <p className="form-message" role="status">{ar ? "اختر حسابًا آخر لتسجيل الدخول — لن يتم الدخول تلقائيًا بالحساب السابق." : "Choose a different account to sign in — the previous account will not be used automatically."}</p>}
           <div className="oauth-buttons">
             {OAUTH_PROVIDER_IDS.map((provider) => (
               <form key={provider} action={signInWithOAuthAction}>
                 <input type="hidden" name="provider" value={provider} />
                 <input type="hidden" name="mode" value={signup ? "signup" : "login"} />
                 <input type="hidden" name="next" value={next} />
+                {forceAccountChooser && <input type="hidden" name="prompt" value="select_account" />}
                 <button className="oauth-button" type="submit">
                   <BrandMark provider={provider} />
                   <span>{copy.continueWith} {oauthProviderBrand(provider)}</span>

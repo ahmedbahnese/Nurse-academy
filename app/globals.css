@@ -1546,3 +1546,33 @@ button.student-stat-card:hover, button.student-stat-card:focus-visible { transfo
 .role-preview-banner { position: sticky; top: 0; z-index: 60; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; background: var(--deep-purple); color: #fff; padding: 10px 20px; font-size: 14px; line-height: 1.6; }
 .role-preview-banner form { margin-inline-start: auto; }
 .role-preview-banner .button { background: #fff; color: var(--deep-purple); border: 1px solid #fff; }
+
+/* Batch 13 — avatar menu, header theme toggle, bilingual course titles, settings window */
+.theme-toggle { display: inline-grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 999px; color: var(--navy); background: var(--surface); cursor: pointer; }
+.theme-toggle:hover { border-color: var(--primary-lavender); }
+.header-account-link { color: var(--navy); font-size: 14px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.header-account-link:hover { color: var(--deep-purple); }
+.avatar-menu-wrap { position: relative; }
+.avatar-menu-button { display: grid; place-items: center; padding: 0; border: 2px solid #fff; border-radius: 50%; background: none; cursor: pointer; box-shadow: 0 3px 9px rgba(65, 55, 124, .13); }
+.header-avatar { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; color: #fff; background: linear-gradient(140deg, #9085ed, #6556d0); font-weight: 800; font-size: 14px; }
+.avatar-menu { position: absolute; top: calc(100% + 8px); inset-inline-end: 0; z-index: 80; min-width: 240px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 14px 34px rgba(65, 55, 124, .18); padding: 6px; }
+.avatar-menu-header { display: grid; gap: 2px; padding: 10px 12px; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
+.avatar-menu-header strong { color: var(--navy); font-size: 14px; }
+.avatar-menu-header span { color: var(--muted); font-size: 12px; }
+.avatar-menu-item { display: block; width: 100%; padding: 10px 12px; border: 0; border-radius: 8px; background: none; color: var(--navy); font-size: 14px; font-weight: 600; text-align: start; text-decoration: none; cursor: pointer; }
+.avatar-menu-item:hover { background: var(--pastel-lavender); }
+.avatar-menu form { margin: 0; }
+.avatar-menu-item-danger { color: #b42318; }
+.avatar-menu-item-danger:hover { background: #fdecea; }
+.course-title-bilingual { display: grid; gap: 2px; }
+.course-title-main { font-weight: 800; line-height: 1.35; }
+.course-title-secondary { font-size: .78em; font-weight: 600; line-height: 1.5; color: var(--muted); }
+.account-settings-window { display: grid; gap: 16px; }
+.account-settings-window .account-settings-card { margin: 0; }
+@media (max-width: 640px) {
+  .header-actions { gap: 6px; }
+  .theme-toggle { width: 32px; height: 32px; }
+  .header-avatar { width: 32px; height: 32px; }
+  .header-account-link { font-size: 13px; }
+}
+.course-title-bilingual.is-inline { display: inline-flex; flex-wrap: wrap; gap: 2px 6px; align-items: baseline; }

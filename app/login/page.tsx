@@ -10,9 +10,11 @@ export const metadata: Metadata = createPrivateMetadata({
   path: "/login"
 });
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; status?: string; next?: string }> }) {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; status?: string; next?: string; switch?: string }> }) {
   const user = await getCurrentUser();
   if (user) redirect("/dashboard");
   const params = await searchParams;
-  return <AuthForm mode="login" result={params.error || params.status} next={params.next} />;
+  // Batch 13: ?switch=1 comes from the avatar menu's "switch account" —
+  // the OAuth buttons force the provider's account chooser.
+  return <AuthForm mode="login" result={params.error || params.status} next={params.next} forceAccountChooser={params.switch === "1"} />;
 }

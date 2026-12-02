@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { AccountAvatar } from "@/components/account-avatar";
 import { FloatingWindow, FloatingWindowActions, FloatingWindowEmpty, FloatingWindowList, FloatingWindowRow } from "@/components/floating-window";
+import { CourseTitle } from "@/components/course-title";
 import { signOutAction } from "@/app/auth/actions";
 import type { StudentCertificateItem, StudentPlanItem, StudentWeeklyActivity } from "@/app/dashboard/page";
 import type { OverallProgress } from "@/lib/learning-stats";
@@ -380,7 +381,7 @@ export function StudentDashboard(props: Props) {
             const pastel = ["mint", "lavender", "yellow", "pink", "sky"][index % 5];
             return <article className="student-continue-card" key={course.id}>
               <div className={`student-course-art student-pastel-${pastel} student-continue-art`}><span className="student-course-art-symbol" aria-hidden="true"><Icon name="book" size={24} /></span><span className="student-course-decoration" aria-hidden="true" /></div>
-              <div className="student-continue-body"><h3>{title}</h3><p>{course.completedLessons} / {course.lessonCount} {ar ? "دروس مكتملة" : "lessons complete"}</p>
+              <div className="student-continue-body"><h3><CourseTitle titleEn={course.title_en} titleAr={course.title_ar} /></h3><p>{course.completedLessons} / {course.lessonCount} {ar ? "دروس مكتملة" : "lessons complete"}</p>
                 <div className="student-progress-track" role="progressbar" aria-label={`${title} ${ar ? "التقدم" : "progress"}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={course.progress}><span style={{ width: `${course.progress}%` }} /></div>
                 <div className="student-continue-footer"><strong>{course.progress}%</strong><Link href={courseHref} className="student-course-cta">{ar ? "متابعة التعلم" : "Continue"}<Icon name="arrow" size={14} /></Link></div>
               </div>
@@ -406,7 +407,7 @@ export function StudentDashboard(props: Props) {
             const buttonText = course.status === "completed" ? (ar ? "مراجعة الدورة" : "Review Course") : course.progress > 0 ? (ar ? "متابعة التعلم" : "Continue") : (ar ? "ابدأ الدورة" : "Start Course");
             return <article className="student-course-card" key={course.id}>
               <div className={`student-course-art student-pastel-${pastel}`}><span className="student-course-art-symbol" aria-hidden="true"><Icon name={index % 2 ? "book" : "lesson"} size={31} /></span><span className="student-course-category">{course.status === "completed" ? labels.completed : labels.inProgress}</span><button type="button" aria-pressed={favorite} aria-label={favorite ? (ar ? `إزالة ${title} من المفضلة` : `Remove ${title} from favourites`) : (ar ? `إضافة ${title} إلى المفضلة` : `Add ${title} to favourites`)} className={`student-favorite ${favorite ? "is-favorite" : ""}`} onClick={() => toggleFavorite(course.id)}><Icon name="star" size={18} /></button><span className="student-course-decoration" aria-hidden="true" /></div>
-              <div className="student-course-card-body"><div className="student-course-title-row"><h3><button type="button" className="student-course-title-button" onClick={() => setDetailCourse(course)} aria-label={ar ? `${title} — عرض التفاصيل` : `${title} — view details`}>{title}</button></h3><span className="student-enrolled-date"><Icon name="calendar" size={12} />{displayDate(course.enrolledAt, locale)}</span></div>
+              <div className="student-course-card-body"><div className="student-course-title-row"><h3><button type="button" className="student-course-title-button" onClick={() => setDetailCourse(course)} aria-label={ar ? `${title} — عرض التفاصيل` : `${title} — view details`}><CourseTitle titleEn={course.title_en} titleAr={course.title_ar} /></button></h3><span className="student-enrolled-date"><Icon name="calendar" size={12} />{displayDate(course.enrolledAt, locale)}</span></div>
                 {description ? <p className="student-course-description">{description}</p> : <p className="student-course-description student-course-description-muted">{ar ? "لم يضف ناشر الدورة وصفًا بعد." : "The course publisher has not added a description."}</p>}
                 <div className="student-course-facts"><span><Icon name="lesson" size={14} />{course.lessonCount} {ar ? "درس" : "lessons"}</span><span><Icon name="resource" size={14} />{course.resourceCount} {ar ? "مورد" : "resources"}</span><span className="student-cert-unavailable" title={ar ? "لا يوجد سجل شهادات في المخطط الحالي" : "No certification records are available in the current schema"}><Icon name="certificate" size={14} />{ar ? "الشهادات غير متاحة" : "Certificates not tracked"}</span></div>
                 <div className="student-progress-row"><div className="student-progress-meta"><span>{ar ? "التقدم" : "Progress"}</span><strong>{course.progress}%</strong></div><div className="student-progress-track" role="progressbar" aria-label={`${title} ${ar ? "التقدم" : "progress"}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={course.progress}><span style={{ width: `${course.progress}%` }} /></div></div>
@@ -436,13 +437,13 @@ export function StudentDashboard(props: Props) {
         <section className="student-badges-section" aria-labelledby="student-badges-title"><div className="student-badges-heading"><div><span className="student-overline">{ar ? "إنجازاتك" : "ACHIEVEMENTS"}</span><h2 id="student-badges-title">{labels.achievements}</h2></div>{certificates.length > 4 && <button type="button" className="student-view-all-button" onClick={() => setCertWindow(true)}>{labels.viewAll}</button>}</div>
           {certificatesError ? <div className="student-badges-empty"><span className="student-badges-empty-icon"><Icon name="certificate" size={18} /></span><p>{labels.unavailableNote}</p></div>
             : certificates.length === 0 ? <div className="student-badges-empty"><span className="student-badges-empty-icon"><Icon name="certificate" size={18} /></span><p><strong>{labels.noCertificatesTitle}</strong><br />{labels.noCertificatesCopy}</p></div>
-              : <ul className="student-achievements-list">{certificates.slice(0, 4).map((certificate) => <li key={certificate.id}><Link href={`/certificates/${certificate.id}`} className="student-achievement-row"><span className="student-achievement-icon"><Icon name="certificate" size={18} /></span><span><strong>{ar ? certificate.courseTitleAr : certificate.courseTitleEn}</strong><small dir="ltr">{certificate.certificateNumber} · {displayDate(certificate.issuedAt, locale)}</small></span><Icon name="arrow" size={15} /></Link></li>)}</ul>}
+              : <ul className="student-achievements-list">{certificates.slice(0, 4).map((certificate) => <li key={certificate.id}><Link href={`/certificates/${certificate.id}`} className="student-achievement-row"><span className="student-achievement-icon"><Icon name="certificate" size={18} /></span><span><strong><CourseTitle titleEn={certificate.courseTitleEn} titleAr={certificate.courseTitleAr} /></strong><small dir="ltr">{certificate.certificateNumber} · {displayDate(certificate.issuedAt, locale)}</small></span><Icon name="arrow" size={15} /></Link></li>)}</ul>}
         </section>
 
         <section className="student-plan-section" aria-labelledby="student-plan-title"><div className="student-badges-heading"><div><span className="student-overline">{ar ? "الأسبوع القادم" : "NEXT 7 DAYS"}</span><h2 id="student-plan-title">{labels.todayPlan}</h2></div></div>
           {planError ? <div className="student-badges-empty"><p>{labels.unavailableNote}</p></div>
             : plan.length === 0 ? <div className="student-badges-empty"><span className="student-badges-empty-icon"><Icon name="calendar" size={18} /></span><p><strong>{labels.noPlanTitle}</strong><br />{labels.noPlanCopy}</p></div>
-              : <ul className="student-plan-list">{plan.map((item) => <li key={item.id}><Link href={item.courseSlug ? `/courses/${item.courseSlug}` : "/catalog"} className="student-plan-row"><span className={`student-plan-state${item.submitted ? " is-submitted" : ""}`}><Icon name={item.submitted ? "check" : "calendar"} size={15} /></span><span><strong>{ar ? item.titleAr : item.titleEn}</strong><small>{ar ? item.courseTitleAr : item.courseTitleEn} · {formatDue(item.dueAt, locale)}</small></span><em>{item.submitted ? labels.submitted : labels.due}</em></Link></li>)}</ul>}
+              : <ul className="student-plan-list">{plan.map((item) => <li key={item.id}><Link href={item.courseSlug ? `/courses/${item.courseSlug}` : "/catalog"} className="student-plan-row"><span className={`student-plan-state${item.submitted ? " is-submitted" : ""}`}><Icon name={item.submitted ? "check" : "calendar"} size={15} /></span><span><strong>{ar ? item.titleAr : item.titleEn}</strong><small><CourseTitle titleEn={item.courseTitleEn} titleAr={item.courseTitleAr} layout="inline" /> · {formatDue(item.dueAt, locale)}</small></span><em>{item.submitted ? labels.submitted : labels.due}</em></Link></li>)}</ul>}
           <MiniCalendar dueDates={dueDates} locale={locale} />
         </section>
         <section className="student-privacy-note"><Icon name="heart" size={15} /><p>{ar ? "بياناتك التعليمية خاصة بحسابك وتخضع لصلاحيات المنصة." : "Your learning records are private to your account and protected by platform access rules."}</p></section>
@@ -456,7 +457,7 @@ export function StudentDashboard(props: Props) {
           {bucket.length === 0 ? (
             <FloatingWindowEmpty>{ar ? "لا توجد دورات في هذا القسم بعد." : "No courses in this group yet."}</FloatingWindowEmpty>
           ) : (
-            <FloatingWindowList>{bucket.map((course) => <FloatingWindowRow key={course.id} title={ar ? course.title_ar : course.title_en} meta={`${course.progress}% · ${course.completedLessons}/${course.lessonCount}`} href={`/courses/${course.slug}`} onNavigate={() => setStatWindow(null)} />)}</FloatingWindowList>
+            <FloatingWindowList>{bucket.map((course) => <FloatingWindowRow key={course.id} title={<CourseTitle titleEn={course.title_en} titleAr={course.title_ar} />} meta={`${course.progress}% · ${course.completedLessons}/${course.lessonCount}`} href={`/courses/${course.slug}`} onNavigate={() => setStatWindow(null)} />)}</FloatingWindowList>
           )}
         </FloatingWindow>;
       })()}
@@ -466,7 +467,7 @@ export function StudentDashboard(props: Props) {
         ) : certificates.length === 0 ? (
           <FloatingWindowEmpty>{labels.noCertificatesTitle} — {labels.noCertificatesCopy}</FloatingWindowEmpty>
         ) : (
-          <FloatingWindowList>{certificates.map((certificate) => <FloatingWindowRow key={certificate.id} title={ar ? certificate.courseTitleAr : certificate.courseTitleEn} meta={`${certificate.certificateNumber} · ${displayDate(certificate.issuedAt, locale)}`} href={`/certificates/${certificate.id}`} onNavigate={() => setCertWindow(false)} />)}</FloatingWindowList>
+          <FloatingWindowList>{certificates.map((certificate) => <FloatingWindowRow key={certificate.id} title={<CourseTitle titleEn={certificate.courseTitleEn} titleAr={certificate.courseTitleAr} />} meta={`${certificate.certificateNumber} · ${displayDate(certificate.issuedAt, locale)}`} href={`/certificates/${certificate.id}`} onNavigate={() => setCertWindow(false)} />)}</FloatingWindowList>
         )}
       </FloatingWindow>}
       {detailCourse && (() => {
@@ -474,7 +475,7 @@ export function StudentDashboard(props: Props) {
         const description = (ar ? detailCourse.description_ar : detailCourse.description_en).trim();
         const continueHref = detailCourse.lessonSlug ? `/courses/${detailCourse.slug}/lessons/${detailCourse.lessonSlug}` : `/courses/${detailCourse.slug}`;
         const buttonText = detailCourse.status === "completed" ? (ar ? "مراجعة الدورة" : "Review Course") : detailCourse.progress > 0 ? (ar ? "متابعة التعلم" : "Continue") : (ar ? "ابدأ الدورة" : "Start Course");
-        return <FloatingWindow dir={ar ? "rtl" : "ltr"} title={title} onClose={() => setDetailCourse(null)} closeLabel={ar ? "إغلاق" : "Close"}>
+        return <FloatingWindow dir={ar ? "rtl" : "ltr"} title={<CourseTitle titleEn={detailCourse.title_en} titleAr={detailCourse.title_ar} />} onClose={() => setDetailCourse(null)} closeLabel={ar ? "إغلاق" : "Close"}>
           {description ? <p>{description}</p> : <p>{ar ? "لم يضف ناشر الدورة وصفًا بعد." : "The course publisher has not added a description."}</p>}
           <div className="floating-window-progress" role="progressbar" aria-label={`${title} ${ar ? "التقدم" : "progress"}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={detailCourse.progress}><span style={{ width: `${detailCourse.progress}%` }} /></div>
           <div className="floating-window-facts">

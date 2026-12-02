@@ -1,8 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AccountAvatar } from "@/components/account-avatar";
+import { AccountSettings } from "@/components/account-settings";
+import { FloatingWindow } from "@/components/floating-window";
 import { useThemePreference, type ThemePreference } from "@/components/theme-provider";
 
 type Locale = "ar" | "en";
@@ -25,13 +28,35 @@ export function DashboardActions({
   const { preference, setPreference } = useThemePreference();
   const [themeOpen, setThemeOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsEmail, setSettingsEmail] = useState<string | null>(null);
+  const router = useRouter();
   const ar = locale === "ar";
+
+  // Batch 13: the dashboard avatar opens account settings as a floating
+  // window, like the header avatar. The email is not a prop here, so it
+  // is read from /api/me on demand; if that fails, fall back to the
+  // full settings page instead of a broken window.
+  async function openSettings() {
+    try {
+      const response = await fetch("/api/me", { credentials: "same-origin" });
+      const data = response.ok ? await response.json() : { user: null };
+      const email = typeof data?.user?.email === "string" ? data.user.email : "";
+      if (!email) {
+        router.push("/account/settings");
+        return;
+      }
+      setSettingsEmail(email);
+      setSettingsOpen(true);
+    } catch {
+      router.push("/account/settings");
+    }
+  }
   const themeLabels: Record<ThemePreference, string> = {
     light: ar ? "نهاري" : "Light",
-    dark: ar ? "ليلي" : "Dark",
-    system: ar ? "تلقائي حسب الجهاز" : "Automatic"
+    dark: ar ? "ليلي" : "Dark"
   };
-  const themeOptions: ThemePreference[] = ["light", "dark", "system"];
+  const themeOptions: ThemePreference[] = ["light", "dark"];
 
   return <div className="student-top-actions dashboard-actions">
     <button className="student-language" type="button" onClick={onToggleLanguageAction} disabled={languagePending} aria-label={ar ? "تغيير اللغة إلى الإنجليزية" : "Switch language to Arabic"}>
@@ -54,7 +79,7 @@ export function DashboardActions({
     <div className="dashboard-theme-wrap">
       <button className="dashboard-theme-toggle dashboard-icon-action" type="button" aria-label={`${ar ? "المظهر" : "Appearance"}: ${themeLabels[preference]}`} title={`${ar ? "المظهر" : "Appearance"}: ${themeLabels[preference]}`} aria-haspopup="menu" aria-expanded={themeOpen} onClick={() => setThemeOpen((open) => !open)}>
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-          {preference === "dark" ? <><path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.7 8.7 0 1 0 20.5 15.5Z" /><path d="M16 3v3M14.5 4.5h3" /></> : preference === "light" ? <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" /></> : <><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5v17" /></>}
+          {preference === "dark" ? <><path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.7 8.7 0 1 0 20.5 15.5Z" /><path d="M16 3v3M14.5 4.5h3" /></> : <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" /></>}
         </svg>
       </button>
       {themeOpen && <div className="dashboard-theme-menu" role="menu" aria-label={ar ? "خيارات المظهر" : "Appearance options"}>
@@ -64,9 +89,20 @@ export function DashboardActions({
       </div>}
     </div>
 
-    <Link href="/account/settings" className="student-avatar student-avatar-top dashboard-account-link" aria-label={ar ? "إعدادات الحساب" : "Account settings"} title={ar ? "إعدادات الحساب" : "Account settings"}>
+    <button type="button" className="student-avatar student-avatar-top dashboard-account-link" aria-label={ar ? "إعدادات الحساب" : "Account settings"} title={ar ? "إعدادات الحساب" : "Account settings"} onClick={openSettings}>
       <AccountAvatar userId={userId} name={name} className="account-avatar-nested" />
-    </Link>
+    </button>
+    {settingsOpen && settingsEmail && (
+      <FloatingWindow
+        title={ar ? "إعدادات الحساب" : "Account settings"}
+        onClose={() => setSettingsOpen(false)}
+        closeLabel={ar ? "إغلاق" : "Close"}
+        width={640}
+        dir={ar ? "rtl" : "ltr"}
+      >
+        <AccountSettings variant="window" userId={userId} displayName={name} email={settingsEmail} locale={locale} />
+      </FloatingWindow>
+    )}
   </div>;
 }
 
