@@ -7,6 +7,7 @@ import { changeAccountPasswordAction, saveAccountProfileAction } from "@/app/acc
 import { AccountAvatar, removeLocalAccountAvatar, saveLocalAccountAvatar } from "@/components/account-avatar";
 import { useLanguage } from "@/components/language-provider";
 import { useThemePreference, type ThemePreference } from "@/components/theme-provider";
+import { validateAvatarFile } from "@/lib/avatar-upload";
 
 type Locale = "ar" | "en";
 type Props = { userId: string; displayName: string; email: string; locale: Locale; variant?: "page" | "window" };
@@ -67,8 +68,12 @@ export function AccountSettings({ userId, displayName, email, locale: initialLoc
     setAvatarMessage("");
     const file = event.target.files?.[0];
     if (!file) return;
-    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 250 * 1024) {
-      setAvatarMessage(ar ? "اختاري PNG أو JPEG أو WebP بحجم لا يتجاوز 250 كيلوبايت." : "Choose a PNG, JPEG, or WebP image up to 250 KB.");
+    // Shared rule with the avatar menu (lib/avatar-upload): PNG/JPEG/WebP, max 250 KB.
+    const error = validateAvatarFile(file);
+    if (error) {
+      setAvatarMessage(error === "too-large"
+        ? (ar ? "الصورة أكبر من 250 كيلوبايت." : "The image is larger than 250 KB.")
+        : (ar ? "اختاري PNG أو JPEG أو WebP." : "Choose a PNG, JPEG, or WebP image."));
       event.target.value = "";
       return;
     }

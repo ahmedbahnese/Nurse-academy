@@ -1,11 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { AccountAvatar } from "@/components/account-avatar";
-import { AccountSettings } from "@/components/account-settings";
-import { FloatingWindow } from "@/components/floating-window";
+import { useEffect, useState } from "react";
+import { AvatarMenu, type AvatarMenuUser } from "@/components/avatar-menu";
 import { useThemePreference, type ThemePreference } from "@/components/theme-provider";
 
 type Locale = "ar" | "en";
@@ -28,30 +25,27 @@ export function DashboardActions({
   const { preference, setPreference } = useThemePreference();
   const [themeOpen, setThemeOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsEmail, setSettingsEmail] = useState<string | null>(null);
-  const router = useRouter();
+  const [menuUser, setMenuUser] = useState<AvatarMenuUser | null>(null);
   const ar = locale === "ar";
 
-  // Batch 13: the dashboard avatar opens account settings as a floating
-  // window, like the header avatar. The email is not a prop here, so it
-  // is read from /api/me on demand; if that fails, fall back to the
-  // full settings page instead of a broken window.
-  async function openSettings() {
-    try {
-      const response = await fetch("/api/me", { credentials: "same-origin" });
-      const data = response.ok ? await response.json() : { user: null };
-      const email = typeof data?.user?.email === "string" ? data.user.email : "";
-      if (!email) {
-        router.push("/account/settings");
-        return;
-      }
-      setSettingsEmail(email);
-      setSettingsOpen(true);
-    } catch {
-      router.push("/account/settings");
-    }
-  }
+  // Batch 14: the dashboard avatar is the same WhatsApp-style menu as the
+  // header. The email is not a prop here, so it is read from /api/me
+  // once after mount; until it lands the menu shows the name with an
+  // empty email line (the menu still opens and works).
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/me", { credentials: "same-origin" })
+      .then((response) => (response.ok ? response.json() : { user: null }))
+      .then((data: { user?: AvatarMenuUser | null }) => {
+        if (!cancelled) setMenuUser(data.user ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) setMenuUser(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const themeLabels: Record<ThemePreference, string> = {
     light: ar ? "نهاري" : "Light",
     dark: ar ? "ليلي" : "Dark"
@@ -89,20 +83,7 @@ export function DashboardActions({
       </div>}
     </div>
 
-    <button type="button" className="student-avatar student-avatar-top dashboard-account-link" aria-label={ar ? "إعدادات الحساب" : "Account settings"} title={ar ? "إعدادات الحساب" : "Account settings"} onClick={openSettings}>
-      <AccountAvatar userId={userId} name={name} className="account-avatar-nested" />
-    </button>
-    {settingsOpen && settingsEmail && (
-      <FloatingWindow
-        title={ar ? "إعدادات الحساب" : "Account settings"}
-        onClose={() => setSettingsOpen(false)}
-        closeLabel={ar ? "إغلاق" : "Close"}
-        width={640}
-        dir={ar ? "rtl" : "ltr"}
-      >
-        <AccountSettings variant="window" userId={userId} displayName={name} email={settingsEmail} locale={locale} />
-      </FloatingWindow>
-    )}
+    <AvatarMenu user={menuUser ?? { id: userId, displayName: name, email: "", preferredLanguage: locale }} />
   </div>;
 }
 

@@ -23,6 +23,16 @@ export function removeLocalAccountAvatar(userId: string) {
   window.dispatchEvent(new CustomEvent(UPDATE_EVENT, { detail: { userId } }));
 }
 
+/** Whether this browser currently holds a local photo for the user. */
+export function hasLocalAccountAvatar(userId: string): boolean {
+  try {
+    const stored = window.localStorage.getItem(storageKey(userId));
+    return Boolean(stored && stored.length <= MAX_AVATAR_LENGTH && /^data:image\/(?:png|jpeg|webp);base64,/i.test(stored));
+  } catch {
+    return false;
+  }
+}
+
 export function AccountAvatar({ userId, name, className = "" }: { userId: string; name: string; className?: string }) {
   const [image, setImage] = useState<string | null>(null);
   const fallback = name.trim().slice(0, 1).toLocaleUpperCase();
