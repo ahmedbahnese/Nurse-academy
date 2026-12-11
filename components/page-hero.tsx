@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useLanguage } from "@/components/language-provider";
+import { BilingualText } from "@/components/bilingual-text";
 
 /**
  * Page hero. By default the title/description follow the interface
@@ -26,7 +27,11 @@ export function PageHero({ title, description, parent, bilingual = false }: { ti
         ) : (
           <h1 className="page-title">{title[locale]}</h1>
         )}
-        <p className="page-description">{description[locale]}</p>
+        {bilingual ? (
+          <p className="page-description"><BilingualText en={description.en} ar={description.ar} /></p>
+        ) : (
+          <p className="page-description">{description[locale]}</p>
+        )}
       </div>
     </section>
   );

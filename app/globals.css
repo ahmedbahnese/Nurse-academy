@@ -1593,3 +1593,12 @@ button.student-stat-card:hover, button.student-stat-card:focus-visible { transfo
 .avatar-menu-chevron { color: var(--muted); font-size: 18px; line-height: 1; }
 .avatar-menu-divider { height: 1px; background: var(--line); margin: 6px 12px; }
 .avatar-menu-profile .avatar-menu-item-danger svg { color: #b42318; }
+
+/* Batch 15 — bilingual course content: English main, Arabic smaller */
+.bilingual-text { display: grid; gap: 2px; }
+.bilingual-main { line-height: 1.5; }
+.bilingual-secondary { font-size: .8em; line-height: 1.6; color: var(--muted); }
+.bilingual-text.is-inline { display: inline-flex; flex-wrap: wrap; gap: 2px 6px; align-items: baseline; }
+.lesson-content-arabic { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--line); font-size: .85em; color: var(--muted); }
+.student-lesson-content [dir="ltr"] { text-align: left; }
+.exam-question-card legend .bilingual-text { display: inline-grid; vertical-align: top; }

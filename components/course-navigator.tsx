@@ -21,8 +21,9 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { FloatingWindow } from "@/components/floating-window";
+import { BilingualText } from "@/components/bilingual-text";
 import type { CourseNav, CourseNavLesson } from "@/lib/course-nav";
 
 export function CourseNavigator({ courseSlug, nav, ar }: { courseSlug: string; nav: CourseNav; ar: boolean }) {
@@ -95,7 +96,7 @@ function NavRow({
 }: {
   href: string;
   kind: "video" | "checklist" | "exam";
-  title: string;
+  title: ReactNode;
   meta?: string;
   done: boolean;
   current?: boolean;
@@ -167,7 +168,7 @@ export function CourseContentList({
         return (
           <details key={section.id} className="course-navigator-section" open={isCurrentSection || (locked && sectionIndex === 0)}>
             <summary>
-              <span>{ar ? section.title_ar : section.title_en}</span>
+              <BilingualText en={section.title_en} ar={section.title_ar} />
               <span className="course-navigator-count">
                 {section.completedCount}/{section.lessons.length}
               </span>
@@ -180,7 +181,7 @@ export function CourseContentList({
                     <NavRow
                       href={lessonHref}
                       kind="video"
-                      title={ar ? lesson.title_ar : lesson.title_en}
+                      title={<BilingualText en={lesson.title_en} ar={lesson.title_ar} />}
                       meta={lesson.duration_minutes !== null ? `${lesson.duration_minutes} ${ar ? "د" : "min"}` : undefined}
                       done={lesson.state === "completed"}
                       current={lesson.state === "current"}
@@ -202,7 +203,7 @@ export function CourseContentList({
                       <NavRow
                         href={`${lessonHref}#exam`}
                         kind="exam"
-                        title={ar ? lesson.examTitleAr || "اختبار الدرس" : lesson.examTitleEn || "Lesson test"}
+                        title={<BilingualText en={lesson.examTitleEn || "Lesson test"} ar={lesson.examTitleAr || "اختبار الدرس"} />}
                         done={lesson.examState === "passed"}
                         locked={locked}
                         onNavigate={onNavigate}

@@ -15,6 +15,7 @@
 import { useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { markLessonCompleteAction, toggleChecklistItemAction } from "@/app/dashboard/actions";
+import { BilingualText } from "@/components/bilingual-text";
 
 export type LessonChecklistItem = { id: string; text_ar: string; text_en: string };
 
@@ -82,7 +83,7 @@ export function LessonChecklist({
               >
                 {itemDone ? "✓" : "○"}
               </button>
-              <span>{ar ? item.text_ar || item.text_en : item.text_en || item.text_ar}</span>
+              <span><BilingualText en={item.text_en} ar={item.text_ar} /></span>
             </li>
           );
         })}

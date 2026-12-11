@@ -8,6 +8,7 @@ import { parseVideoUrl } from "@/lib/video";
 import { parseChecklist, isChecklistComplete } from "@/lib/checklist";
 import { buildCourseNav } from "@/lib/course-nav";
 import { CourseNavigator } from "@/components/course-navigator";
+import { BilingualText } from "@/components/bilingual-text";
 import { LessonChecklist, MarkCompleteButton } from "@/components/lesson-interactions";
 
 export const dynamic = "force-dynamic";
@@ -107,13 +108,13 @@ export default async function EnrolledLessonPage({ params }: Props) {
   const ar = user.preferredLanguage !== "en";
   const section = sections.find((item) => item.id === lesson.section_id);
 
-  const content = ar ? lesson.content_ar : lesson.content_en;
-  const summary = ar ? lesson.summary_ar : lesson.summary_en;
-  // Content is sanitized on save (create + update). Sanitize again at render so
-  // rows stored before sanitization can never reach the learner raw. Plain-text
-  // rows (no HTML tags) keep the old paragraph rendering.
-  const sanitizedContent = content ? sanitizeLessonHtml(content) : "";
-  const hasRichContent = /<[a-z][\s\S]*>/i.test(sanitizedContent);
+  // Batch 15: lesson content reads English-first with the Arabic
+  // translation smaller underneath (Ahmed 2026-12-11). Content is
+  // sanitized on save (create + update); sanitize again at render so
+  // rows stored before sanitization can never reach the learner raw.
+  // Plain-text rows (no HTML tags) keep the paragraph rendering.
+  const sanitizedContentEn = lesson.content_en ? sanitizeLessonHtml(lesson.content_en) : "";
+  const sanitizedContentAr = lesson.content_ar ? sanitizeLessonHtml(lesson.content_ar) : "";
 
   // Video: always plays on-site. The source link appears only when the
   // creator allowed it (video_allow_external); otherwise there is no
@@ -145,8 +146,6 @@ export default async function EnrolledLessonPage({ params }: Props) {
       : { score: null, passed: false, pending: true }
     : null;
 
-  const title = ar ? lesson.title_ar : lesson.title_en;
-  const courseTitle = ar ? course.title_ar : course.title_en;
   const resources = (resourceRows ?? []) as CourseResource[];
   const safeResources = resources.map((resource) => {
     let href: string | null = null;
@@ -165,18 +164,25 @@ export default async function EnrolledLessonPage({ params }: Props) {
     <div className="student-lesson-layout">
       <CourseNavigator courseSlug={slug} nav={nav} ar={ar} />
       <div className="student-lesson-shell">
-        <div className="student-lesson-breadcrumbs"><Link href="/dashboard">{ar ? "لوحة الطالب" : "Student dashboard"}</Link><span>›</span><Link href={`/courses/${course.slug}`}>{courseTitle}</Link><span>›</span><span>{title}</span></div>
-        <header className="student-lesson-heading"><span className="student-overline">{section ? (ar ? section.title_ar : section.title_en) : ""}</span><h1>{title}</h1>{summary && <p>{summary}</p>}<div className="student-lesson-meta">{lesson.duration_minutes !== null && <span><IconClock />{lesson.duration_minutes} {ar ? "دقيقة" : "min"}</span>}<span>{nav.currentIndex + 1} / {lessons.length} {ar ? "درس" : "lessons"}</span></div></header>
-        {videoPlayable && <section className="student-lesson-video"><h2>{ar ? "فيديو الدرس" : "Lesson video"}</h2><div className="lesson-video-player">{video.kind === "direct" ? <video src={video.embedUrl!} controls preload="metadata" /> : <iframe src={video.embedUrl!} title={title} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />}</div>{lesson.video_allow_external && video.watchUrl && <p><a href={video.watchUrl} target="_blank" rel="noreferrer">{ar ? "فتح الفيديو في مصدره ↗" : "Open the video at its source ↗"}</a></p>}</section>}
-        <article className="student-lesson-content">{sanitizedContent ? (hasRichContent ? <div dangerouslySetInnerHTML={{ __html: sanitizedContent }} /> : sanitizedContent.split(/\n{2,}/).map((paragraph, i) => <p key={i}>{paragraph}</p>)) : <p className="student-lesson-no-content">{ar ? "لم يضف ناشر الدورة محتوى نصيًا لهذا الدرس بعد." : "The course publisher has not added lesson text yet."}</p>}</article>
-        {safeResources.length > 0 && <section className="student-lesson-resources"><h2>{ar ? "موارد الدرس" : "Lesson resources"}</h2><ul>{safeResources.map((resource) => <li key={resource.id}>{resource.resource_type === "video" && resource.href ? <><video src={resource.href} controls preload="metadata" /><span>{ar ? resource.title_ar : resource.title_en}</span></> : resource.href ? <a href={resource.href} target="_blank" rel="noreferrer">{ar ? resource.title_ar : resource.title_en}<span>{ar ? "فتح المورد ↗" : "Open resource ↗"}</span></a> : <span>{ar ? resource.title_ar : resource.title_en}</span>}</li>)}</ul></section>}
+        <div className="student-lesson-breadcrumbs"><Link href="/dashboard">{ar ? "لوحة الطالب" : "Student dashboard"}</Link><span>›</span><Link href={`/courses/${course.slug}`}><BilingualText en={course.title_en} ar={course.title_ar} layout="inline" /></Link><span>›</span><span><BilingualText en={lesson.title_en} ar={lesson.title_ar} layout="inline" /></span></div>
+        <header className="student-lesson-heading"><span className="student-overline">{section ? <BilingualText en={section.title_en} ar={section.title_ar} layout="inline" /> : ""}</span><h1><BilingualText en={lesson.title_en} ar={lesson.title_ar} /></h1>{(lesson.summary_en || lesson.summary_ar) && <p><BilingualText en={lesson.summary_en} ar={lesson.summary_ar} /></p>}<div className="student-lesson-meta">{lesson.duration_minutes !== null && <span><IconClock />{lesson.duration_minutes} {ar ? "دقيقة" : "min"}</span>}<span>{nav.currentIndex + 1} / {lessons.length} {ar ? "درس" : "lessons"}</span></div></header>
+        {videoPlayable && <section className="student-lesson-video"><h2>{ar ? "فيديو الدرس" : "Lesson video"}</h2><div className="lesson-video-player">{video.kind === "direct" ? <video src={video.embedUrl!} controls preload="metadata" /> : <iframe src={video.embedUrl!} title={lesson.title_en || lesson.title_ar} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />}</div>{lesson.video_allow_external && video.watchUrl && <p><a href={video.watchUrl} target="_blank" rel="noreferrer">{ar ? "فتح الفيديو في مصدره ↗" : "Open the video at its source ↗"}</a></p>}</section>}
+        <article className="student-lesson-content">{sanitizedContentEn || sanitizedContentAr ? <><div dir={sanitizedContentEn ? "ltr" : "rtl"} lang={sanitizedContentEn ? "en" : "ar"}><LessonContentBlock sanitized={sanitizedContentEn || sanitizedContentAr} /></div>{sanitizedContentEn && sanitizedContentAr && <div className="lesson-content-arabic" dir="rtl" lang="ar"><LessonContentBlock sanitized={sanitizedContentAr} /></div>}</> : <p className="student-lesson-no-content">{ar ? "لم يضف ناشر الدورة محتوى نصيًا لهذا الدرس بعد." : "The course publisher has not added lesson text yet."}</p>}</article>
+        {safeResources.length > 0 && <section className="student-lesson-resources"><h2>{ar ? "موارد الدرس" : "Lesson resources"}</h2><ul>{safeResources.map((resource) => <li key={resource.id}>{resource.resource_type === "video" && resource.href ? <><video src={resource.href} controls preload="metadata" /><BilingualText en={resource.title_en} ar={resource.title_ar} layout="inline" /></> : resource.href ? <a href={resource.href} target="_blank" rel="noreferrer"><BilingualText en={resource.title_en} ar={resource.title_ar} layout="inline" /><span>{ar ? "فتح المورد ↗" : "Open resource ↗"}</span></a> : <BilingualText en={resource.title_en} ar={resource.title_ar} layout="inline" />}</li>)}</ul></section>}
         {checklist.length > 0 && <section className="student-lesson-checklist" id="checklist"><h2>{ar ? "قائمة التحقق" : "Checklist"}</h2><LessonChecklist courseSlug={slug} lessonId={lesson.id} lessonSlug={lesson.slug} items={checklist.map((item) => ({ id: item.id, text_ar: item.text_ar, text_en: item.text_en }))} initialDoneIds={[...doneIds]} ar={ar} /></section>}
-        {lessonExam && <section className="student-lesson-exam" id="exam"><h2>{ar ? "اختبار الدرس" : "Lesson test"}</h2><p><strong>{ar ? lessonExam.title_ar : lessonExam.title_en}</strong></p><p>{ar ? `نسبة النجاح: ${lessonExam.pass_percent}%` : `Pass mark: ${lessonExam.pass_percent}%`}{lessonExam.duration_minutes ? (ar ? ` · المدة: ${lessonExam.duration_minutes} دقيقة` : ` · ${lessonExam.duration_minutes} minutes`) : ""}{ar ? ` · المحاولات: ${lessonExam.max_attempts}` : ` · Attempts: ${lessonExam.max_attempts}`}</p>{attemptResult ? <div className="student-exam-result"><p>{attemptResult.pending ? (ar ? "تم تسليم محاولتك — النتيجة بعد التصحيح اليدوي." : "Your attempt was submitted — the result comes after manual grading.") : attemptResult.passed ? (ar ? `أحسنت! نتيجتك ${attemptResult.score}% — ناجح.` : `Well done! You scored ${attemptResult.score}% — passed.`) : (ar ? `نتيجتك ${attemptResult.score}% — لم تحقق درجة النجاح هذه المرة.` : `You scored ${attemptResult.score}% — below the passing grade this time.`)}</p><Link href={`/courses/${slug}/exams/${lessonExam.id}`} className="student-outline-button">{ar ? "عرض تفاصيل النتيجة" : "View result details"}</Link></div> : !checklistDone ? <p className="student-exam-locked">{ar ? "أكمل قائمة التحقق أولًا لفتح الاختبار." : "Complete the checklist first to unlock the test."}</p> : <Link href={`/courses/${slug}/exams/${lessonExam.id}`} className="student-primary-button">{ar ? "ابدأ الاختبار" : "Start the test"}</Link>}</section>}
+        {lessonExam && <section className="student-lesson-exam" id="exam"><h2>{ar ? "اختبار الدرس" : "Lesson test"}</h2><p><strong><BilingualText en={lessonExam.title_en} ar={lessonExam.title_ar} /></strong></p><p>{ar ? `نسبة النجاح: ${lessonExam.pass_percent}%` : `Pass mark: ${lessonExam.pass_percent}%`}{lessonExam.duration_minutes ? (ar ? ` · المدة: ${lessonExam.duration_minutes} دقيقة` : ` · ${lessonExam.duration_minutes} minutes`) : ""}{ar ? ` · المحاولات: ${lessonExam.max_attempts}` : ` · Attempts: ${lessonExam.max_attempts}`}</p>{attemptResult ? <div className="student-exam-result"><p>{attemptResult.pending ? (ar ? "تم تسليم محاولتك — النتيجة بعد التصحيح اليدوي." : "Your attempt was submitted — the result comes after manual grading.") : attemptResult.passed ? (ar ? `أحسنت! نتيجتك ${attemptResult.score}% — ناجح.` : `Well done! You scored ${attemptResult.score}% — passed.`) : (ar ? `نتيجتك ${attemptResult.score}% — لم تحقق درجة النجاح هذه المرة.` : `You scored ${attemptResult.score}% — below the passing grade this time.`)}</p><Link href={`/courses/${slug}/exams/${lessonExam.id}`} className="student-outline-button">{ar ? "عرض تفاصيل النتيجة" : "View result details"}</Link></div> : !checklistDone ? <p className="student-exam-locked">{ar ? "أكمل قائمة التحقق أولًا لفتح الاختبار." : "Complete the checklist first to unlock the test."}</p> : <Link href={`/courses/${slug}/exams/${lessonExam.id}`} className="student-primary-button">{ar ? "ابدأ الاختبار" : "Start the test"}</Link>}</section>}
         <footer className="student-lesson-footer"><div className="student-lesson-pager">{nav.previousSlug ? <Link prefetch href={`/courses/${slug}/lessons/${nav.previousSlug}`} className="student-outline-button">{ar ? "الدرس السابق" : "Previous lesson"}</Link> : <span />}{nav.nextSlug && <Link prefetch href={`/courses/${slug}/lessons/${nav.nextSlug}`} className="student-outline-button">{ar ? "الدرس التالي" : "Next lesson"}</Link>}</div><div className="student-lesson-completion">{completed ? <span className="student-lesson-completed"><IconCheck />{ar ? "أكملت هذا الدرس" : "Lesson completed"}</span> : checklist.length > 0 && !checklistDone ? <span className="student-lesson-locked-note">{ar ? "أكمل قائمة التحقق لإتمام الدرس." : "Complete the checklist to finish the lesson."}</span> : <MarkCompleteButton courseSlug={slug} lessonId={lesson.id} lessonSlug={lesson.slug} ar={ar} />}</div></footer>
         <Link href="/dashboard" className="student-lesson-back">{ar ? "العودة إلى دوراتي" : "Back to my courses"}</Link>
       </div>
     </div>
   </div>;
+}
+
+function LessonContentBlock({ sanitized }: { sanitized: string }) {
+  if (/<[a-z][\s\S]*>/i.test(sanitized)) {
+    return <div dangerouslySetInnerHTML={{ __html: sanitized }} />;
+  }
+  return <>{sanitized.split(/\n{2,}/).map((paragraph, i) => <p key={i}>{paragraph}</p>)}</>;
 }
 
 function IconClock() { return <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>; }
