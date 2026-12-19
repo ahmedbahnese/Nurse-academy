@@ -3,6 +3,10 @@ const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   typedRoutes: false,
+  async redirects() {
+    // People type /register; the real route is /signup.
+    return [{ source: "/register", destination: "/signup", permanent: false }];
+  },
   // ESLint runs during builds (lint fixes landed 2026-11-30, so the
   // `ignoreDuringBuilds` flag was removed): the build fails on new
   // violations again. Lint is also enforced via `pnpm lint`.

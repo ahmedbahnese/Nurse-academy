@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { breadcrumbSchema, JsonLd } from "@/components/json-ld";
@@ -11,7 +12,9 @@ import type { ManagedCourse } from "@/lib/supabase/types";
 type PageProps = { params: Promise<{ slug: string }>; searchParams: Promise<{ enroll?: string }> };
 export const dynamic = "force-dynamic";
 
-async function getPublishedCourse(slug: string) {
+// Batch 16: generateMetadata and the page both need the course row —
+// cache() dedupes them into one query per request.
+const getPublishedCourse = cache(async (slug: string) => {
   const supabase = await createClient();
   const { data } = await supabase
     .from("courses")
@@ -20,7 +23,7 @@ async function getPublishedCourse(slug: string) {
     .eq("status", "published")
     .maybeSingle();
   return data as ManagedCourse | null;
-}
+});
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
@@ -56,7 +59,17 @@ export default async function CoursePage({ params, searchParams }: PageProps) {
   if (!managed) notFound();
   {
     const supabase = await createClient();
-    const user = await getCurrentUser();
+    // Batch 16: the session check and the sections query are
+    // independent — run them together, one round-trip instead of two.
+    const [user, { data: sectionRows }] = await Promise.all([
+      getCurrentUser(),
+      supabase
+        .from("course_sections")
+        .select("id,title_ar,title_en,position")
+        .eq("course_id", managed.id)
+        .order("position", { ascending: true })
+        .limit(500)
+    ]);
     const isStudent = Boolean(user?.roles.includes("student"));
     const studentId = isStudent && user ? user.id : null;
     // Public content — the same list every visitor sees, BEFORE enrollment:
@@ -67,12 +80,6 @@ export default async function CoursePage({ params, searchParams }: PageProps) {
     // the correctly ordered first lesson (sections by position, then
     // lessons by position — the old query ordered lessons by position
     // alone and could pick a later section's lesson first).
-    const { data: sectionRows } = await supabase
-      .from("course_sections")
-      .select("id,title_ar,title_en,position")
-      .eq("course_id", managed.id)
-      .order("position", { ascending: true })
-      .limit(500);
     const sectionIds = (sectionRows ?? []).map((section) => section.id);
     const [{ data: lessonRows }, { data: examRows }, { data: enrollment }] = await Promise.all([
       sectionIds.length

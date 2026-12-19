@@ -1602,3 +1602,35 @@ button.student-stat-card:hover, button.student-stat-card:focus-visible { transfo
 .lesson-content-arabic { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--line); font-size: .85em; color: var(--muted); }
 .student-lesson-content [dir="ltr"] { text-align: left; }
 .exam-question-card legend .bilingual-text { display: inline-grid; vertical-align: top; }
+
+/* --- Batch 16: video resume chip + checklist floating window ------- */
+.lesson-video-wrap { position: relative; }
+.lesson-video-wrap video { display: block; width: 100%; }
+.lesson-video-player .lesson-video-wrap { position: absolute; inset: 0; }
+.lesson-video-player .lesson-video-wrap video { position: absolute; inset: 0; height: 100%; }
+.student-lesson-resources .lesson-video-wrap video { max-width: 640px; border-radius: 12px; background: #0f0f1a; }
+.lesson-video-resume { position: absolute; inset-inline-start: 10px; bottom: 46px; z-index: 3; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 999px; background: rgba(24, 20, 48, .82); color: #fff; font-size: 12px; font-weight: 700; backdrop-filter: blur(4px); }
+.lesson-video-resume button { border: 0; border-radius: 999px; padding: 3px 10px; background: rgba(255, 255, 255, .16); color: #fff; font: inherit; font-size: 12px; cursor: pointer; }
+.lesson-video-resume button:hover { background: rgba(255, 255, 255, .28); }
+.resource-open-button { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; width: 100%; padding: 0; border: 0; background: none; color: #6255cf; font: inherit; text-align: start; cursor: pointer; }
+.resource-open-button span { color: #8e89a1; font-size: 9px; }
+:root[data-theme="dark"] .resource-open-button { color: #b9a5ec; }
+.resource-lightbox-backdrop { position: fixed; z-index: 220; inset: 0; display: grid; place-items: center; padding: 16px; background: rgba(38, 34, 66, .45); backdrop-filter: blur(4px); }
+.resource-lightbox { display: flex; flex-direction: column; width: min(920px, 100%); max-height: min(92vh, 100%); overflow: hidden; border-radius: 18px; background: var(--surface, #fff); color: var(--ink, #302a3b); box-shadow: 0 24px 60px rgba(30, 24, 70, .35); }
+.resource-lightbox-header { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.resource-lightbox-header strong { flex: 1; min-width: 0; font-size: 14px; }
+.resource-lightbox-counter { color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.resource-lightbox-close { border: 0; width: 34px; height: 34px; border-radius: 50%; background: var(--pastel-lavender); color: inherit; font-size: 20px; line-height: 1; cursor: pointer; }
+.resource-lightbox-body { overflow: auto; display: grid; place-items: center; padding: 12px; background: var(--canvas, #f6f2fa); }
+.resource-lightbox-body img { max-width: 100%; max-height: calc(92vh - 150px); border-radius: 10px; cursor: zoom-in; }
+.resource-lightbox-body.is-zoomed { place-items: start; }
+.resource-lightbox-body.is-zoomed img { max-width: none; max-height: none; cursor: zoom-out; }
+.resource-lightbox-body iframe { width: 100%; height: calc(92vh - 150px); border: 0; border-radius: 10px; background: #fff; }
+.resource-lightbox-footer { display: flex; justify-content: space-between; gap: 10px; padding: 10px 16px; border-top: 1px solid var(--line); }
+.resource-lightbox-footer button { border: 1px solid var(--line); border-radius: 999px; padding: 7px 16px; background: var(--pastel-lavender); color: inherit; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+@media (max-width: 640px) {
+  .resource-lightbox-backdrop { padding: 0; align-items: end; }
+  .resource-lightbox { width: 100%; max-height: 94vh; border-radius: 20px 20px 0 0; }
+  .resource-lightbox-body img { max-height: calc(94vh - 150px); }
+  .resource-lightbox-body iframe { height: calc(94vh - 150px); }
+}
