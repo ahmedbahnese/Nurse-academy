@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { requireAdminAccount } from "@/lib/auth";
-import { parsePreviewRole, previewTargetPath, PREVIEW_COOKIE, PREVIEW_LABEL_COOKIE, PREVIEW_COOKIE_MAX_AGE_SECONDS } from "@/lib/role-preview";
+import { parsePreviewRole, previewRoleLabel } from "@/lib/role-preview";
 import { createSeoMetadata } from "@/lib/seo";
+import { StartPreviewForm } from "./start-preview-form";
 
 export const metadata: Metadata = createSeoMetadata({
   title: "فتح المنصة بدور",
@@ -15,28 +15,29 @@ export const metadata: Metadata = createSeoMetadata({
 export const dynamic = "force-dynamic";
 
 /**
- * Real "view as role" (Batch 11) — this page used to render a mock
- * dashboard with hardcoded module names and no data. Now it does the
- * real thing: it sets the admin's preview cookie (admin-only, 8 hours)
- * and redirects to that role's ACTUAL dashboard, where every page,
- * guard and action enforces the narrowed role (see lib/auth.ts).
- * The account stays the admin's own account — no impersonation.
+ * Real "view as role" (Batch 11) — clicking a role opens that role's
+ * ACTUAL dashboard with REAL data: a preview cookie (admin-only,
+ * 8 hours) narrows the admin's effective roles, so every page, guard
+ * and action enforces the narrowed role (see lib/auth.ts). The account
+ * stays the admin's own account — no impersonation.
+ *
+ * Batch 18: this page used to set the cookies itself during render,
+ * which Next.js forbids and crashed the page. It now renders an
+ * auto-submitting form; the Server Action sets the cookies and
+ * redirects (see ../actions.ts). Same URL as before.
  */
 export default async function RolePreviewPage({ params }: { params: Promise<{ role: string }> }) {
   await requireAdminAccount();
   const { role } = await params;
   const previewRole = parsePreviewRole(role);
   if (!previewRole) notFound();
-  const store = await cookies();
-  const cookieOptions = {
-    sameSite: "lax" as const,
-    path: "/",
-    maxAge: PREVIEW_COOKIE_MAX_AGE_SECONDS,
-    secure: process.env.NODE_ENV === "production",
-  };
-  store.set(PREVIEW_COOKIE, previewRole, { ...cookieOptions, httpOnly: true });
-  // Display-only mirror for the client-side banner (see lib/role-preview.ts):
-  // same role, same expiry — the banner reads this one, enforcement reads the httpOnly one.
-  store.set(PREVIEW_LABEL_COOKIE, previewRole, { ...cookieOptions, httpOnly: false });
-  redirect(previewTargetPath(previewRole));
+  return (
+    <section className="section section-tight">
+      <div className="container">
+        <div className="detail-card">
+          <StartPreviewForm role={previewRole} label={previewRoleLabel(previewRole, "ar")} />
+        </div>
+      </div>
+    </section>
+  );
 }

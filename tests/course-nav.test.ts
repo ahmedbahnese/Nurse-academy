@@ -76,4 +76,32 @@ describe("buildCourseNav", () => {
     expect(three.checklistState).toBe("none");
     expect(three.examState).toBe("none");
   });
+
+  it("counts partial checklist progress in the course percent (Batch 18)", () => {
+    // 3 lessons: one completed (=1), one 9/27 ticked (=1/3), one untouched.
+    const nav = buildCourseNav(sections, lessons, new Set(["l3"]), null, {
+      checklist: new Map([
+        ["l1", { total: 27, done: 9 }],
+        ["l2", { total: 10, done: 0 }]
+      ])
+    });
+    const flat = nav.sections.flatMap((s) => s.lessons);
+    expect(flat.find((l) => l.id === "l3")?.progressFraction).toBe(1);
+    expect(flat.find((l) => l.id === "l1")?.progressFraction).toBeCloseTo(1 / 3);
+    expect(flat.find((l) => l.id === "l2")?.progressFraction).toBe(0);
+    // (1 + 1/3 + 0) / 3 = 44.4% → 44
+    expect(nav.progressPercent).toBe(44);
+  });
+
+  it("percent is 0 with no lessons and 100 when all completed", () => {
+    expect(buildCourseNav([], [], [], null).progressPercent).toBe(0);
+    const done = buildCourseNav(sections, lessons, new Set(["l1", "l2", "l3"]), "lesson-one");
+    expect(done.progressPercent).toBe(100);
+  });
+
+  it("a lesson without a checklist contributes 0 until completed", () => {
+    const nav = buildCourseNav(sections, lessons, [], null);
+    expect(nav.progressPercent).toBe(0);
+    expect(nav.sections.flatMap((s) => s.lessons).every((l) => l.progressFraction === 0)).toBe(true);
+  });
 });

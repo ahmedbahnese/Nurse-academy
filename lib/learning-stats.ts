@@ -80,14 +80,24 @@ export type OverallProgress = {
   upcoming: number;
 };
 
-/** Overall progress across enrolled courses from lesson states. */
-export function overallProgress(lessons: { completed: boolean; started: boolean }[]): OverallProgress {
+/**
+ * Overall progress across enrolled courses from lesson states.
+ * Batch 18: each lesson may carry a real progress fraction (completed
+ * = 1, otherwise its ticked checklist share); the percent averages the
+ * fractions so partial checklist work counts. Without a fraction a
+ * lesson counts 1 when completed, else 0 (previous behaviour).
+ */
+export function overallProgress(lessons: { completed: boolean; started: boolean; fraction?: number }[]): OverallProgress {
   const total = lessons.length;
   const completed = lessons.filter((lesson) => lesson.completed).length;
   const inProgress = lessons.filter((lesson) => !lesson.completed && lesson.started).length;
   const upcoming = total - completed - inProgress;
+  const fractionSum = lessons.reduce(
+    (sum, lesson) => sum + Math.min(1, Math.max(0, lesson.fraction ?? (lesson.completed ? 1 : 0))),
+    0
+  );
   return {
-    percent: total === 0 ? 0 : Math.round((completed / total) * 100),
+    percent: total === 0 ? 0 : Math.round((fractionSum / total) * 100),
     completed,
     total,
     inProgress,

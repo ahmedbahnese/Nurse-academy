@@ -1647,3 +1647,14 @@ button.student-stat-card:hover, button.student-stat-card:focus-visible { transfo
   .install-app-button span { display: none; }
   .install-app-button { padding: 8px 10px; }
 }
+
+/* Batch 18 — real progress percent, locked-row notice, academy line */
+.course-navigator-progress { display: grid; gap: 8px; }
+.course-navigator-progress-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.course-navigator-progress-bar { height: 8px; border-radius: 999px; background: var(--soft-lavender); overflow: hidden; }
+.course-navigator-progress-bar span { display: block; height: 100%; border-radius: 999px; background: var(--primary-lavender); transition: width 0.3s ease; }
+.course-navigator-locked-notice { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--primary-lavender); border-radius: 12px; background: var(--pastel-lavender); color: var(--deep-purple); font-size: 12px; font-weight: 750; line-height: 1.7; }
+.course-navigator-locked-notice-close { flex: none; border: 0; background: transparent; color: var(--deep-purple); font-size: 16px; line-height: 1; cursor: pointer; padding: 2px 6px; }
+.course-academy-line { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; padding: 10px 14px; border: 1px solid var(--soft-lavender); border-radius: 14px; background: var(--pastel-lavender); color: var(--deep-purple); font-size: 13px; font-weight: 700; }
+.course-academy-line a { color: var(--deep-purple); font-weight: 850; text-decoration: none; }
+.course-academy-line a:hover { text-decoration: underline; }

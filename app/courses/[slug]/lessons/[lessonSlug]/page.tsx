@@ -14,7 +14,53 @@ import { LessonVideo } from "@/components/lesson-video";
 import { ResourceGallery, type GalleryResource } from "@/components/resource-gallery";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "درس الدورة | Nurse Academy", robots: { index: false, follow: false } };
+
+/**
+ * Batch 18: real lesson title in the browser tab (was the generic,
+ * duplicated «درس الدورة | Nurse Academy | Nurse Academy»). Lesson and
+ * course titles are already public on the course page; the page itself
+ * stays noindex/nofollow and enrollment-gated. Any lookup failure
+ * falls back to the generic title — metadata must never break the page.
+ */
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const fallback: Metadata = { title: "درس الدورة | Nurse Academy", robots: { index: false, follow: false } };
+  try {
+    const { slug, lessonSlug } = await params;
+    const supabase = await createClient();
+    const { data: course } = await supabase
+      .from("courses")
+      .select("id,title_ar,title_en")
+      .eq("slug", slug)
+      .eq("status", "published")
+      .maybeSingle();
+    if (!course) return fallback;
+    const { data: sectionRows } = await supabase
+      .from("course_sections")
+      .select("id")
+      .eq("course_id", course.id)
+      .limit(500);
+    const sectionIds = (sectionRows ?? []).map((section) => section.id);
+    if (!sectionIds.length) return fallback;
+    const { data: lesson } = await supabase
+      .from("course_lessons")
+      .select("title_ar,title_en")
+      .in("section_id", sectionIds)
+      .eq("slug", lessonSlug)
+      .eq("status", "published")
+      .limit(1)
+      .maybeSingle();
+    if (!lesson) return fallback;
+    const lessonTitle = lesson.title_en || lesson.title_ar;
+    const courseTitle = course.title_en || course.title_ar;
+    if (!lessonTitle) return fallback;
+    return {
+      title: courseTitle ? `${lessonTitle} | ${courseTitle} | Nurse Academy` : `${lessonTitle} | Nurse Academy`,
+      robots: { index: false, follow: false }
+    };
+  } catch {
+    return fallback;
+  }
+}
 
 type Props = { params: Promise<{ slug: string; lessonSlug: string }> };
 type CourseSection = { id: string; position: number; title_ar: string; title_en: string };
@@ -184,7 +230,7 @@ export default async function EnrolledLessonPage({ params }: Props) {
         <article className="student-lesson-content">{sanitizedContentEn || sanitizedContentAr ? <><div dir={sanitizedContentEn ? "ltr" : "rtl"} lang={sanitizedContentEn ? "en" : "ar"}><LessonContentBlock sanitized={sanitizedContentEn || sanitizedContentAr} /></div>{sanitizedContentEn && sanitizedContentAr && <div className="lesson-content-arabic" dir="rtl" lang="ar"><LessonContentBlock sanitized={sanitizedContentAr} /></div>}</> : <p className="student-lesson-no-content">{ar ? "لم يضف ناشر الدورة محتوى نصيًا لهذا الدرس بعد." : "The course publisher has not added lesson text yet."}</p>}</article>
         {safeResources.length > 0 && <section className="student-lesson-resources"><h2>{ar ? "موارد الدرس" : "Lesson resources"}</h2>{videoResources.length > 0 && <ul>{videoResources.map((resource) => <li key={resource.id}><LessonVideo src={resource.href!} storageKey={`resource:${resource.id}`} ar={ar} /><BilingualText en={resource.title_en} ar={resource.title_ar} layout="inline" /></li>)}</ul>}{galleryResources.length > 0 && <ResourceGallery items={galleryResources} ar={ar} />}</section>}
         {checklist.length > 0 && <section className="student-lesson-checklist" id="checklist"><h2>{ar ? "قائمة التحقق" : "Checklist"}</h2><LessonChecklist courseSlug={slug} lessonId={lesson.id} lessonSlug={lesson.slug} items={checklist.map((item) => ({ id: item.id, text_ar: item.text_ar, text_en: item.text_en }))} initialDoneIds={[...doneIds]} ar={ar} /></section>}
-        {lessonExam && <section className="student-lesson-exam" id="exam"><h2>{ar ? "اختبار الدرس" : "Lesson test"}</h2><p><strong><BilingualText en={lessonExam.title_en} ar={lessonExam.title_ar} /></strong></p><p>{ar ? `نسبة النجاح: ${lessonExam.pass_percent}%` : `Pass mark: ${lessonExam.pass_percent}%`}{lessonExam.duration_minutes ? (ar ? ` · المدة: ${lessonExam.duration_minutes} دقيقة` : ` · ${lessonExam.duration_minutes} minutes`) : ""}{ar ? ` · المحاولات: ${lessonExam.max_attempts}` : ` · Attempts: ${lessonExam.max_attempts}`}</p>{attemptResult ? <div className="student-exam-result"><p>{attemptResult.pending ? (ar ? "تم تسليم محاولتك — النتيجة بعد التصحيح اليدوي." : "Your attempt was submitted — the result comes after manual grading.") : attemptResult.passed ? (ar ? `أحسنت! نتيجتك ${attemptResult.score}% — ناجح.` : `Well done! You scored ${attemptResult.score}% — passed.`) : (ar ? `نتيجتك ${attemptResult.score}% — لم تحقق درجة النجاح هذه المرة.` : `You scored ${attemptResult.score}% — below the passing grade this time.`)}</p><Link href={`/courses/${slug}/exams/${lessonExam.id}`} className="student-outline-button">{ar ? "عرض تفاصيل النتيجة" : "View result details"}</Link></div> : !checklistDone ? <p className="student-exam-locked">{ar ? "أكمل قائمة التحقق أولًا لفتح الاختبار." : "Complete the checklist first to unlock the test."}</p> : <Link href={`/courses/${slug}/exams/${lessonExam.id}`} className="student-primary-button">{ar ? "ابدأ الاختبار" : "Start the test"}</Link>}</section>}
+        {lessonExam && <section className="student-lesson-exam" id="exam"><h2>{ar ? "اختبار الدرس" : "Lesson test"}</h2><p><strong><BilingualText en={lessonExam.title_en} ar={lessonExam.title_ar} /></strong></p><p>{ar ? `درجة النجاح: ${lessonExam.pass_percent}٪ من الدرجة` : `Pass mark: ${lessonExam.pass_percent}% of the score`}{lessonExam.duration_minutes ? (ar ? ` · المدة: ${lessonExam.duration_minutes} دقيقة` : ` · ${lessonExam.duration_minutes} minutes`) : ""}{ar ? ` · المحاولات: ${lessonExam.max_attempts}` : ` · Attempts: ${lessonExam.max_attempts}`}</p>{attemptResult ? <div className="student-exam-result"><p>{attemptResult.pending ? (ar ? "تم تسليم محاولتك — النتيجة بعد التصحيح اليدوي." : "Your attempt was submitted — the result comes after manual grading.") : attemptResult.passed ? (ar ? `أحسنت! نتيجتك ${attemptResult.score}% — ناجح.` : `Well done! You scored ${attemptResult.score}% — passed.`) : (ar ? `نتيجتك ${attemptResult.score}% — لم تحقق درجة النجاح هذه المرة.` : `You scored ${attemptResult.score}% — below the passing grade this time.`)}</p><Link href={`/courses/${slug}/exams/${lessonExam.id}`} className="student-outline-button">{ar ? "عرض تفاصيل النتيجة" : "View result details"}</Link></div> : !checklistDone ? <p className="student-exam-locked">{ar ? "أكمل قائمة التحقق أولًا لفتح الاختبار." : "Complete the checklist first to unlock the test."}</p> : <Link href={`/courses/${slug}/exams/${lessonExam.id}`} className="student-primary-button">{ar ? "ابدأ الاختبار" : "Start the test"}</Link>}</section>}
         <footer className="student-lesson-footer"><div className="student-lesson-pager">{nav.previousSlug ? <Link prefetch href={`/courses/${slug}/lessons/${nav.previousSlug}`} className="student-outline-button">{ar ? "الدرس السابق" : "Previous lesson"}</Link> : <span />}{nav.nextSlug && <Link prefetch href={`/courses/${slug}/lessons/${nav.nextSlug}`} className="student-outline-button">{ar ? "الدرس التالي" : "Next lesson"}</Link>}</div><div className="student-lesson-completion">{completed ? <span className="student-lesson-completed"><IconCheck />{ar ? "أكملت هذا الدرس" : "Lesson completed"}</span> : checklist.length > 0 && !checklistDone ? <span className="student-lesson-locked-note">{ar ? "أكمل قائمة التحقق لإتمام الدرس." : "Complete the checklist to finish the lesson."}</span> : <MarkCompleteButton courseSlug={slug} lessonId={lesson.id} lessonSlug={lesson.slug} ar={ar} />}</div></footer>
         <Link href="/dashboard" className="student-lesson-back">{ar ? "العودة إلى دوراتي" : "Back to my courses"}</Link>
       </div>

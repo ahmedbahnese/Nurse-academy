@@ -21,7 +21,7 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { FloatingWindow } from "@/components/floating-window";
 import { BilingualText } from "@/components/bilingual-text";
 import type { CourseNav, CourseNavLesson } from "@/lib/course-nav";
@@ -92,6 +92,7 @@ function NavRow({
   done,
   current,
   locked,
+  examLocked,
   onNavigate
 }: {
   href: string;
@@ -104,6 +105,10 @@ function NavRow({
       (#enroll) and show a lock instead of a ✓ — the content is visible
       before enrollment, but the lesson itself only opens after enrolling. */
   locked?: boolean;
+  /** Exam row whose checklist is not finished yet (Batch 18): the row
+      still links to the lesson's exam section, but shows a lock and the
+      remaining checklist count so it does not look openable. */
+  examLocked?: boolean;
   onNavigate?: () => void;
 }) {
   return (
@@ -112,7 +117,7 @@ function NavRow({
         <TypeIcon kind={kind} />
         <span className="course-navigator-title">{title}</span>
         {meta && <span className="course-navigator-duration">{meta}</span>}
-        {locked ? (
+        {locked || examLocked ? (
           <span className="course-navigator-lock" aria-label="🔒">
             <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
               <rect x="5" y="11" width="14" height="9" rx="2" />
@@ -153,15 +158,58 @@ export function CourseContentList({
   showProgress?: boolean;
   onNavigate?: () => void;
 }) {
+  // Batch 18: clicking a locked row used to scroll silently to #enroll,
+  // which read as "the lesson does not open". Say why, briefly, while
+  // the link still takes the visitor to the enroll card.
+  const [showLockedNotice, setShowLockedNotice] = useState(false);
+  useEffect(() => {
+    if (!showLockedNotice) return;
+    const timer = setTimeout(() => setShowLockedNotice(false), 6000);
+    return () => clearTimeout(timer);
+  }, [showLockedNotice]);
+  const handleNavigate = () => {
+    if (locked) setShowLockedNotice(true);
+    onNavigate?.();
+  };
   return (
     <div className="course-navigator-list">
       {showProgress && !locked && (
         <div className="course-navigator-progress">
-          <strong>{ar ? "تقدّمك في الدورة" : "Your progress"}</strong>
-          <span>
-            {nav.completedTotal} / {nav.totalLessons} {ar ? "درس" : "lessons"}
-          </span>
+          <div className="course-navigator-progress-row">
+            <strong>
+              {ar ? "تقدّمك في الدورة" : "Your progress"}: {nav.progressPercent}
+              {ar ? "٪" : "%"}
+            </strong>
+            <span>
+              {nav.completedTotal} / {nav.totalLessons} {ar ? "درس" : "lessons"}
+            </span>
+          </div>
+          <div
+            className="course-navigator-progress-bar"
+            role="progressbar"
+            aria-valuenow={nav.progressPercent}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label={ar ? "تقدّمك في الدورة" : "Your progress"}
+          >
+            <span style={{ width: `${nav.progressPercent}%` }} />
+          </div>
         </div>
+      )}
+      {locked && showLockedNotice && (
+        <p className="course-navigator-locked-notice" role="status">
+          {ar
+            ? "سجّل في الدورة الأول لفتح الدرس والامتحان"
+            : "Enroll in the course first to open lessons and exams"}
+          <button
+            type="button"
+            className="course-navigator-locked-notice-close"
+            onClick={() => setShowLockedNotice(false)}
+            aria-label={ar ? "إغلاق" : "Close"}
+          >
+            ×
+          </button>
+        </p>
       )}
       {nav.sections.map((section, sectionIndex) => {
         const isCurrentSection = section.lessons.some((lesson) => lesson.state === "current");
@@ -186,7 +234,7 @@ export function CourseContentList({
                       done={lesson.state === "completed"}
                       current={lesson.state === "current"}
                       locked={locked}
-                      onNavigate={onNavigate}
+                      onNavigate={handleNavigate}
                     />
                     {lesson.checklistState !== "none" && (
                       <NavRow
@@ -196,7 +244,7 @@ export function CourseContentList({
                         meta={`${lesson.checklistDone}/${lesson.checklistTotal}`}
                         done={lesson.checklistState === "completed"}
                         locked={locked}
-                        onNavigate={onNavigate}
+                        onNavigate={handleNavigate}
                       />
                     )}
                     {lesson.examState !== "none" && (
@@ -204,9 +252,17 @@ export function CourseContentList({
                         href={`${lessonHref}#exam`}
                         kind="exam"
                         title={<BilingualText en={lesson.examTitleEn || "Lesson test"} ar={lesson.examTitleAr || "اختبار الدرس"} />}
+                        meta={
+                          !locked && lesson.examState !== "passed" && lesson.checklistState === "todo"
+                            ? ar
+                              ? `أكمل القائمة ${lesson.checklistDone}/${lesson.checklistTotal}`
+                              : `Finish checklist ${lesson.checklistDone}/${lesson.checklistTotal}`
+                            : undefined
+                        }
                         done={lesson.examState === "passed"}
                         locked={locked}
-                        onNavigate={onNavigate}
+                        examLocked={!locked && lesson.examState !== "passed" && lesson.checklistState === "todo"}
+                        onNavigate={handleNavigate}
                       />
                     )}
                   </Fragment>

@@ -38,6 +38,14 @@ export type CourseNavLesson = CourseNavLessonInput & {
   examState: "passed" | "todo" | "none";
   examTitleAr: string;
   examTitleEn: string;
+  /**
+   * Real progress fraction 0..1 (Batch 18): a completed lesson counts 1;
+   * an unfinished lesson counts its ticked checklist share
+   * (checklistDone/checklistTotal) when it has a checklist, else 0.
+   * This is what makes partial work (e.g. 9/27 items) move the course
+   * percentage instead of looking stuck at the completed-lesson count.
+   */
+  progressFraction: number;
 };
 
 export type CourseNavExtras = {
@@ -56,6 +64,12 @@ export type CourseNav = {
   sections: CourseNavSection[];
   totalLessons: number;
   completedTotal: number;
+  /**
+   * Course progress percent 0..100 (Batch 18): the average of every
+   * lesson's progressFraction, so ticked checklist items count even
+   * before the lesson is marked complete. 0 when there are no lessons.
+   */
+  progressPercent: number;
   currentIndex: number; // -1 when the current slug matches no lesson
   previousSlug: string | null;
   nextSlug: string | null;
@@ -82,15 +96,17 @@ export function buildCourseNav(
     const checklistTotal = checklist?.total ?? 0;
     const checklistDone = Math.min(checklist?.done ?? 0, checklistTotal);
     const exam = extras.exams?.get(lesson.id);
+    const isCompleted = completed.has(lesson.id);
     return {
       ...lesson,
-      state: lesson.slug === currentSlug ? "current" : completed.has(lesson.id) ? "completed" : "todo",
+      state: lesson.slug === currentSlug ? "current" : isCompleted ? "completed" : "todo",
       checklistTotal,
       checklistDone,
       checklistState: checklistTotal === 0 ? "none" : checklistDone >= checklistTotal ? "completed" : "todo",
       examState: !exam ? "none" : exam.passed ? "passed" : "todo",
       examTitleAr: exam?.title_ar ?? "",
-      examTitleEn: exam?.title_en ?? ""
+      examTitleEn: exam?.title_en ?? "",
+      progressFraction: isCompleted ? 1 : checklistTotal > 0 ? checklistDone / checklistTotal : 0
     };
   });
 
@@ -108,6 +124,10 @@ export function buildCourseNav(
     sections: sectionsOut,
     totalLessons: flat.length,
     completedTotal: flat.filter((lesson) => lesson.state === "completed").length,
+    progressPercent:
+      flat.length === 0
+        ? 0
+        : Math.round((flat.reduce((sum, lesson) => sum + lesson.progressFraction, 0) / flat.length) * 100),
     currentIndex,
     previousSlug: currentIndex > 0 ? flat[currentIndex - 1].slug : null,
     nextSlug: currentIndex >= 0 && currentIndex < flat.length - 1 ? flat[currentIndex + 1].slug : null

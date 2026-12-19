@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { addDays, dayStreak, overallProgress, weeklyActivity, type OverallProgress } from "@/lib/learning-stats";
 import { createClient } from "@/lib/supabase/server";
+import { parseChecklist } from "@/lib/checklist";
 import type { ManagedCourse } from "@/lib/supabase/types";
 import { StudentDashboard } from "@/components/student-dashboard";
 import { InstructorDashboard, type InstructorDashboardCourse } from "@/components/instructor-dashboard";
@@ -21,7 +22,7 @@ export const dynamic = "force-dynamic";
 type Enrollment = { id: string; course_id: string; status: "active" | "completed"; enrolled_at: string; completed_at: string | null };
 type Course = Pick<ManagedCourse, "id" | "title_ar" | "title_en" | "description_ar" | "description_en" | "slug" | "status">;
 type Section = { id: string; course_id: string; position: number };
-type Lesson = { id: string; section_id: string; slug: string; position: number; status: string };
+type Lesson = { id: string; section_id: string; slug: string; position: number; status: string; checklist: unknown };
 type Progress = { lesson_id: string; progress_percent: number | string; completed_at: string | null; last_viewed_at: string };
 type Resource = { id: string; lesson_id: string };
 
@@ -127,23 +128,31 @@ async function loadStudentDashboard(userId: string) {
   let lessons: Lesson[] = [];
   let progressRows: Progress[] = [];
   let resources: Resource[] = [];
+  let checklistDoneByLesson = new Map<string, number>();
   let detailError = false;
 
   if (sectionIds.length) {
-    const { data, error } = await supabase.from("course_lessons").select("id,section_id,slug,position,status").in("section_id", sectionIds).eq("status", "published").order("position", { ascending: true }).limit(2000);
+    const { data, error } = await supabase.from("course_lessons").select("id,section_id,slug,position,status,checklist").in("section_id", sectionIds).eq("status", "published").order("position", { ascending: true }).limit(2000);
     lessons = (data ?? []) as Lesson[];
     lessons.sort((a, b) => (sectionPosition.get(a.section_id) ?? 0) - (sectionPosition.get(b.section_id) ?? 0) || a.position - b.position);
     detailError ||= Boolean(error);
   }
   const lessonIds = lessons.map((lesson) => lesson.id);
   if (lessonIds.length) {
-    const [{ data: progressData, error: progressError }, { data: resourceData, error: resourceError }] = await Promise.all([
+    const [{ data: progressData, error: progressError }, { data: resourceData, error: resourceError }, { data: checklistData, error: checklistError }] = await Promise.all([
       supabase.from("learning_progress").select("lesson_id,progress_percent,completed_at,last_viewed_at").eq("student_id", userId).in("lesson_id", lessonIds).order("last_viewed_at", { ascending: false }).limit(5000),
-      supabase.from("lesson_resources").select("id,lesson_id").in("lesson_id", lessonIds).limit(5000)
+      supabase.from("lesson_resources").select("id,lesson_id").in("lesson_id", lessonIds).limit(5000),
+      // Batch 18: ticked checklist items per lesson, so partial progress
+      // (e.g. 9/27) moves the course percentage instead of looking stuck.
+      supabase.from("lesson_checklist_progress").select("lesson_id,item_id").eq("student_id", userId).in("lesson_id", lessonIds).eq("done", true).limit(5000)
     ]);
     progressRows = (progressData ?? []) as Progress[];
     resources = (resourceData ?? []) as Resource[];
-    detailError ||= Boolean(progressError || resourceError);
+    checklistDoneByLesson = new Map<string, number>();
+    for (const row of (checklistData ?? []) as { lesson_id: string; item_id: string }[]) {
+      checklistDoneByLesson.set(row.lesson_id, (checklistDoneByLesson.get(row.lesson_id) ?? 0) + 1);
+    }
+    detailError ||= Boolean(progressError || resourceError || checklistError);
   }
 
   // Real achievements + plan data (all from this student's own records).
@@ -196,6 +205,19 @@ async function loadStudentDashboard(userId: string) {
   for (const [lessonId, progress] of progressByLesson) {
     if (progress.completed_at || Number(progress.progress_percent) >= 100) completedLessonIds.add(lessonId);
   }
+  // Batch 18 real progress fraction per lesson — same rule as the course
+  // navigator (lib/course-nav.ts): completed = 1; otherwise the ticked
+  // checklist share when the lesson has a checklist; otherwise 0.
+  const lessonFraction = new Map<string, number>();
+  for (const lesson of lessons) {
+    if (completedLessonIds.has(lesson.id)) {
+      lessonFraction.set(lesson.id, 1);
+      continue;
+    }
+    const total = parseChecklist(lesson.checklist).length;
+    const done = Math.min(checklistDoneByLesson.get(lesson.id) ?? 0, total);
+    lessonFraction.set(lesson.id, total > 0 ? done / total : 0);
+  }
   const resourceCountByCourse = new Map<string, number>();
   for (const resource of resources) {
     const courseId = lessonCourse.get(resource.lesson_id);
@@ -215,7 +237,7 @@ async function loadStudentDashboard(userId: string) {
     if (!course || !visibleCourseIds.has(enrollment.course_id)) return [];
     const courseLessons = lessons.filter((lesson) => lessonCourse.get(lesson.id) === course.id);
     const completedForCourse = courseLessons.filter((lesson) => completedLessonIds.has(lesson.id)).length;
-    const progressValues = courseLessons.map((lesson) => Number(progressByLesson.get(lesson.id)?.progress_percent ?? 0));
+    const progressValues = courseLessons.map((lesson) => (lessonFraction.get(lesson.id) ?? 0) * 100);
     const progress = courseLessons.length === 0 ? 0 : enrollment.status === "completed" ? 100 : Math.round(progressValues.reduce((sum, value) => sum + value, 0) / courseLessons.length);
     const resumable = courseLessons
       .filter((lesson) => Number(progressByLesson.get(lesson.id)?.progress_percent ?? 0) < 100 && !progressByLesson.get(lesson.id)?.completed_at)
@@ -249,9 +271,11 @@ async function loadStudentDashboard(userId: string) {
   const overall = overallProgress(
     lessons.map((lesson) => {
       const row = progressByLesson.get(lesson.id);
+      const fraction = lessonFraction.get(lesson.id) ?? 0;
       return {
         completed: completedLessonIds.has(lesson.id),
-        started: row != null && (Number(row.progress_percent) > 0 || Boolean(row.completed_at))
+        started: fraction > 0 || (row != null && (Number(row.progress_percent) > 0 || Boolean(row.completed_at))),
+        fraction
       };
     })
   );
@@ -381,7 +405,15 @@ async function loadInstructorDashboard(userId: string) {
 
 export default async function DashboardPage() {
   const user = await requireUser();
-  if (user.roles.includes("admin")) redirect("/admin");
+  // Batch 18: an admin who also holds the student/teacher role must be
+  // able to open their own dashboard — the old unconditional redirect
+  // locked admin+student accounts out of /dashboard entirely (the
+  // "لوحة الطالب" link looped back to /admin). Only a pure admin goes
+  // straight to the admin panel. Role-preview narrowing still applies:
+  // while previewing, effective roles are the previewed role only.
+  if (user.roles.includes("admin") && !user.roles.includes("student") && !user.roles.includes("teacher")) {
+    redirect("/admin");
+  }
   if (user.roles.includes("teacher")) {
     const data = await loadInstructorDashboard(user.id);
     return <InstructorDashboard userId={user.id} email={user.email} displayName={user.displayName} locale={user.preferredLanguage} {...data} />;

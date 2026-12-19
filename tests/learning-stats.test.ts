@@ -70,4 +70,15 @@ describe("overallProgress", () => {
   it("returns 0 percent with no lessons", () => {
     expect(overallProgress([])).toEqual({ percent: 0, completed: 0, total: 0, inProgress: 0, upcoming: 0 });
   });
+
+  it("averages real lesson fractions so partial checklist work counts (Batch 18)", () => {
+    // 1 completed + 9/27 ticked + untouched = (1 + 1/3) / 3 = 44%
+    expect(
+      overallProgress([
+        { completed: true, started: true, fraction: 1 },
+        { completed: false, started: true, fraction: 9 / 27 },
+        { completed: false, started: false, fraction: 0 },
+      ])
+    ).toEqual({ percent: 44, completed: 1, total: 3, inProgress: 1, upcoming: 1 });
+  });
 });

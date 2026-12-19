@@ -141,6 +141,43 @@ export default async function CoursePage({ params, searchParams }: PageProps) {
       ]
     };
 
+    // Batch 18 academy attribution: when this course is linked to a
+    // public academy (course_academies → academies), the course page
+    // shows «منشورة عن طريق» + the academy name. Until the academy row
+    // and its read policies exist, the query returns nothing (or is
+    // blocked by RLS) and the line simply does not render — the page
+    // must never break over attribution.
+    const NON_PUBLIC_ACADEMY_STATUSES = new Set(["draft", "archived", "suspended", "hidden", "disabled"]);
+    let academy: { slug: string; name_ar: string; name_en: string } | null = null;
+    try {
+      const { data: linkRows } = await supabase
+        .from("course_academies")
+        .select("academy_id")
+        .eq("course_id", managed.id)
+        .limit(10);
+      const academyIds = [...new Set((linkRows ?? []).map((row) => row.academy_id as string))];
+      if (academyIds.length > 0) {
+        const { data: academyRows } = await supabase
+          .from("academies")
+          .select("id,slug,name_ar,name_en,status")
+          .in("id", academyIds)
+          .limit(10);
+        const publicAcademy = (academyRows ?? []).find((row) => {
+          const status = typeof row.status === "string" ? row.status.toLowerCase() : "";
+          return row.slug && (!status || !NON_PUBLIC_ACADEMY_STATUSES.has(status));
+        });
+        if (publicAcademy) {
+          academy = {
+            slug: String(publicAcademy.slug),
+            name_ar: String(publicAcademy.name_ar ?? ""),
+            name_en: String(publicAcademy.name_en ?? "")
+          };
+        }
+      }
+    } catch {
+      academy = null;
+    }
+
     // Published assignments (assignments_public_read: published assignment
     // of a published course). Students see their own submissions alongside
     // (submissions_self_read); other visitors see the assignments only.
@@ -152,7 +189,7 @@ export default async function CoursePage({ params, searchParams }: PageProps) {
     return (
       <>
         <JsonLd data={structuredData} />
-        <ManagedCourseDetail course={managed} exams={examRows ?? []} assignments={publishedAssignments ?? []} assignmentSubmissions={myAssignmentSubmissions ?? []} enrollment={{ isSignedIn: Boolean(user), isStudent, isEnrolled }} firstLessonSlug={firstLessonSlug} enrollStatus={query.enroll ?? ""} nav={nav} />
+        <ManagedCourseDetail course={managed} academy={academy} exams={examRows ?? []} assignments={publishedAssignments ?? []} assignmentSubmissions={myAssignmentSubmissions ?? []} enrollment={{ isSignedIn: Boolean(user), isStudent, isEnrolled }} firstLessonSlug={firstLessonSlug} enrollStatus={query.enroll ?? ""} nav={nav} />
       </>
     );
   }

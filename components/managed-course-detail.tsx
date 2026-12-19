@@ -10,6 +10,8 @@ type PublishedExam = { id: string; title_ar: string; title_en: string; duration_
 type PublishedAssignment = { id: string; title_ar: string; title_en: string; due_at: string | null; allow_resubmission: boolean };
 type MyAssignmentSubmission = { id: string; assignment_id: string; attempt_number: number; status: string; grade: number | null; submitted_at: string };
 type EnrollmentState = { isSignedIn: boolean; isStudent: boolean; isEnrolled: boolean };
+/** Publishing academy (Batch 18) — null until the course is linked to one. */
+type CourseAcademy = { slug: string; name_ar: string; name_en: string };
 
 const enrollNotices: Record<string, { ar: string; en: string }> = {
   done: { ar: "تم تسجيلك في الدورة بنجاح. يمكنك متابعة التعلم الآن.", en: "You are now enrolled. You can start learning right away." },
@@ -20,7 +22,7 @@ const enrollNotices: Record<string, { ar: string; en: string }> = {
   error: { ar: "تعذر إكمال التسجيل. حاول مرة أخرى لاحقًا.", en: "Enrollment could not be completed. Please try again later." }
 };
 
-export function ManagedCourseDetail({ course, exams = [], assignments = [], assignmentSubmissions = [], enrollment = { isSignedIn: false, isStudent: false, isEnrolled: false }, firstLessonSlug = null, enrollStatus = "", nav = null }: { course: ManagedCourse; exams?: PublishedExam[]; assignments?: PublishedAssignment[]; assignmentSubmissions?: MyAssignmentSubmission[]; enrollment?: EnrollmentState; firstLessonSlug?: string | null; enrollStatus?: string; nav?: CourseNav | null }) {
+export function ManagedCourseDetail({ course, academy = null, exams = [], assignments = [], assignmentSubmissions = [], enrollment = { isSignedIn: false, isStudent: false, isEnrolled: false }, firstLessonSlug = null, enrollStatus = "", nav = null }: { course: ManagedCourse; academy?: CourseAcademy | null; exams?: PublishedExam[]; assignments?: PublishedAssignment[]; assignmentSubmissions?: MyAssignmentSubmission[]; enrollment?: EnrollmentState; firstLessonSlug?: string | null; enrollStatus?: string; nav?: CourseNav | null }) {
   const notice = enrollNotices[enrollStatus];
   const continueHref = firstLessonSlug ? `/courses/${course.slug}/lessons/${firstLessonSlug}` : "/dashboard";
   const latestSubmissionByAssignment = new Map<string, MyAssignmentSubmission>();
@@ -42,9 +44,20 @@ export function ManagedCourseDetail({ course, exams = [], assignments = [], assi
         bilingual
       />
       <section className="section section-tight">
-        <div className="container managed-course-facts">
+        <div className="container">
+          {academy && (academy.name_en || academy.name_ar) && (
+            <p className="course-academy-line">
+              <span>منشورة عن طريق</span>
+              <Link href={`/academies/${academy.slug}`}>
+                <BilingualText en={academy.name_en} ar={academy.name_ar} layout="inline" />
+              </Link>
+              <span dir="ltr">Published by</span>
+            </p>
+          )}
+          <div className="managed-course-facts">
           <article className="detail-card"><span className="section-kicker">{course.category_en || "Nurse Academy"} / {course.category_ar || "Nurse Academy"}</span><h2>عن الدورة</h2>{course.description_en.trim() || course.description_ar.trim() ? <p><BilingualText en={course.description_en} ar={course.description_ar} /></p> : <><p dir="ltr">No course description has been added yet.</p><p>لم تُضف نبذة لهذه الدورة بعد.</p></>}</article>
           <aside className="detail-card"><h2>معلومات الدورة</h2><p>المستوى: {course.level_en || "Not specified"} / {course.level_ar || "غير محدد"}</p><p>حالة المحتوى: منشور</p></aside>
+          </div>
         </div>
       </section>
       <section className="section section-tight" id="enroll">
@@ -107,7 +120,7 @@ export function ManagedCourseDetail({ course, exams = [], assignments = [], assi
           </div>
         </section>
       )}
-      {exams.length > 0 && <section className="section section-tight course-exams-section"><div className="container"><div className="section-heading"><div><span className="section-kicker">ASSESSMENT</span><h2>الامتحانات المنشورة</h2><p>ابدأ الامتحان من حسابك بعد التسجيل في الدورة.</p></div></div><div className="course-exams-grid">{exams.map((exam) => <article className="detail-card course-exam-card" key={exam.id}><h3><BilingualText en={exam.title_en} ar={exam.title_ar} /></h3><small>النجاح: {exam.pass_percent}%{exam.duration_minutes ? ` · المدة: ${exam.duration_minutes} دقيقة` : ""}</small><Link className="button button-secondary button-small" href={`/courses/${course.slug}/exams/${exam.id}`}>عرض الامتحان</Link></article>)}</div></div></section>}
+      {exams.length > 0 && <section className="section section-tight course-exams-section"><div className="container"><div className="section-heading"><div><span className="section-kicker">ASSESSMENT</span><h2>الامتحانات المنشورة</h2><p>ابدأ الامتحان من حسابك بعد التسجيل في الدورة.</p></div></div><div className="course-exams-grid">{exams.map((exam) => <article className="detail-card course-exam-card" key={exam.id}><h3><BilingualText en={exam.title_en} ar={exam.title_ar} /></h3><small>درجة النجاح: {exam.pass_percent}٪ من الدرجة{exam.duration_minutes ? ` · المدة: ${exam.duration_minutes} دقيقة` : ""}</small><Link className="button button-secondary button-small" href={`/courses/${course.slug}/exams/${exam.id}`}>عرض الامتحان</Link></article>)}</div></div></section>}
       {assignments.length > 0 && <section className="section section-tight course-exams-section"><div className="container"><div className="section-heading"><div><span className="section-kicker">ASSIGNMENTS</span><h2>الواجبات المنشورة</h2><p>{enrollment.isEnrolled ? "سلّم إجابتك النصية لكل واجب، وتابع حالة التصحيح والدرجة." : "سجّل في الدورة لتسليم الواجبات ومتابعة تصحيحها."}</p></div></div><div className="course-exams-grid">{assignments.map((assignment) => { const latest = latestSubmissionByAssignment.get(assignment.id); return <article className="detail-card course-exam-card" key={assignment.id}><h3><BilingualText en={assignment.title_en} ar={assignment.title_ar} /></h3><small>موعد التسليم: {formatDue(assignment.due_at)}{assignment.allow_resubmission ? " · إعادة التسليم مسموحة" : ""}</small>{latest ? <small>{latest.status === "graded" ? `تم التصحيح — الدرجة: ${latest.grade ?? "—"}` : `مُسلَّمة (المحاولة ${latest.attempt_number}) — بانتظار التصحيح`}</small> : <small>لم تُسلَّم بعد</small>}{enrollment.isEnrolled ? <Link className="button button-secondary button-small" href={`/courses/${course.slug}/assignments/${assignment.id}`}>{latest ? "عرض الواجب وتسليماتك" : "عرض الواجب وتسليمه"}</Link> : <small>التسليم متاح بعد التسجيل في الدورة.</small>}</article>; })}</div></div></section>}
     </>
   );
