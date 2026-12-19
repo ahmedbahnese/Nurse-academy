@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Suspense } from "react";
 import { JsonLd } from "@/components/json-ld";
@@ -13,8 +13,26 @@ import "./globals.css";
 
 const DEFAULT_TITLE = "تعليم التمريض والدورات الصحية | Nurse Academy";
 
+export const viewport: Viewport = {
+  themeColor: "#5B4BC4"
+};
+
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
+  // Batch 17: installable app identity (logo icons + iOS home screen).
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" }
+    ],
+    apple: [{ url: "/icons/icon-maskable-512.png", sizes: "512x512", type: "image/png" }]
+  },
+  appleWebApp: {
+    capable: true,
+    title: "Nurse Academy",
+    statusBarStyle: "default"
+  },
   title: {
     default: DEFAULT_TITLE,
     template: "%s | Nurse Academy"

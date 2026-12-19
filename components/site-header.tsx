@@ -7,6 +7,7 @@ import { AvatarMenu, type AvatarMenuUser } from "@/components/avatar-menu";
 import { useLanguage } from "@/components/language-provider";
 import { useThemePreference } from "@/components/theme-provider";
 import { BrandMark } from "@/components/brand-mark";
+import { InstallAppButton } from "@/components/install-app-button";
 
 /**
  * Site header (Batches 13–14). The header lives in the root layout, so
@@ -84,6 +85,7 @@ export function SiteHeader({ disabledModules = [] }: { disabledModules?: string[
             )}
           </button>
           <button type="button" className="language-toggle" onClick={toggleLocale} aria-label={locale === "ar" ? "Switch to English" : "التبديل إلى العربية"}>{copy.lang}</button>
+          <InstallAppButton ar={locale === "ar"} />
           {!disabled.has("courses") && (
             <Link className="button button-primary button-small" href="/catalog">{copy.cta}</Link>
           )}

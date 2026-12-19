@@ -1634,3 +1634,16 @@ button.student-stat-card:hover, button.student-stat-card:focus-visible { transfo
   .resource-lightbox-body img { max-height: calc(94vh - 150px); }
   .resource-lightbox-body iframe { height: calc(94vh - 150px); }
 }
+
+/* --- Batch 17: install-as-app header button ------------------------ */
+.install-app-wrap { position: relative; display: inline-flex; }
+.install-app-button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 7px 13px; background: var(--pastel-lavender); color: #5B4BC4; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.install-app-button:hover { background: #E9E2FF; }
+:root[data-theme="dark"] .install-app-button { color: #C9BBF5; background: #2A2148; }
+.install-app-help { position: absolute; top: calc(100% + 10px); inset-inline-end: 0; z-index: 210; display: grid; gap: 8px; width: min(300px, 86vw); padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface, #fff); color: var(--ink, #302a3b); box-shadow: 0 18px 44px rgba(30, 24, 70, .25); font-size: 13px; line-height: 1.7; }
+.install-app-help strong { font-size: 14px; }
+.install-app-help button { justify-self: start; border: 0; border-radius: 999px; padding: 6px 16px; background: #5B4BC4; color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
+@media (max-width: 640px) {
+  .install-app-button span { display: none; }
+  .install-app-button { padding: 8px 10px; }
+}
