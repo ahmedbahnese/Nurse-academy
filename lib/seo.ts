@@ -48,6 +48,8 @@ export type SeoMetadataOptions = {
   canonical?: boolean;
   includeSocial?: boolean;
   openGraphType?: "website" | "article";
+  /** CMS share-image override (Batch 19); defaults to OG_IMAGE_PATH. */
+  ogImage?: string;
 };
 
 export type PrivateMetadataOptions = {
@@ -81,7 +83,8 @@ export function createSeoMetadata({
   follow = true,
   canonical = true,
   includeSocial = true,
-  openGraphType = "website"
+  openGraphType = "website",
+  ogImage = OG_IMAGE_PATH
 }: SeoMetadataOptions): Metadata {
   const title = fitTitle(rawTitle);
   const description = fitDescription(rawDescription);
@@ -105,7 +108,7 @@ export function createSeoMetadata({
             locale: "ar_SA",
             images: [
               {
-                url: OG_IMAGE_PATH,
+                url: ogImage,
                 width: 1200,
                 height: 630,
                 alt: "رسم تعليمي بهوية Nurse Academy لمشاركة صفحات تعليم التمريض"
@@ -116,7 +119,7 @@ export function createSeoMetadata({
             card: "summary_large_image" as const,
             title: socialTitle,
             description,
-            images: [OG_IMAGE_PATH]
+            images: [ogImage]
           }
         }
       : {}),

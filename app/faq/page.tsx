@@ -1,15 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHero } from "@/components/page-hero";
-import { createSeoMetadata } from "@/lib/seo";
+import { seoMetadataForPage } from "@/lib/site-settings";
 import styles from "./faq.module.css";
 
-export const metadata: Metadata = createSeoMetadata({
+// ISR 60s so Website CMS edits (header/footer/SEO) appear without a rebuild.
+export const revalidate = 60;
+
+export function generateMetadata(): Promise<Metadata> {
+  return seoMetadataForPage("faq", {
   title: "الأسئلة الشائعة",
   description: "إجابات عن أكثر الأسئلة شيوعًا في Nurse Academy: التسجيل المجاني، الدورات، الامتحانات، الواجبات، والشهادات.",
   path: "/faq",
   keywords: ["أسئلة شائعة نيرس أكاديمي", "دورات تمريض مجانية", "شهادة تمريض"]
 });
+}
 
 const QA: { qAr: string; qEn: string; aAr: string; aEn: string }[] = [
   {

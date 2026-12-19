@@ -8,6 +8,9 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { SiteFooter } from "@/components/site-footer";
 import { RolePreviewBanner } from "@/components/role-preview-dashboard";
 import { getDisabledModules } from "@/lib/platform-modules";
+import { getPublishedSiteSettings, type SiteSettings } from "@/lib/site-settings";
+import { AnnouncementBar } from "@/components/announcement-bar";
+import { MobileNav } from "@/components/mobile-nav";
 import { DEFAULT_DESCRIPTION, DEFAULT_KEYWORDS, OG_IMAGE_PATH, SITE_NAME, SITE_URL } from "@/lib/seo";
 import "./globals.css";
 
@@ -100,33 +103,46 @@ const globalStructuredData = {
 // the page shell prerender statically, and the header streams in per
 // request. Fail-open is preserved — on any read failure the header renders
 // with nothing hidden, and the fallback is the same header with [].
-async function SiteHeaderWithModules() {
+async function SiteHeaderWithModules({ settings }: { settings: SiteSettings }) {
   let disabledModules: string[] = [];
   try {
     disabledModules = await getDisabledModules();
   } catch {
     disabledModules = [];
   }
-  return <SiteHeader disabledModules={disabledModules} />;
+  return <SiteHeader disabledModules={disabledModules} identity={settings.identity} menu={settings.menu} />;
 }
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // Website CMS published settings (Batch 19). Read through the
+  // cookie-free public client, so this does NOT opt pages into dynamic
+  // rendering: static/ISR pages prerender with the settings of their
+  // last revalidation, and any read failure falls back to defaults.
+  const settings = await getPublishedSiteSettings();
+  const brandVars = {
+    "--deep-purple": settings.identity.primaryColor,
+    "--navy": settings.identity.primaryColor,
+    "--primary-lavender": settings.identity.accentColor,
+    "--blue": settings.identity.accentColor
+  } as React.CSSProperties;
   return (
     <html lang="ar" dir="rtl" suppressHydrationWarning>
       <body>
         <JsonLd data={globalStructuredData} />
         <ThemeProvider>
           <LanguageProvider>
-            <div className="site-frame">
-              <Suspense fallback={<SiteHeader />}>
-                <SiteHeaderWithModules />
+            <div className="site-frame" style={brandVars}>
+              <AnnouncementBar announcement={settings.announcement} />
+              <Suspense fallback={<SiteHeader identity={settings.identity} menu={settings.menu} />}>
+                <SiteHeaderWithModules settings={settings} />
               </Suspense>
               {/* Client component (reads the display-only label cookie
                   after hydration) — no server dynamic read here, so
                   static pages keep their ISR. */}
               <RolePreviewBanner />
               <main>{children}</main>
-              <SiteFooter />
+              <SiteFooter identity={settings.identity} footer={settings.footer} />
+              <MobileNav identity={settings.identity} menu={settings.menu} />
             </div>
           </LanguageProvider>
         </ThemeProvider>

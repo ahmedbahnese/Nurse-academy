@@ -2,14 +2,19 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHero } from "@/components/page-hero";
 import { InfoBlock } from "@/components/info-page";
-import { createSeoMetadata } from "@/lib/seo";
+import { seoMetadataForPage } from "@/lib/site-settings";
 
-export const metadata: Metadata = createSeoMetadata({
+// ISR 60s so Website CMS edits (header/footer/SEO) appear without a rebuild.
+export const revalidate = 60;
+
+export function generateMetadata(): Promise<Metadata> {
+  return seoMetadataForPage("privacy", {
   title: "سياسة الخصوصية",
   description: "كيف تجمع Nurse Academy بيانات الحساب وسجلات التعلم وتخزنها وتستخدمها، وما هي حقوقك.",
   path: "/privacy",
   keywords: ["سياسة الخصوصية", "خصوصية نيرس أكاديمي", "بيانات التعلم"]
 });
+}
 
 export default function PrivacyPage() {
   return (

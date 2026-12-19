@@ -2,14 +2,19 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHero } from "@/components/page-hero";
 import { InfoBlock } from "@/components/info-page";
-import { createSeoMetadata } from "@/lib/seo";
+import { seoMetadataForPage } from "@/lib/site-settings";
 
-export const metadata: Metadata = createSeoMetadata({
+// ISR 60s so Website CMS edits (header/footer/SEO) appear without a rebuild.
+export const revalidate = 60;
+
+export function generateMetadata(): Promise<Metadata> {
+  return seoMetadataForPage("help", {
   title: "مركز المساعدة",
   description: "كيف تستخدم Nurse Academy: إنشاء حساب، التسجيل في دورة، متابعة الدروس، أداء الامتحانات، والحصول على الشهادة.",
   path: "/help",
   keywords: ["مساعدة نيرس أكاديمي", "كيف أسجل في دورة", "شهادات التمريض"]
 });
+}
 
 export default function HelpPage() {
   return (

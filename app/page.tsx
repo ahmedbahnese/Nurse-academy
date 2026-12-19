@@ -3,15 +3,17 @@ import type { Metadata } from "next";
 import { HomeContent } from "@/components/home-content";
 import { getCurrentUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { createSeoMetadata } from "@/lib/seo";
+import { getPublishedSiteSettings, seoMetadataForPage } from "@/lib/site-settings";
 import type { ManagedCourse } from "@/lib/supabase/types";
 
-export const metadata: Metadata = createSeoMetadata({
-  title: "تعليم التمريض والدورات الصحية",
-  description: "منصة Nurse Academy المجانية لتعليم التمريض: تصفح الدورات المنشورة والأكاديميات والمدرسين، وسجّل مجانًا لمتابعة تعلّمك.",
-  path: "/",
-  keywords: ["تعليم التمريض", "دورات تمريض مجانية", "أكاديميات تمريض"]
-});
+export function generateMetadata(): Promise<Metadata> {
+  return seoMetadataForPage("home", {
+    title: "تعليم التمريض والدورات الصحية",
+    description: "منصة Nurse Academy المجانية لتعليم التمريض: تصفح الدورات المنشورة والأكاديميات والمدرسين، وسجّل مجانًا لمتابعة تعلّمك.",
+    path: "/",
+    keywords: ["تعليم التمريض", "دورات تمريض مجانية", "أكاديميات تمريض"]
+  });
+}
 
 export const dynamic = "force-dynamic";
 
@@ -74,8 +76,11 @@ export default async function HomePage() {
     }))
     .filter((academy) => academy.slug && (academy.name_ar || academy.name_en));
 
+  const settings = await getPublishedSiteSettings();
   return (
     <HomeContent
+      hero={settings.hero}
+      sections={settings.sections}
       managedCourses={(courses ?? []) as ManagedCourse[]}
       coursesLoadError={Boolean(coursesError)}
       publishedCourseCount={publishedCourseCount ?? null}

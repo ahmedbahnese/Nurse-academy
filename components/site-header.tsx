@@ -8,6 +8,8 @@ import { useLanguage } from "@/components/language-provider";
 import { useThemePreference } from "@/components/theme-provider";
 import { BrandMark } from "@/components/brand-mark";
 import { InstallAppButton } from "@/components/install-app-button";
+import { MobileMenuButton } from "@/components/mobile-nav";
+import { DEFAULT_SITE_SETTINGS, visibleSorted, type SiteSettings } from "@/lib/site-settings";
 
 /**
  * Site header (Batches 13–14). The header lives in the root layout, so
@@ -24,20 +26,33 @@ import { InstallAppButton } from "@/components/install-app-button";
  *   lesson). It fetches /api/me once after hydration instead; until the
  *   fetch lands it shows the sign-in link, exactly as before.
  */
-export function SiteHeader({ disabledModules = [] }: { disabledModules?: string[] }) {
+export function SiteHeader({
+  disabledModules = [],
+  identity = DEFAULT_SITE_SETTINGS.identity,
+  menu = DEFAULT_SITE_SETTINGS.menu
+}: {
+  disabledModules?: string[];
+  identity?: SiteSettings["identity"];
+  menu?: SiteSettings["menu"];
+}) {
   const pathname = usePathname();
   const { locale, toggleLocale } = useLanguage();
   const { preference, setPreference } = useThemePreference();
   const disabled = new Set(disabledModules);
   const copy = locale === "ar"
-    ? { catalog: "الدورات", academies: "الأكاديميات", instructors: "المدرسون", account: "حسابي / الدخول", cta: "الدورات المنشورة", lang: "English", themeLight: "التبديل إلى الوضع الليلي", themeDark: "التبديل إلى الوضع النهاري" }
-    : { catalog: "Courses", academies: "Academies", instructors: "Instructors", account: "Account / Sign in", cta: "Published courses", lang: "العربية", themeLight: "Switch to dark mode", themeDark: "Switch to light mode" };
+    ? { account: "حسابي / الدخول", cta: "الدورات المنشورة", lang: "English", themeLight: "التبديل إلى الوضع الليلي", themeDark: "التبديل إلى الوضع النهاري" }
+    : { account: "Account / Sign in", cta: "Published courses", lang: "العربية", themeLight: "Switch to dark mode", themeDark: "Switch to light mode" };
 
-  const nav = [
-    { href: "/catalog", label: copy.catalog, module: "courses" },
-    { href: "/academies", label: copy.academies, module: null },
-    { href: "/instructors", label: copy.instructors, module: null },
-  ].filter((item) => item.module === null || !disabled.has(item.module));
+  // Menu links come from the Website CMS (Batch 19); defaults are the
+  // pre-CMS three links. The courses module toggle still hides /catalog.
+  const nav = visibleSorted(menu)
+    .filter((item) => !(item.url === "/catalog" && disabled.has("courses")))
+    .map((item) => ({
+      href: item.url,
+      label: locale === "ar" ? item.labelAr || item.labelEn : item.labelEn || item.labelAr
+    }));
+  const siteName = locale === "ar" ? identity.siteNameAr : identity.siteNameEn;
+  const tagline = locale === "ar" ? identity.taglineAr : identity.taglineEn;
 
   const [user, setUser] = useState<AvatarMenuUser | null | undefined>(undefined);
 
@@ -61,9 +76,16 @@ export function SiteHeader({ disabledModules = [] }: { disabledModules?: string[
   return (
     <header className="site-header">
       <div className="container header-inner">
-        <Link href="/" className="brand" aria-label="Nurse Academy home">
-          <BrandMark />
-          <span className="brand-name"><strong>Nurse Academy</strong><span>LEARN · CARE · EXCEL</span></span>
+        <MobileMenuButton />
+        <Link href="/" className="brand" aria-label={`${identity.siteNameEn} home`}>
+          {identity.logoUrl ? (
+            // CMS logo URL (sanitized http/https or internal path).
+            // eslint-disable-next-line @next/next/no-img-element
+            <img className="brand-mark brand-mark-image" src={identity.logoUrl} alt={siteName} />
+          ) : (
+            <BrandMark />
+          )}
+          <span className="brand-name"><strong>{siteName}</strong>{tagline ? <span>{tagline}</span> : null}</span>
         </Link>
         <nav className="primary-nav" aria-label={locale === "ar" ? "التنقل الرئيسي" : "Main navigation"}>
           {nav.map((item) => (

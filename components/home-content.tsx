@@ -7,6 +7,8 @@ import { useLanguage } from "@/components/language-provider";
 import { ManagedCourseCard } from "@/components/managed-course-card";
 import type { ManagedCourse } from "@/lib/supabase/types";
 import type { FeaturedAcademy } from "@/app/page";
+import { CmsSections } from "@/components/cms-sections";
+import { DEFAULT_SITE_SETTINGS, type SiteSettings } from "@/lib/site-settings";
 
 export function HomeContent({
   managedCourses,
@@ -14,7 +16,9 @@ export function HomeContent({
   publishedCourseCount = null,
   publishedAcademyCount = null,
   academiesLoadError = false,
-  featuredAcademies = []
+  featuredAcademies = [],
+  hero = DEFAULT_SITE_SETTINGS.hero,
+  sections = []
 }: {
   managedCourses: ManagedCourse[];
   coursesLoadError: boolean;
@@ -24,6 +28,10 @@ export function HomeContent({
   publishedAcademyCount?: number | null;
   academiesLoadError?: boolean;
   featuredAcademies?: FeaturedAcademy[];
+  /** Website CMS hero (Batch 19); defaults = pre-CMS hero text. */
+  hero?: SiteSettings["hero"];
+  /** Website CMS homepage sections; empty = current homepage only. */
+  sections?: SiteSettings["sections"];
 }) {
   const { locale } = useLanguage();
   const router = useRouter();
@@ -49,24 +57,32 @@ export function HomeContent({
       <section className="hero hero-unified">
         <div className="container hero-layout">
           <div>
-            <span className="eyebrow"><span className="eyebrow-dot" />{ar ? "تعليم تمريضي موثوق وواضح" : "Clear, trusted nursing education"}</span>
-            <h1>{ar ? "مساحة تعليمية تساعدك على مواصلة التعلّم" : "A focused space for continuing your learning"}</h1>
-            <p className="hero-copy">{ar ? "استكشف الدورات المنشورة في Nurse Academy وتابع تعلّمك من حسابك الشخصي." : "Explore courses actually published in Nurse Academy and continue learning from your account."}</p>
+            <span className="eyebrow"><span className="eyebrow-dot" />{ar ? hero.eyebrowAr : hero.eyebrowEn}</span>
+            <h1>{ar ? hero.titleAr : hero.titleEn}</h1>
+            <p className="hero-copy">{ar ? hero.bodyAr : hero.bodyEn}</p>
             <form className="search-box" onSubmit={search} role="search">
               <span className="search-icon" aria-hidden="true">⌕</span>
               <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={ar ? "ابحث في الدورات المنشورة" : "Search published courses"} aria-label={ar ? "البحث عن الدورات المنشورة" : "Search published courses"} />
               <button className="button button-primary button-small" type="submit">{ar ? "ابحث" : "Search"}</button>
             </form>
             <div className="hero-actions">
-              <Link href="/catalog" className="button button-primary">{ar ? "استكشف الدورات" : "Explore courses"}</Link>
-              <Link href="/login" className="button button-secondary">{ar ? "دخول حسابك" : "Sign in"}</Link>
+              <Link href={hero.primaryUrl} className="button button-primary">{ar ? hero.primaryLabelAr : hero.primaryLabelEn}</Link>
+              <Link href={hero.secondaryUrl} className="button button-secondary">{ar ? hero.secondaryLabelAr : hero.secondaryLabelEn}</Link>
             </div>
           </div>
-          <div className="hero-visual" aria-hidden="true">
-            <div className="student-hero-art"><div className="student-art-orbit" /><div className="student-art-book"><span /><span /><span /></div><div className="student-art-pencil" /><div className="student-art-plus">+</div><div className="student-art-spark">✦</div></div>
+          <div className="hero-visual" aria-hidden={hero.imageUrl ? undefined : "true"}>
+            {hero.imageUrl ? (
+              // CMS hero image (sanitized URL).
+              // eslint-disable-next-line @next/next/no-img-element
+              <img className="hero-cms-image" src={hero.imageUrl} alt={ar ? hero.titleAr : hero.titleEn} />
+            ) : (
+              <div className="student-hero-art"><div className="student-art-orbit" /><div className="student-art-book"><span /><span /><span /></div><div className="student-art-pencil" /><div className="student-art-plus">+</div><div className="student-art-spark">✦</div></div>
+            )}
           </div>
         </div>
       </section>
+
+      <CmsSections sections={sections} />
 
       {showStats && (
         <section className="section-tight" aria-label={ar ? "أرقام فعلية من المنصة" : "Real platform numbers"}>

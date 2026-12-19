@@ -1,14 +1,19 @@
 import type { Metadata } from "next";
 import { PageHero } from "@/components/page-hero";
 import { ContactForm } from "@/components/contact-form";
-import { createSeoMetadata } from "@/lib/seo";
+import { seoMetadataForPage } from "@/lib/site-settings";
 
-export const metadata: Metadata = createSeoMetadata({
+// ISR 60s so Website CMS edits (header/footer/SEO) appear without a rebuild.
+export const revalidate = 60;
+
+export function generateMetadata(): Promise<Metadata> {
+  return seoMetadataForPage("contact", {
   title: "تواصل معنا",
   description: "راسل إدارة Nurse Academy: سؤال، اقتراح، بلاغ عن مشكلة تقنية، أو طلب تفعيل دور مدرّس.",
   path: "/contact",
   keywords: ["تواصل نيرس أكاديمي", "راسل إدارة المنصة", "دعم نيرس أكاديمي"]
 });
+}
 
 export default function ContactPage() {
   return (

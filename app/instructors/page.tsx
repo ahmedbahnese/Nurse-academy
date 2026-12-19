@@ -2,14 +2,16 @@ import type { Metadata } from "next";
 import { PageHero } from "@/components/page-hero";
 import { InstructorsDirectory, type InstructorSummary } from "@/components/instructors-directory";
 import { createClient } from "@/lib/supabase/server";
-import { createSeoMetadata } from "@/lib/seo";
+import { seoMetadataForPage } from "@/lib/site-settings";
 
-export const metadata: Metadata = createSeoMetadata({
+export function generateMetadata(): Promise<Metadata> {
+  return seoMetadataForPage("instructors", {
   title: "مدرسو التمريض والدورات التعليمية",
   description: "دليل ملفات المدرسين العامة المنشورة في Nurse Academy.",
   path: "/instructors",
   keywords: ["مدرسو تمريض", "تعليم التمريض"]
 });
+}
 
 export const dynamic = "force-dynamic";
 

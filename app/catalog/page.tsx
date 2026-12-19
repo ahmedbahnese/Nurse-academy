@@ -3,15 +3,18 @@ import { breadcrumbSchema, JsonLd } from "@/components/json-ld";
 import { PageHero } from "@/components/page-hero";
 import { CatalogExplorer } from "@/components/catalog-explorer";
 import { createPublicClient } from "@/lib/supabase/public";
-import { createSeoMetadata, SITE_URL } from "@/lib/seo";
+import { SITE_URL } from "@/lib/seo";
+import { seoMetadataForPage } from "@/lib/site-settings";
 import type { ManagedCourse } from "@/lib/supabase/types";
 
-export const metadata: Metadata = createSeoMetadata({
+export function generateMetadata(): Promise<Metadata> {
+  return seoMetadataForPage("catalog", {
   title: "كتالوج دورات التمريض",
   description: "استكشف دورات تعليم التمريض المنشورة في Nurse Academy وابحث حسب الموضوع والمستوى.",
   path: "/catalog",
   keywords: ["كتالوج دورات تمريض", "دورات تعليم صحي", "دورات منشورة"]
 });
+}
 // The catalog is the same for every visitor (no user data, published-only
 // query), so it is cached for 60s instead of re-rendered on every visit:
 // the measured TTFB was ~2.8s dynamic. A course published just now appears

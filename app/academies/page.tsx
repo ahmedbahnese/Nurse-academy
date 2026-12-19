@@ -2,14 +2,16 @@ import type { Metadata } from "next";
 import { PageHero } from "@/components/page-hero";
 import { AcademiesDirectory, type AcademySummary } from "@/components/academies-directory";
 import { createClient } from "@/lib/supabase/server";
-import { createSeoMetadata } from "@/lib/seo";
+import { seoMetadataForPage } from "@/lib/site-settings";
 
-export const metadata: Metadata = createSeoMetadata({
+export function generateMetadata(): Promise<Metadata> {
+  return seoMetadataForPage("academies", {
   title: "أكاديميات التمريض والتعليم الصحي",
   description: "دليل ملفات الأكاديميات العامة المنشورة في Nurse Academy.",
   path: "/academies",
   keywords: ["أكاديميات تمريض", "التعليم الصحي"]
 });
+}
 
 export const dynamic = "force-dynamic";
 

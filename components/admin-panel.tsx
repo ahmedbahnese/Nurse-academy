@@ -91,6 +91,7 @@ export function AdminPanel({ users, courses, assignments, status = "", loadError
           <a href="#users"><Icon name="users" />{ar ? "المستخدمون" : "Users"}</a>
           <a href="#courses"><Icon name="book" />{ar ? "الدورات" : "Courses"}</a>
           <Link href="/admin/platform"><Icon name="shield" />{ar ? "رقابة المنصة" : "Platform oversight"}</Link>
+          <Link href="/admin/website-cms"><Icon name="settings" />{ar ? "إدارة محتوى الموقع" : "Website CMS"}</Link>
           <Link href="/dashboard/messages"><Icon name="message" />{ar ? "الرسائل" : "Messages"}</Link>
           <Link href="/account/settings"><Icon name="settings" />{ar ? "الإعدادات" : "Settings"}</Link>
         </nav>
