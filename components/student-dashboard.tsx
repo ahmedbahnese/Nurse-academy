@@ -10,7 +10,7 @@ import { signOutAction } from "@/app/auth/actions";
 import type { StudentCertificateItem, StudentPlanItem, StudentWeeklyActivity } from "@/app/dashboard/page";
 import type { OverallProgress } from "@/lib/learning-stats";
 import { updateStudentLanguageAction } from "@/app/dashboard/actions";
-import { DashboardActions, DashboardScrollButtons } from "@/components/dashboard-controls";
+import { DashboardActions } from "@/components/dashboard-controls";
 import { useLanguage } from "@/components/language-provider";
 
 type Locale = "ar" | "en";
@@ -448,8 +448,6 @@ export function StudentDashboard(props: Props) {
         </section>
         <section className="student-privacy-note"><Icon name="heart" size={15} /><p>{ar ? "بياناتك التعليمية خاصة بحسابك وتخضع لصلاحيات المنصة." : "Your learning records are private to your account and protected by platform access rules."}</p></section>
       </aside>
-
-      <DashboardScrollButtons locale={locale} />
       {statWindow && (() => {
         const bucket = statWindow === "all" ? courses : courses.filter((course) => course.status === (statWindow === "completed" ? "completed" : "active"));
         const windowTitle = statWindow === "all" ? `${labels.total} (${courses.length})` : statWindow === "completed" ? `${labels.completeLabel} (${bucket.length})` : `${labels.activeLabel} (${bucket.length})`;

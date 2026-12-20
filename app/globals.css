@@ -1121,9 +1121,6 @@ main { flex: 1; }
 .dashboard-theme-menu button { display: flex; justify-content: space-between; align-items: center; min-height: 35px; padding: 0 9px; border: 0; border-radius: 8px; color: var(--student-ink, var(--ink)); background: transparent; cursor: pointer; text-align: start; font-size: 10px; }
 .dashboard-theme-menu button:hover, .dashboard-theme-menu button.is-selected { color: var(--student-purple, var(--blue)); background: var(--student-lavender, var(--soft-blue)); }
 .dashboard-account-link { display: block; overflow: hidden; padding: 0; border: 2px solid #fff; }
-.dashboard-scroll-controls { position: fixed; z-index: 45; inset-inline-end: 18px; bottom: 18px; display: grid; gap: 7px; }
-.dashboard-scroll-controls button { display: grid; width: 38px; height: 38px; place-items: center; border: 1px solid var(--student-line, var(--line)); border-radius: 12px; color: var(--student-purple, var(--navy)); background: var(--student-surface, var(--surface)); box-shadow: 0 5px 18px rgba(37,34,66,.12); cursor: pointer; font-size: 20px; }
-.dashboard-scroll-controls button:hover { color: #fff; background: var(--student-purple, var(--navy)); }
 .student-sidebar-support-links { display: grid; gap: 7px; margin-top: auto; }
 .student-sidebar-support-links .student-support-card { margin-top: 0; }
 .student-sidebar-support-links .student-ai-support-card { background: linear-gradient(135deg,#f7f5ff,#eeecff); }

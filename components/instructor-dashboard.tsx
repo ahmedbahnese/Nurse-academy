@@ -10,7 +10,7 @@ import { TeacherAnalytics } from "@/components/teacher-analytics";
 import type { TeacherAnalyticsData } from "@/lib/instructor-analytics";
 import { signOutAction } from "@/app/auth/actions";
 import { updateInstructorLanguageAction } from "@/app/dashboard/instructor-actions";
-import { DashboardActions, DashboardScrollButtons } from "@/components/dashboard-controls";
+import { DashboardActions } from "@/components/dashboard-controls";
 import { useLanguage } from "@/components/language-provider";
 
 export type InstructorDashboardCourse = {
@@ -282,8 +282,6 @@ export function InstructorDashboard({ userId, displayName, email, locale: initia
         <section className="student-offers-section" aria-labelledby="instructor-offers-title"><div className="student-badges-heading"><div><span className="student-overline">{en ? "CURRENTLY AVAILABLE" : "المتاح فعليًا"}</span><h2 id="instructor-offers-title">{en ? "Offers" : "العروض"}</h2></div></div><div className="student-offers-empty"><p>{en ? "No offers are published in this dashboard yet; sample promotions are not shown." : "لا توجد عروض منشورة في هذه اللوحة حاليًا؛ لا نعرض عروضًا تجريبية."}</p><Link href="/opportunities">{en ? "Browse published opportunities" : "استعرض الفرص المنشورة"}<Icon name="arrow" size={13} /></Link></div></section>
         <section className="student-privacy-note"><Icon name="lock" size={15} /><p>{en ? "Access is limited to this instructor’s assigned courses. Other instructors’ and student records are not shown." : "يقتصر الوصول على الدورات المسندة لهذا المدرّس. لا تُعرض سجلات المدرسين الآخرين أو الطلاب."}</p></section>
       </aside>
-
-      <DashboardScrollButtons locale={locale} />
       {statWindow && (() => {
         const bucket = statWindow === "all" ? courses : courses.filter((course) => course.status === statWindow);
         const windowTitle = statWindow === "all" ? `${labels.total} (${counts.total})` : statWindow === "published" ? `${en ? "Published courses" : "دورات منشورة"} (${counts.published})` : statWindow === "draft" ? `${en ? "Draft courses" : "دورات مسودة"} (${counts.draft})` : `${en ? "Archived courses" : "دورات مؤرشفة"} (${counts.archived})`;

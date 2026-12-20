@@ -8,7 +8,7 @@ import { FloatingWindow, FloatingWindowActions, FloatingWindowEmpty, FloatingWin
 import { CourseTitle } from "@/components/course-title";
 import { ConfirmDialog } from "@/components/admin-confirm-dialog";
 import { useLanguage } from "@/components/language-provider";
-import { DashboardActions, DashboardScrollButtons } from "@/components/dashboard-controls";
+import { DashboardActions } from "@/components/dashboard-controls";
 import { updatePreferredLanguageAction } from "@/app/account/settings/actions";
 import { signOutAction } from "@/app/auth/actions";
 import { createCourseAction, deleteCourseAction, saveCourseTeachersAction, updateCourseAction, updateUserRoleAction } from "@/app/admin/actions";
@@ -307,7 +307,6 @@ export function AdminPanel({ users, courses, assignments, status = "", loadError
           deleteFormRefs.current.get(courseId)?.requestSubmit();
         }}
       />}
-      <DashboardScrollButtons locale={ar ? "ar" : "en"} />
     </div>
   );
 }

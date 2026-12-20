@@ -87,10 +87,3 @@ export function DashboardActions({
   </div>;
 }
 
-export function DashboardScrollButtons({ locale }: { locale: Locale }) {
-  const ar = locale === "ar";
-  return <div className="dashboard-scroll-controls" aria-label={ar ? "التنقل داخل الصفحة" : "Page scroll controls"}>
-    <button type="button" aria-label={ar ? "التمرير إلى أعلى الصفحة" : "Scroll to top"} title={ar ? "إلى الأعلى" : "Scroll to top"} onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>↑</button>
-    <button type="button" aria-label={ar ? "التمرير إلى أسفل الصفحة" : "Scroll to bottom"} title={ar ? "إلى الأسفل" : "Scroll to bottom"} onClick={() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" })}>↓</button>
-  </div>;
-}
