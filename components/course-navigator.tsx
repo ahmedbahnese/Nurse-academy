@@ -25,6 +25,7 @@ import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { FloatingWindow } from "@/components/floating-window";
 import { BilingualText } from "@/components/bilingual-text";
 import type { CourseNav, CourseNavLesson } from "@/lib/course-nav";
+import { VIDEO_DONE_EVENT, lessonVideoDoneKey } from "@/lib/video-done";
 
 export function CourseNavigator({ courseSlug, nav, ar }: { courseSlug: string; nav: CourseNav; ar: boolean }) {
   const [open, setOpen] = useState(false);
@@ -113,7 +114,7 @@ function NavRow({
 }) {
   return (
     <li className={current ? "is-current" : ""}>
-      <Link prefetch href={locked ? "#enroll" : href} onClick={onNavigate} aria-current={current ? "page" : undefined}>
+      <Link prefetch={false} href={locked ? "#enroll" : href} onClick={onNavigate} aria-current={current ? "page" : undefined}>
         <TypeIcon kind={kind} />
         <span className="course-navigator-title">{title}</span>
         {meta && <span className="course-navigator-duration">{meta}</span>}
@@ -162,6 +163,23 @@ export function CourseContentList({
   // which read as "the lesson does not open". Say why, briefly, while
   // the link still takes the visitor to the enroll card.
   const [showLockedNotice, setShowLockedNotice] = useState(false);
+  // Batch 24: video ✓ per lesson (device-persisted, live via event).
+  const [videoDoneIds, setVideoDoneIds] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    const read = () => {
+      const ids = new Set<string>();
+      try {
+        for (const section of nav.sections) for (const lesson of section.lessons) {
+          if (window.localStorage.getItem(lessonVideoDoneKey(lesson.id))) ids.add(lesson.id);
+        }
+      } catch { /* storage blocked */ }
+      setVideoDoneIds(ids);
+    };
+    read();
+    window.addEventListener(VIDEO_DONE_EVENT, read);
+    window.addEventListener("storage", read);
+    return () => { window.removeEventListener(VIDEO_DONE_EVENT, read); window.removeEventListener("storage", read); };
+  }, [nav]);
   useEffect(() => {
     if (!showLockedNotice) return;
     const timer = setTimeout(() => setShowLockedNotice(false), 6000);
@@ -231,7 +249,7 @@ export function CourseContentList({
                       kind="video"
                       title={<BilingualText en={lesson.title_en} ar={lesson.title_ar} />}
                       meta={lesson.duration_minutes !== null ? `${lesson.duration_minutes} ${ar ? "د" : "min"}` : undefined}
-                      done={lesson.state === "completed"}
+                      done={lesson.state === "completed" || videoDoneIds.has(lesson.id)}
                       current={lesson.state === "current"}
                       locked={locked}
                       onNavigate={handleNavigate}

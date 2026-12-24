@@ -23,6 +23,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { embedAutoplayUrl, preferredVideoPreload, type ConnectionLike } from "@/lib/video-preload";
+import { accumulateWatched, isVideoDone, markVideoDone, readVideoDone } from "@/lib/video-done";
 
 type SavedProgress = { t: number; d: number; at: number };
 
@@ -41,6 +42,18 @@ export function LessonVideo({ src, storageKey, ar }: { src: string; storageKey: 
   const lastSaveRef = useRef(0);
   const [resumedAt, setResumedAt] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
+  // Batch 24: ✓ when the video is done (ended or >=90% actually
+  // watched). Persisted on this device; navigator + status chips
+  // update live via the na-video-done event.
+  const [done, setDone] = useState(false);
+  const storedDone = useSyncExternalStore(
+    (onChange) => { window.addEventListener("na-video-done", onChange); return () => window.removeEventListener("na-video-done", onChange); },
+    () => readVideoDone(storageKey),
+    () => false
+  );
+  const watchedRef = useRef(0);
+  const lastPositionRef = useRef<number | null>(null);
+  const doneRef = useRef(false);
   // Data-saver / 2g: download nothing until play. Server snapshot is
   // "metadata" (matches SSR); the client snapshot applies right after
   // hydration, before any meaningful download.
@@ -55,6 +68,13 @@ export function LessonVideo({ src, storageKey, ar }: { src: string; storageKey: 
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
+    if (readVideoDone(storageKey)) doneRef.current = true;
+    const completeVideo = () => {
+      if (doneRef.current) return;
+      doneRef.current = true;
+      setDone(true);
+      markVideoDone(storageKey);
+    };
 
     // Progressive buffering ahead of the playhead once actually playing.
     const onPlay = () => {
@@ -99,6 +119,10 @@ export function LessonVideo({ src, storageKey, ar }: { src: string; storageKey: 
       }
     };
     const onTimeUpdate = () => {
+      const acc = accumulateWatched(watchedRef.current, lastPositionRef.current, video.currentTime);
+      watchedRef.current = acc.watchedSeconds;
+      lastPositionRef.current = acc.lastPosition;
+      if (isVideoDone(watchedRef.current, video.duration, false)) completeVideo();
       const now = Date.now();
       if (now - lastSaveRef.current >= 2000) {
         lastSaveRef.current = now;
@@ -106,6 +130,7 @@ export function LessonVideo({ src, storageKey, ar }: { src: string; storageKey: 
       }
     };
     const onEnded = () => {
+      completeVideo();
       try {
         window.localStorage.removeItem(key);
       } catch {
@@ -125,6 +150,10 @@ export function LessonVideo({ src, storageKey, ar }: { src: string; storageKey: 
     window.addEventListener("pagehide", save);
     return () => {
       save();
+      // Batch 24 hang fix: stop buffering immediately on navigate so
+      // the next lesson/content is not competing with this video's
+      // download on a weak connection.
+      try { video.pause(); video.removeAttribute("src"); video.load(); } catch { /* ignore */ }
       video.removeEventListener("play", onPlay);
       video.removeEventListener("loadedmetadata", onLoadedMetadata);
       video.removeEventListener("timeupdate", onTimeUpdate);
@@ -133,7 +162,7 @@ export function LessonVideo({ src, storageKey, ar }: { src: string; storageKey: 
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", save);
     };
-  }, [key]);
+  }, [key, storageKey]);
 
   const startOver = () => {
     const video = videoRef.current;
@@ -149,6 +178,7 @@ export function LessonVideo({ src, storageKey, ar }: { src: string; storageKey: 
   return (
     <div className="lesson-video-wrap">
       <video ref={videoRef} src={src} controls playsInline preload={preload} />
+      {(done || storedDone) && <span className="lesson-video-done" role="status">{ar ? "الفيديو" : "Video"} <b aria-hidden="true">✓</b></span>}
       {resumedAt !== null && (
         <div className="lesson-video-resume" role="status">
           <span>{ar ? `استكمال من ${formatTime(resumedAt)}` : `Resumed from ${formatTime(resumedAt)}`}</span>

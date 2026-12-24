@@ -52,7 +52,8 @@ async function fetchEnabledModules(): Promise<Set<PlatformModuleKey>> {
       `${url.replace(/\/+$/, "")}/rest/v1/platform_modules?select=key,enabled`,
       {
         headers: { apikey: key, Authorization: `Bearer ${key}` },
-        cache: "no-store"
+        cache: "no-store",
+        signal: AbortSignal.timeout(1500)
       }
     );
     if (!res.ok) return new Set(MODULE_KEYS);
@@ -131,7 +132,13 @@ function isExempt(pathname: string): boolean {
  * just-published course is never false-404ed.
  */
 const COURSE_SLUGS_TTL_MS = 30_000;
-let cachedCourseSlugs: { at: number; slugs: Set<string> } | null = null;
+// Batch 24 hang fix: cache slug->id and per-course lesson slugs so a
+// lesson navigation does ZERO REST calls in the common case. Before,
+// every /courses/* request (including each navigator prefetch) ran up
+// to 3 sequential REST queries with 3s timeouts — opening a course
+// fired dozens of prefetches and the whole site appeared locked.
+const courseIdCache = new Map<string, { at: number; id: string | null }>();
+const lessonSlugsCache = new Map<string, { at: number; slugs: Set<string> }>();
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 async function restRows(path: string): Promise<Array<Record<string, unknown>> | null> {
@@ -154,17 +161,35 @@ async function restRows(path: string): Promise<Array<Record<string, unknown>> | 
 
 async function publishedCourseId(slug: string): Promise<string | null | "unknown"> {
   const now = Date.now();
-  if (cachedCourseSlugs && now - cachedCourseSlugs.at < COURSE_SLUGS_TTL_MS && cachedCourseSlugs.slugs.has(slug)) {
-    // Known published; id only needed for lesson/exam checks.
-    const rows = await restRows(`courses?select=id&slug=eq.${encodeURIComponent(slug)}&status=eq.published&limit=1`);
-    if (rows === null) return "unknown";
-    return rows.length ? String(rows[0].id) : null;
-  }
+  const hit = courseIdCache.get(slug);
+  if (hit && now - hit.at < COURSE_SLUGS_TTL_MS) return hit.id;
   const rows = await restRows("courses?select=id,slug&status=eq.published&limit=500");
   if (rows === null) return "unknown";
-  cachedCourseSlugs = { at: now, slugs: new Set(rows.map((row) => String(row.slug))) };
+  for (const row of rows) courseIdCache.set(String(row.slug), { at: now, id: String(row.id) });
   const match = rows.find((row) => String(row.slug) === slug);
-  return match ? String(match.id) : null;
+  const id = match ? String(match.id) : null;
+  courseIdCache.set(slug, { at: now, id });
+  return id;
+}
+
+async function publishedLessonSlugs(courseId: string): Promise<Set<string> | null> {
+  const now = Date.now();
+  const hit = lessonSlugsCache.get(courseId);
+  if (hit && now - hit.at < COURSE_SLUGS_TTL_MS) return hit.slugs;
+  const sections = await restRows(`course_sections?select=id&course_id=eq.${courseId}&limit=500`);
+  if (sections === null) return null;
+  if (!sections.length) {
+    lessonSlugsCache.set(courseId, { at: now, slugs: new Set() });
+    return new Set();
+  }
+  const ids = sections.map((row) => String(row.id)).join(",");
+  const lessons = await restRows(
+    `course_lessons?select=slug&section_id=in.(${ids})&status=eq.published&limit=1000`
+  );
+  if (lessons === null) return null;
+  const slugs = new Set(lessons.map((row) => String(row.slug)));
+  lessonSlugsCache.set(courseId, { at: now, slugs });
+  return slugs;
 }
 
 /** True when the course path definitely does not exist. */
@@ -178,14 +203,8 @@ async function coursePathMissing(pathname: string): Promise<boolean> {
   if (!courseId) return true;
   if (parts.length === 2) return false;
   if (parts[2] === "lessons" && parts[3]) {
-    const sections = await restRows(`course_sections?select=id&course_id=eq.${courseId}&limit=500`);
-    if (sections === null) return false;
-    if (!sections.length) return true;
-    const ids = sections.map((row) => String(row.id)).join(",");
-    const lessons = await restRows(
-      `course_lessons?select=id&section_id=in.(${ids})&slug=eq.${encodeURIComponent(parts[3])}&status=eq.published&limit=1`
-    );
-    return lessons !== null && lessons.length === 0;
+    const slugs = await publishedLessonSlugs(courseId);
+    return slugs !== null && !slugs.has(parts[3]);
   }
   if (parts[2] === "exams" && parts[3]) {
     if (!UUID_RE.test(parts[3])) return true;
@@ -215,7 +234,10 @@ export async function middleware(request: NextRequest) {
   if (enabled.has(moduleKey)) {
     // Soft-404: only when the courses module is on (a disabled module
     // rewrites to /module-disabled below, unchanged).
-    if (pathname.startsWith("/courses/") && (await coursePathMissing(pathname))) {
+    const isPrefetch =
+      request.headers.get("next-router-prefetch") === "1" ||
+      request.headers.get("purpose") === "prefetch";
+    if (!isPrefetch && pathname.startsWith("/courses/") && (await coursePathMissing(pathname))) {
       const url = request.nextUrl.clone();
       url.pathname = "/not-found";
       url.search = "";

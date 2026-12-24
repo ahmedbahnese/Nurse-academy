@@ -1959,3 +1959,11 @@ button.student-stat-card:hover, button.student-stat-card:focus-visible { transfo
   .stat-item { min-width: 100px; }
   .hero-chips { position: static; margin-top: 12px; }
 }
+
+/* Batch 24: lesson status chips + video ✓ badge (✓ mark, not «تم») */
+.lesson-status-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
+.lesson-status-chip { display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--muted, #6b6880); font-size: 13px; font-weight: 700; }
+.lesson-status-chip.is-done { border-color: #65a30d; color: #3f6212; background: #f7fee7; }
+.lesson-status-check { display: grid; width: 22px; height: 22px; place-items: center; border-radius: 50%; background: #65a30d; color: #fff; font-size: 14px; font-weight: 900; line-height: 1; }
+.lesson-video-done { position: absolute; inset-inline-start: 10px; top: 10px; z-index: 3; display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px; background: rgba(63, 98, 18, .92); color: #fff; font-size: 13px; font-weight: 800; }
+.lesson-video-done b { display: grid; width: 22px; height: 22px; place-items: center; border-radius: 50%; background: #fff; color: #3f6212; font-size: 14px; font-weight: 900; line-height: 1; }
