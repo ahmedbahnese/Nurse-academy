@@ -8,7 +8,8 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { SiteFooter } from "@/components/site-footer";
 import { RolePreviewBanner } from "@/components/role-preview-dashboard";
 import { getDisabledModules } from "@/lib/platform-modules";
-import { getPublishedSiteSettings, type SiteSettings } from "@/lib/site-settings";
+import type { SiteSettings } from "@/lib/site-settings";
+import { getPublishedSiteSettingsCached } from "@/lib/site-settings-server";
 import { AnnouncementBar } from "@/components/announcement-bar";
 import { MobileNav } from "@/components/mobile-nav";
 import { DEFAULT_DESCRIPTION, DEFAULT_KEYWORDS, OG_IMAGE_PATH, SITE_NAME, SITE_URL } from "@/lib/seo";
@@ -118,7 +119,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // cookie-free public client, so this does NOT opt pages into dynamic
   // rendering: static/ISR pages prerender with the settings of their
   // last revalidation, and any read failure falls back to defaults.
-  const settings = await getPublishedSiteSettings();
+  const settings = await getPublishedSiteSettingsCached();
   const brandVars = {
     "--deep-purple": settings.identity.primaryColor,
     "--navy": settings.identity.primaryColor,

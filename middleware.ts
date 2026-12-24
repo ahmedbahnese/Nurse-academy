@@ -131,7 +131,7 @@ function isExempt(pathname: string): boolean {
  * slugs are cached 30s; a cache miss does one direct query so a
  * just-published course is never false-404ed.
  */
-const COURSE_SLUGS_TTL_MS = 30_000;
+const COURSE_SLUGS_TTL_MS = 60_000; // Batch 25: was 30s
 // Batch 24 hang fix: cache slug->id and per-course lesson slugs so a
 // lesson navigation does ZERO REST calls in the common case. Before,
 // every /courses/* request (including each navigator prefetch) ran up

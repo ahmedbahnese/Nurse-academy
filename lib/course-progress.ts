@@ -17,7 +17,7 @@ import { parseChecklist } from "./checklist";
 import { deriveExamResult, loadEssayQuestionIds } from "./exam-result";
 import { buildCourseNav, type CourseNav, type CourseNavLessonInput, type CourseNavSectionInput } from "./course-nav";
 
-export type CourseNavLessonRow = CourseNavLessonInput & { checklist?: unknown };
+export type CourseNavLessonRow = CourseNavLessonInput & { checklist?: unknown; checklistTotal?: number };
 
 export type CourseNavExamRow = {
   id: string;
@@ -28,7 +28,7 @@ export type CourseNavExamRow = {
 };
 
 export async function loadCourseNav(
-  supabase: SupabaseClient,
+  supabase: SupabaseClient | null,
   sections: CourseNavSectionInput[],
   lessons: CourseNavLessonRow[],
   exams: CourseNavExamRow[],
@@ -37,13 +37,15 @@ export async function loadCourseNav(
 ): Promise<CourseNav> {
   const lessonIds = lessons.map((lesson) => lesson.id);
   const checklistExtras = new Map(
-    lessons.map((lesson) => [lesson.id, { total: parseChecklist(lesson.checklist).length, done: 0 }])
+    lessons.map((lesson) => [lesson.id, { total: lesson.checklistTotal ?? parseChecklist(lesson.checklist).length, done: 0 }])
   );
 
   let completedLessonIds = new Set<string>();
   let passedExamLessonIds = new Set<string>();
-  if (studentId && lessonIds.length > 0) {
-    const [{ data: allProgressRows }, { data: allChecklistRows }] = await Promise.all([
+  if (supabase && studentId && lessonIds.length > 0) {
+    // Batch 25: progress, checklist ticks, exam attempts and essay ids
+    // are independent — one parallel wave instead of two.
+    const [{ data: allProgressRows }, { data: allChecklistRows }, { data: attemptRows }, essayIdsByExam] = await Promise.all([
       supabase
         .from("learning_progress")
         .select("lesson_id,progress_percent,completed_at")
@@ -56,7 +58,16 @@ export async function loadCourseNav(
         .eq("student_id", studentId)
         .in("lesson_id", lessonIds)
         .eq("done", true)
-        .limit(1000)
+        .limit(1000),
+      exams.length > 0
+        ? supabase
+            .from("exam_attempts")
+            .select("exam_id,score_percent,status,answers")
+            .eq("student_id", studentId)
+            .in("exam_id", exams.map((exam) => exam.id))
+            .limit(500)
+        : Promise.resolve({ data: [] as never[] }),
+      exams.length > 0 ? loadEssayQuestionIds(supabase, exams.map((exam) => exam.id)) : Promise.resolve(new Map<string, string[]>())
     ]);
     completedLessonIds = new Set(
       (allProgressRows ?? [])
@@ -76,15 +87,6 @@ export async function loadCourseNav(
       checklistExtras.set(lesson.id, { total, done: Math.min(doneCounts.get(lesson.id) ?? 0, total) });
     }
     if (exams.length > 0) {
-      const [{ data: attemptRows }, essayIdsByExam] = await Promise.all([
-        supabase
-          .from("exam_attempts")
-          .select("exam_id,score_percent,status,answers")
-          .eq("student_id", studentId)
-          .in("exam_id", exams.map((exam) => exam.id))
-          .limit(500),
-        loadEssayQuestionIds(supabase, exams.map((exam) => exam.id))
-      ]);
       // H6: an attempt whose essays await manual grading is pending —
       // its auto score must not mark the exam row passed (or failed).
       const passedExamIds = new Set(

@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -253,6 +253,7 @@ export async function togglePlatformModuleAction(formData: FormData) {
     .from("platform_modules")
     .upsert({ key, enabled: enabledRaw === "true", updated_at: new Date().toISOString() }, { onConflict: "key" });
   if (error) redirect("/admin/platform?status=module-error");
+  revalidateTag("platform-modules");
   revalidatePath("/admin/platform");
   redirect("/admin/platform?status=module-saved");
 }

@@ -41,16 +41,9 @@ export function LessonVideo({ src, storageKey, ar }: { src: string; storageKey: 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const lastSaveRef = useRef(0);
   const [resumedAt, setResumedAt] = useState<number | null>(null);
-  const [playing, setPlaying] = useState(false);
   // Batch 24: ✓ when the video is done (ended or >=90% actually
   // watched). Persisted on this device; navigator + status chips
   // update live via the na-video-done event.
-  const [done, setDone] = useState(false);
-  const storedDone = useSyncExternalStore(
-    (onChange) => { window.addEventListener("na-video-done", onChange); return () => window.removeEventListener("na-video-done", onChange); },
-    () => readVideoDone(storageKey),
-    () => false
-  );
   const watchedRef = useRef(0);
   const lastPositionRef = useRef<number | null>(null);
   const doneRef = useRef(false);
@@ -62,7 +55,7 @@ export function LessonVideo({ src, storageKey, ar }: { src: string; storageKey: 
     () => preferredVideoPreload((navigator as Navigator & { connection?: ConnectionLike }).connection),
     () => "metadata" as const
   );
-  const preload = playing ? "auto" : connectionPreload;
+  const preload = connectionPreload;
   const key = `na-video-progress:${storageKey}`;
 
   useEffect(() => {
@@ -72,14 +65,16 @@ export function LessonVideo({ src, storageKey, ar }: { src: string; storageKey: 
     const completeVideo = () => {
       if (doneRef.current) return;
       doneRef.current = true;
-      setDone(true);
       markVideoDone(storageKey);
     };
 
     // Progressive buffering ahead of the playhead once actually playing.
     const onPlay = () => {
-      video.preload = "auto";
-      setPlaying(true);
+      // Batch 25: do NOT switch preload to "auto" — on a weak
+      // connection aggressive buffering saturates the link and the
+      // next-lesson navigation queues behind the video download
+      // (Ahmed: site hangs). The browser still buffers ahead of the
+      // playhead as needed for playback.
     };
     video.addEventListener("play", onPlay);
 
@@ -178,7 +173,9 @@ export function LessonVideo({ src, storageKey, ar }: { src: string; storageKey: 
   return (
     <div className="lesson-video-wrap">
       <video ref={videoRef} src={src} controls playsInline preload={preload} />
-      {(done || storedDone) && <span className="lesson-video-done" role="status">{ar ? "الفيديو" : "Video"} <b aria-hidden="true">✓</b></span>}
+      {/* Batch 25: no ✓ overlay on the video surface (Ahmed: «علامة
+          الصح بقت ع الفيديو») — the lesson status chips above the
+          player and the navigator rows carry the ✓. */}
       {resumedAt !== null && (
         <div className="lesson-video-resume" role="status">
           <span>{ar ? `استكمال من ${formatTime(resumedAt)}` : `Resumed from ${formatTime(resumedAt)}`}</span>

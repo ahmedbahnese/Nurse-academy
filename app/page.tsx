@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { HomeAuthRedirect } from "@/components/home-auth-redirect";
 import { HomeContent } from "@/components/home-content";
 import { createPublicClient } from "@/lib/supabase/public";
-import { getPublishedSiteSettings, seoMetadataForPage } from "@/lib/site-settings";
+import { seoMetadataForPage } from "@/lib/site-settings";
+import { getPublishedSiteSettingsCached } from "@/lib/site-settings-server";
 import type { ManagedCourse } from "@/lib/supabase/types";
 import { enrichCourses } from "@/lib/public-courses";
 import { categoryTiles, sortCourses } from "@/lib/course-cards";
@@ -18,8 +18,9 @@ export function generateMetadata(): Promise<Metadata> {
 
 // ISR like the catalog (Batch 21, audit H4): the homepage is the same
 // public content for every guest, so it is cached for 60s instead of
-// re-rendered (auth + 2 DB queries) on every visit. Signed-in users are
-// redirected client-side by HomeAuthRedirect; the CMS published settings
+// re-rendered (auth + 2 DB queries) on every visit. Batch 25 (Ahmed):
+// signed-in users are NOT redirected away — home stays home, the
+// dashboard is reached via «لوحتي». The CMS published settings
 // already read through the cookie-free public client, and the
 // announcement bar is a client component, so both keep working — a CMS
 // publish or new course appears here within a minute.
@@ -92,10 +93,9 @@ export default async function HomePage() {
     ? enriched.reduce((sum, c) => sum + (c.lessonsCount ?? 0), 0) : null;
   const totalExams = enriched.every((c) => c.examsCount !== null)
     ? enriched.reduce((sum, c) => sum + (c.examsCount ?? 0), 0) : null;
-  const settings = await getPublishedSiteSettings();
+  const settings = await getPublishedSiteSettingsCached();
   return (
     <>
-      <HomeAuthRedirect />
       <HomeContent
         hero={settings.hero}
         sections={settings.sections}

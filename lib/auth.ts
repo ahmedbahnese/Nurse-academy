@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -5,7 +6,14 @@ import { resolveEffectiveRoles, PREVIEW_COOKIE } from "@/lib/role-preview";
 
 export type AppRole = "student" | "teacher" | "admin";
 
-export async function getCurrentUser() {
+// Batch 25: memoized per request, and guests (no Supabase auth cookie)
+// return immediately instead of paying a getClaims round-trip on every
+// public page. A present-but-invalid cookie still goes through the
+// full verification below.
+export const getCurrentUser = cache(async () => {
+  const cookieStore = await cookies();
+  const hasAuthCookie = cookieStore.getAll().some((cookie) => cookie.name.includes("-auth-token"));
+  if (!hasAuthCookie) return null;
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getClaims();
   const userId = data?.claims?.sub;
@@ -49,7 +57,7 @@ export async function getCurrentUser() {
     previewRole,
     isPreviewing: previewRole !== null
   };
-}
+});
 
 export async function requireUser() {
   const user = await getCurrentUser();

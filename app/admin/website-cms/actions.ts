@@ -5,7 +5,7 @@
 // JSON is never trusted. Publish copies draft -> published and
 // revalidates the whole layout so header/footer/home/SEO refresh.
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { requireRole } from "@/lib/auth";
 import { sanitizeSiteSettings } from "@/lib/site-settings";
 import { createClient } from "@/lib/supabase/server";
@@ -50,7 +50,7 @@ export async function publishSettingsAction(): Promise<CmsActionResult> {
   const admin = await requireRole("admin");
   const draft = await readRow("draft");
   const result = await writeRow("published", draft, admin.id);
-  if (result.ok) revalidatePath("/", "layout");
+  if (result.ok) { revalidateTag("site-settings"); revalidatePath("/", "layout"); }
   return result;
 }
 

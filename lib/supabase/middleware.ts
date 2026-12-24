@@ -6,6 +6,11 @@ export async function updateSession(request: NextRequest) {
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) return NextResponse.next({ request });
 
+  // Batch 25: no auth cookie => no session to refresh; skip the
+  // getClaims verification on every guest request.
+  if (!request.cookies.getAll().some((cookie) => cookie.name.includes("-auth-token"))) {
+    return NextResponse.next({ request });
+  }
   let response = NextResponse.next({ request });
   const supabase = createServerClient(url, key, {
     cookieOptions: { sameSite: "none", secure: true },

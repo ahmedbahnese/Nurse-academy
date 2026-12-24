@@ -29,6 +29,7 @@
  * layout and any page in the same request share one query.
  */
 import { cache } from "react";
+import { unstable_cache } from "next/cache";
 import { createPublicClient } from "@/lib/supabase/public";
 import { MODULE_KEYS, MODULE_LABELS } from "@/lib/platform-modules-keys";
 import type { PlatformModuleKey } from "@/lib/platform-modules-keys";
@@ -40,8 +41,22 @@ function allEnabled(): Set<PlatformModuleKey> {
   return new Set(MODULE_KEYS);
 }
 
+/**
+ * Disabled module keys, cached 60s (Batch 25): the root layout header
+ * reads this per dynamic request. The admin toggle revalidates the
+ * "platform-modules" tag. Fail-open: [] on any read failure.
+ */
+const getDisabledModulesCached = unstable_cache(
+  async (): Promise<PlatformModuleKey[]> => {
+    const enabled = await readEnabledModules();
+    return MODULE_KEYS.filter((key) => !enabled.has(key));
+  },
+  ["disabled-platform-modules"],
+  { revalidate: 60, tags: ["platform-modules"] }
+);
+
 /** Enabled module keys. Fail-open: any read failure returns all keys. */
-export const getEnabledModules = cache(async (): Promise<Set<PlatformModuleKey>> => {
+async function readEnabledModules(): Promise<Set<PlatformModuleKey>> {
   try {
     const supabase = createPublicClient();
     const { data, error } = await supabase.from("platform_modules").select("key,enabled");
@@ -59,6 +74,11 @@ export const getEnabledModules = cache(async (): Promise<Set<PlatformModuleKey>>
   } catch {
     return allEnabled();
   }
+}
+
+export const getEnabledModules = cache(async (): Promise<Set<PlatformModuleKey>> => {
+  const disabled = await getDisabledModulesCached();
+  return new Set(MODULE_KEYS.filter((key) => !disabled.includes(key)));
 });
 
 /** True when the module is enabled — or when the key is unknown (fail open). */
