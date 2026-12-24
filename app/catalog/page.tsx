@@ -6,6 +6,7 @@ import { createPublicClient } from "@/lib/supabase/public";
 import { SITE_URL } from "@/lib/seo";
 import { seoMetadataForPage } from "@/lib/site-settings";
 import type { ManagedCourse } from "@/lib/supabase/types";
+import { enrichCourses } from "@/lib/public-courses";
 
 export function generateMetadata(): Promise<Metadata> {
   return seoMetadataForPage("catalog", {
@@ -41,7 +42,7 @@ export default async function CatalogPage() {
         title={{ ar: "اكتشف الدورات", en: "Explore courses" }}
         description={{ ar: "تصفح الدورات المنشورة فعليًا في Nurse Academy. لا تظهر سجلات توضيحية أو تجريبية.", en: "Browse courses actually published in Nurse Academy. No illustrative or sample records are shown." }}
       />
-      <CatalogExplorer managedCourses={(data ?? []) as ManagedCourse[]} coursesLoadError={Boolean(error)} />
+      <CatalogExplorer managedCourses={await enrichCourses(supabase, (data ?? []) as ManagedCourse[])} coursesLoadError={Boolean(error)} />
     </>
   );
 }

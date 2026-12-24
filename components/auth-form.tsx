@@ -4,6 +4,7 @@ import Link from "next/link";
 import { signInAction, signInWithOAuthAction, signUpAction } from "@/app/auth/actions";
 import { useLanguage } from "@/components/language-provider";
 import { OAUTH_PROVIDER_IDS, oauthProviderBrand, type OAuthProvider } from "@/lib/oauth";
+import { BrandMark as SiteBrandMark } from "@/components/brand-mark";
 
 function BrandMark({ provider }: { provider: OAuthProvider }) {
   if (provider === "google") {
@@ -53,7 +54,17 @@ export function AuthForm({ mode, result = "", next = "/dashboard", forceAccountC
 
   return (
     <section className="section section-tight">
-      <div className="container auth-layout">
+      <div className="container auth-layout auth-split">
+        <aside className="auth-brand-panel" aria-hidden="true">
+          <SiteBrandMark />
+          <h2>{ar ? "✦ تعلّم التمريض مجانًا، خطوة بخطوة" : "✦ Learn nursing free, step by step"}</h2>
+          <ul className="auth-benefits">
+            <li><span>✓</span>{ar ? "دورات منشورة بفيديو وقوائم مهارات وامتحانات" : "Published courses with video, checklists, and exams"}</li>
+            <li><span>✓</span>{ar ? "شهادة قابلة للتحقق عند الاجتياز والإكمال" : "A verifiable certificate on passing and completing"}</li>
+            <li><span>✓</span>{ar ? "من الهاتف أو الكمبيوتر — ويُثبَّت كتطبيق" : "Phone or computer — installable as an app"}</li>
+            <li><span>✓</span>{ar ? "مجاني بالكامل، بدون مدفوعات" : "Completely free, no payments"}</li>
+          </ul>
+        </aside>
         <div className="form-card auth-card">
           <p className="section-kicker">NURSE ACADEMY</p>
           <h1 className="section-title">{signup ? copy.create : copy.enter}</h1>

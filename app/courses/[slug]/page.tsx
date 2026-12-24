@@ -8,6 +8,7 @@ import { loadCourseNav } from "@/lib/course-progress";
 import { createClient } from "@/lib/supabase/server";
 import { createSeoMetadata, SITE_NAME, SITE_URL } from "@/lib/seo";
 import type { ManagedCourse } from "@/lib/supabase/types";
+import { enrichCourses } from "@/lib/public-courses";
 
 type PageProps = { params: Promise<{ slug: string }>; searchParams: Promise<{ enroll?: string }> };
 export const dynamic = "force-dynamic";
@@ -188,10 +189,19 @@ export default async function CoursePage({ params, searchParams }: PageProps) {
     const { data: myAssignmentSubmissions } = isStudent && user && assignmentIds.length
       ? await supabase.from("assignment_submissions").select("id,assignment_id,attempt_number,status,grade,submitted_at").eq("student_id", user.id).in("assignment_id", assignmentIds).order("attempt_number", { ascending: false }).limit(200)
       : { data: [] as never[] };
+    // Batch 22: related = other published courses (real), rich cards.
+    const { data: relatedRows } = await supabase
+      .from("courses")
+      .select("id,title_ar,title_en,slug,description_ar,description_en,category_ar,category_en,level_ar,level_en,status,created_at,updated_at")
+      .eq("status", "published")
+      .neq("id", managed.id)
+      .order("created_at", { ascending: false })
+      .limit(3);
+    const relatedCourses = await enrichCourses(supabase, (relatedRows ?? []) as ManagedCourse[]);
     return (
       <>
         <JsonLd data={structuredData} />
-        <ManagedCourseDetail course={managed} academy={academy} exams={examRows ?? []} assignments={publishedAssignments ?? []} assignmentSubmissions={myAssignmentSubmissions ?? []} enrollment={{ isSignedIn: Boolean(user), isStudent, isEnrolled }} firstLessonSlug={firstLessonSlug} enrollStatus={query.enroll ?? ""} nav={nav} />
+        <ManagedCourseDetail relatedCourses={relatedCourses} course={managed} academy={academy} exams={examRows ?? []} assignments={publishedAssignments ?? []} assignmentSubmissions={myAssignmentSubmissions ?? []} enrollment={{ isSignedIn: Boolean(user), isStudent, isEnrolled }} firstLessonSlug={firstLessonSlug} enrollStatus={query.enroll ?? ""} nav={nav} />
       </>
     );
   }

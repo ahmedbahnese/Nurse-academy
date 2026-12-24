@@ -4,6 +4,8 @@ import { HomeContent } from "@/components/home-content";
 import { createPublicClient } from "@/lib/supabase/public";
 import { getPublishedSiteSettings, seoMetadataForPage } from "@/lib/site-settings";
 import type { ManagedCourse } from "@/lib/supabase/types";
+import { enrichCourses } from "@/lib/public-courses";
+import { categoryTiles, sortCourses } from "@/lib/course-cards";
 
 export function generateMetadata(): Promise<Metadata> {
   return seoMetadataForPage("home", {
@@ -50,7 +52,7 @@ export default async function HomePage() {
         .select("id,title_ar,title_en,slug,description_ar,description_en,category_ar,category_en,level_ar,level_en,status,created_at,updated_at", { count: "exact" })
         .eq("status", "published")
         .order("created_at", { ascending: false })
-        .limit(6),
+        .limit(100),
       // Explicit columns only: academies was built live outside Git, but
       // these columns were confirmed live 2026-11-30 (batch 2 report §2).
       // It is absent from the generated DB types, so the row shape is
@@ -82,6 +84,14 @@ export default async function HomePage() {
     }))
     .filter((academy) => academy.slug && (academy.name_ar || academy.name_en));
 
+  // Batch 22: real lessons/exams counts + academy per course, category
+  // tiles from real categories. Featured = most real content first.
+  const enriched = await enrichCourses(supabase, (courses ?? []) as ManagedCourse[]);
+  const featured = sortCourses(enriched, "featured", "ar").slice(0, 6);
+  const totalLessons = enriched.every((c) => c.lessonsCount !== null)
+    ? enriched.reduce((sum, c) => sum + (c.lessonsCount ?? 0), 0) : null;
+  const totalExams = enriched.every((c) => c.examsCount !== null)
+    ? enriched.reduce((sum, c) => sum + (c.examsCount ?? 0), 0) : null;
   const settings = await getPublishedSiteSettings();
   return (
     <>
@@ -89,7 +99,10 @@ export default async function HomePage() {
       <HomeContent
         hero={settings.hero}
         sections={settings.sections}
-        managedCourses={(courses ?? []) as ManagedCourse[]}
+        managedCourses={featured}
+        categories={categoryTiles(enriched)}
+        totalLessons={coursesError ? null : totalLessons}
+        totalExams={coursesError ? null : totalExams}
         coursesLoadError={Boolean(coursesError)}
         publishedCourseCount={publishedCourseCount ?? null}
         publishedAcademyCount={academiesError ? null : publicAcademies.length}

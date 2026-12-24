@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { initialsOf } from "@/lib/course-cards";
 import { useMemo, useState } from "react";
 import { useLanguage } from "@/components/language-provider";
 import { FloatingWindow } from "@/components/floating-window";
@@ -81,7 +82,7 @@ export function AcademiesDirectory({
                 const courseCount = courseCounts[academy.id];
                 return (
                   <article className="directory-card" key={academy.id}>
-                    <span className="directory-avatar" aria-hidden="true">{name.trim().charAt(0) || "N"}</span>
+                    <span className="directory-avatar" aria-hidden="true">{initialsOf(name)}</span>
                     <div>
                       <h3>
                         <button type="button" className="text-link" onClick={() => setOpenId(academy.id)}>

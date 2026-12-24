@@ -115,6 +115,88 @@ function isExempt(pathname: string): boolean {
   return false;
 }
 
+
+/**
+ * Soft-404 fix (Batch 22): unknown course/lesson/exam slugs answered
+ * HTTP 200 because the sibling loading.tsx streams its skeleton shell
+ * (status 200) before generateMetadata/page notFound() can run —
+ * verified locally with next start + curl. The existence check must
+ * therefore happen BEFORE streaming, here in middleware: a published
+ * course slug (and lesson/exam under it) is verified against the anon
+ * REST API; a definitely-missing one is rewritten to an unmatched
+ * path so Next renders the not-found page with a real 404 status.
+ * FAIL-OPEN: any fetch error/timeout/missing env lets the request
+ * through (the page still calls notFound() for content). Published
+ * slugs are cached 30s; a cache miss does one direct query so a
+ * just-published course is never false-404ed.
+ */
+const COURSE_SLUGS_TTL_MS = 30_000;
+let cachedCourseSlugs: { at: number; slugs: Set<string> } | null = null;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+async function restRows(path: string): Promise<Array<Record<string, unknown>> | null> {
+  try {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    if (!url || !key) return null;
+    const res = await fetch(`${url.replace(/\/+$/, "")}/rest/v1/${path}`, {
+      headers: { apikey: key, Authorization: `Bearer ${key}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(3000)
+    });
+    if (!res.ok) return null;
+    const rows = (await res.json()) as unknown;
+    return Array.isArray(rows) ? (rows as Array<Record<string, unknown>>) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function publishedCourseId(slug: string): Promise<string | null | "unknown"> {
+  const now = Date.now();
+  if (cachedCourseSlugs && now - cachedCourseSlugs.at < COURSE_SLUGS_TTL_MS && cachedCourseSlugs.slugs.has(slug)) {
+    // Known published; id only needed for lesson/exam checks.
+    const rows = await restRows(`courses?select=id&slug=eq.${encodeURIComponent(slug)}&status=eq.published&limit=1`);
+    if (rows === null) return "unknown";
+    return rows.length ? String(rows[0].id) : null;
+  }
+  const rows = await restRows("courses?select=id,slug&status=eq.published&limit=500");
+  if (rows === null) return "unknown";
+  cachedCourseSlugs = { at: now, slugs: new Set(rows.map((row) => String(row.slug))) };
+  const match = rows.find((row) => String(row.slug) === slug);
+  return match ? String(match.id) : null;
+}
+
+/** True when the course path definitely does not exist. */
+async function coursePathMissing(pathname: string): Promise<boolean> {
+  const parts = pathname.split("/").filter(Boolean).map((part) => {
+    try { return decodeURIComponent(part); } catch { return part; }
+  });
+  if (parts[0] !== "courses" || parts.length < 2) return false;
+  const courseId = await publishedCourseId(parts[1]);
+  if (courseId === "unknown") return false;
+  if (!courseId) return true;
+  if (parts.length === 2) return false;
+  if (parts[2] === "lessons" && parts[3]) {
+    const sections = await restRows(`course_sections?select=id&course_id=eq.${courseId}&limit=500`);
+    if (sections === null) return false;
+    if (!sections.length) return true;
+    const ids = sections.map((row) => String(row.id)).join(",");
+    const lessons = await restRows(
+      `course_lessons?select=id&section_id=in.(${ids})&slug=eq.${encodeURIComponent(parts[3])}&status=eq.published&limit=1`
+    );
+    return lessons !== null && lessons.length === 0;
+  }
+  if (parts[2] === "exams" && parts[3]) {
+    if (!UUID_RE.test(parts[3])) return true;
+    const exams = await restRows(
+      `exams?select=id&id=eq.${parts[3]}&course_id=eq.${courseId}&status=eq.published&limit=1`
+    );
+    return exams !== null && exams.length === 0;
+  }
+  return false;
+}
+
 export async function middleware(request: NextRequest) {
   const response = await updateSession(request);
   const pathname = request.nextUrl.pathname;
@@ -130,7 +212,21 @@ export async function middleware(request: NextRequest) {
   }
 
   const enabled = await getEnabledModulesCached();
-  if (enabled.has(moduleKey)) return response;
+  if (enabled.has(moduleKey)) {
+    // Soft-404: only when the courses module is on (a disabled module
+    // rewrites to /module-disabled below, unchanged).
+    if (pathname.startsWith("/courses/") && (await coursePathMissing(pathname))) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/not-found";
+      url.search = "";
+      const rewrite = NextResponse.rewrite(url);
+      for (const cookie of response.cookies.getAll()) {
+        rewrite.cookies.set(cookie.name, cookie.value);
+      }
+      return rewrite;
+    }
+    return response;
+  }
 
   const url = request.nextUrl.clone();
   url.pathname = "/module-disabled";

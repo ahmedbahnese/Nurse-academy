@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { initialsOf } from "@/lib/course-cards";
 import { useMemo, useState } from "react";
 import { useLanguage } from "@/components/language-provider";
 import { FloatingWindow } from "@/components/floating-window";
@@ -84,7 +85,7 @@ export function InstructorsDirectory({
             <div className="directory-grid">
               {filtered.map((instructor) => (
                 <article className="directory-card" key={instructor.id}>
-                  <span className="directory-avatar" aria-hidden="true">{instructor.display_name.trim().charAt(0) || "N"}</span>
+                  <span className="directory-avatar" aria-hidden="true">{initialsOf(instructor.display_name)}</span>
                   <div>
                     <h3>
                       <button type="button" className="text-link" onClick={() => setOpenId(instructor.id)}>

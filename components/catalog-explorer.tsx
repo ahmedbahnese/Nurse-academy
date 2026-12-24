@@ -3,11 +3,11 @@
 import { useMemo, useState } from "react";
 import { useLanguage } from "@/components/language-provider";
 import { ManagedCourseCard } from "@/components/managed-course-card";
-import type { ManagedCourse } from "@/lib/supabase/types";
+import { sortCourses, type CatalogSort, type CourseCardData } from "@/lib/course-cards";
 
 type Localized = { ar: string; en: string };
 
-export function CatalogExplorer({ managedCourses = [], coursesLoadError = false }: { managedCourses?: ManagedCourse[]; coursesLoadError?: boolean }) {
+export function CatalogExplorer({ managedCourses = [], coursesLoadError = false }: { managedCourses?: CourseCardData[]; coursesLoadError?: boolean }) {
   const { locale } = useLanguage();
   // The initial search text comes from ?q= in the URL, read in the state
   // initializer (client only) so the catalog page itself can stay a cached
@@ -16,18 +16,20 @@ export function CatalogExplorer({ managedCourses = [], coursesLoadError = false 
   const [query, setQuery] = useState(
     () => (typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("q") ?? "")
   );
-  const [categoryKey, setCategoryKey] = useState("all");
+  const [categoryKey, setCategoryKey] = useState(
+    () => (typeof window === "undefined" ? "all" : new URLSearchParams(window.location.search).get("category") ?? "all")
+  );
   const [levelKey, setLevelKey] = useState("all");
   // Newest first by default; title sort is locale-aware.
-  const [sortKey, setSortKey] = useState<"newest" | "oldest" | "title">("newest");
+  const [sortKey, setSortKey] = useState<CatalogSort>("featured");
   const ar = locale === "ar";
-  const filtersActive = query.trim() !== "" || categoryKey !== "all" || levelKey !== "all" || sortKey !== "newest";
+  const filtersActive = query.trim() !== "" || categoryKey !== "all" || levelKey !== "all" || sortKey !== "featured";
 
   function clearFilters() {
     setQuery("");
     setCategoryKey("all");
     setLevelKey("all");
-    setSortKey("newest");
+    setSortKey("featured");
   }
 
   const categoryOptions = useMemo(() => {
@@ -61,12 +63,8 @@ export function CatalogExplorer({ managedCourses = [], coursesLoadError = false 
         && (categoryKey === "all" || category === categoryKey)
         && (levelKey === "all" || level === levelKey);
     });
-    const titleOf = (course: ManagedCourse) => (ar ? course.title_ar || course.title_en : course.title_en || course.title_ar);
-    if (sortKey === "title") list.sort((a, b) => titleOf(a).localeCompare(titleOf(b), ar ? "ar" : "en"));
-    else if (sortKey === "oldest") list.sort((a, b) => (a.created_at || "").localeCompare(b.created_at || ""));
-    else list.sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
-    return list;
-  }, [managedCourses, query, categoryKey, levelKey, sortKey, ar]);
+    return sortCourses(list, sortKey, locale);
+  }, [managedCourses, query, categoryKey, levelKey, sortKey, ar, locale]);
 
   return (
     <section className="section">
@@ -80,7 +78,9 @@ export function CatalogExplorer({ managedCourses = [], coursesLoadError = false 
             <span id="sort-filter-label" className="catalog-filter-label">{ar ? "الترتيب" : "Sort"}</span>
             <div className="category-row" role="group" aria-labelledby="sort-filter-label">
               {([
+                { key: "featured", ar: "المميزة", en: "Featured" },
                 { key: "newest", ar: "الأحدث", en: "Newest" },
+                { key: "lessons", ar: "الأكثر دروسًا", en: "Most lessons" },
                 { key: "oldest", ar: "الأقدم", en: "Oldest" },
                 { key: "title", ar: "العنوان (أ–ي)", en: "Title (A–Z)" }
               ] as const).map((option) => (
@@ -115,7 +115,7 @@ export function CatalogExplorer({ managedCourses = [], coursesLoadError = false 
         </div>
         {filteredCourses.length > 0 ? (
           <section className="catalog-results" aria-labelledby="published-results-title">
-            <div className="catalog-results-heading"><div><span className="section-kicker">{ar ? "من قاعدة البيانات" : "From the database"}</span><h2 id="published-results-title">{ar ? "الدورات المنشورة" : "Published courses"}</h2></div><span className="count-pill">{filteredCourses.length}</span></div>
+            <div className="catalog-results-heading"><div><span className="section-kicker">{ar ? "من قاعدة البيانات" : "From the database"}</span><h2 id="published-results-title">{ar ? "الدورات المنشورة" : "Published courses"}</h2></div><span className="count-pill">{ar ? `تم العثور على ${filteredCourses.length} دورة` : `${filteredCourses.length} courses found`}</span></div>
             <div className="course-grid">{filteredCourses.map((course) => <ManagedCourseCard key={course.id} course={course} locale={locale} />)}</div>
           </section>
         ) : (
