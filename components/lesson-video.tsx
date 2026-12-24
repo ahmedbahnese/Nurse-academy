@@ -7,12 +7,22 @@
 //   playing, on pause, and when the page hides. Reopening the lesson
 //   seeks back to where the student stopped and shows a small chip
 //   with a "start over" button. Finishing the video clears the save.
-// - No stutter: preload="auto" makes the browser progressively buffer
-//   ahead of the playhead (range requests against the signed storage
-//   URL) instead of waiting for each chunk at the moment it is needed,
-//   and the resume seek fetches from the saved position directly.
+// - Data saving (Batch 21, audit H3): preload="metadata" instead of
+//   "auto", so opening the lesson no longer downloads the whole mp4 —
+//   only enough to show duration/first frame and apply the resume seek.
+//   On data-saver or 2g connections preload drops to "none" (nothing
+//   downloads until play; the resume seek then applies as metadata
+//   loads). Once the student presses play, preload switches to "auto"
+//   so the browser progressively buffers ahead of the playhead (range
+//   requests against the signed storage URL) — the anti-stutter
+//   behavior is kept during playback, where it matters.
+// - Embeds (YouTube/Vimeo): LessonVideoEmbed below is a click-to-load
+//   facade — no third-party iframe (and its trackers/bytes) until the
+//   student taps play. The lesson page still renders a bare iframe;
+//   swapping it for <LessonVideoEmbed> is a one-line change there.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { embedAutoplayUrl, preferredVideoPreload, type ConnectionLike } from "@/lib/video-preload";
 
 type SavedProgress = { t: number; d: number; at: number };
 
@@ -30,11 +40,28 @@ export function LessonVideo({ src, storageKey, ar }: { src: string; storageKey: 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const lastSaveRef = useRef(0);
   const [resumedAt, setResumedAt] = useState<number | null>(null);
+  const [playing, setPlaying] = useState(false);
+  // Data-saver / 2g: download nothing until play. Server snapshot is
+  // "metadata" (matches SSR); the client snapshot applies right after
+  // hydration, before any meaningful download.
+  const connectionPreload = useSyncExternalStore(
+    () => () => {},
+    () => preferredVideoPreload((navigator as Navigator & { connection?: ConnectionLike }).connection),
+    () => "metadata" as const
+  );
+  const preload = playing ? "auto" : connectionPreload;
   const key = `na-video-progress:${storageKey}`;
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
+
+    // Progressive buffering ahead of the playhead once actually playing.
+    const onPlay = () => {
+      video.preload = "auto";
+      setPlaying(true);
+    };
+    video.addEventListener("play", onPlay);
 
     const readSaved = (): SavedProgress | null => {
       try {
@@ -98,6 +125,7 @@ export function LessonVideo({ src, storageKey, ar }: { src: string; storageKey: 
     window.addEventListener("pagehide", save);
     return () => {
       save();
+      video.removeEventListener("play", onPlay);
       video.removeEventListener("loadedmetadata", onLoadedMetadata);
       video.removeEventListener("timeupdate", onTimeUpdate);
       video.removeEventListener("pause", save);
@@ -120,7 +148,7 @@ export function LessonVideo({ src, storageKey, ar }: { src: string; storageKey: 
 
   return (
     <div className="lesson-video-wrap">
-      <video ref={videoRef} src={src} controls playsInline preload="auto" />
+      <video ref={videoRef} src={src} controls playsInline preload={preload} />
       {resumedAt !== null && (
         <div className="lesson-video-resume" role="status">
           <span>{ar ? `استكمال من ${formatTime(resumedAt)}` : `Resumed from ${formatTime(resumedAt)}`}</span>
@@ -133,5 +161,39 @@ export function LessonVideo({ src, storageKey, ar }: { src: string; storageKey: 
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * Click-to-load facade for embedded lesson videos (YouTube/Vimeo).
+ * Renders a play button only — the third-party iframe loads (with
+ * autoplay) after the student taps, saving data and trackers on
+ * lesson open. Same allow/fullscreen behavior as the bare iframe it
+ * replaces.
+ */
+export function LessonVideoEmbed({ src, title, ar }: { src: string; title: string; ar: boolean }) {
+  const [loaded, setLoaded] = useState(false);
+  if (loaded) {
+    return (
+      <iframe
+        src={embedAutoplayUrl(src)}
+        title={title}
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+        allowFullScreen
+      />
+    );
+  }
+  return (
+    <button
+      type="button"
+      className="lesson-video-embed-facade"
+      onClick={() => setLoaded(true)}
+      aria-label={ar ? `تشغيل الفيديو: ${title}` : `Play video: ${title}`}
+    >
+      <span className="lesson-video-embed-play" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5Z" /></svg>
+      </span>
+      <span>{ar ? "تشغيل الفيديو" : "Play video"}</span>
+    </button>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parsePreviewRole, previewEffectiveRoles, previewRoleLabel, previewTargetPath, readPreviewRoleFromCookieString } from "../lib/role-preview";
+import { parsePreviewRole, previewEffectiveRoles, previewRoleLabel, previewTargetPath, readPreviewRoleFromCookieString, resolveEffectiveRoles, PREVIEW_ROLES } from "../lib/role-preview";
 
 describe("parsePreviewRole", () => {
   it("accepts exactly the four preview roles and nothing else", () => {
@@ -29,7 +29,57 @@ describe("previewEffectiveRoles", () => {
     expect(previewEffectiveRoles("student")).toEqual(["student"]);
     expect(previewEffectiveRoles("academy-instructor")).toEqual(["teacher"]);
     expect(previewEffectiveRoles("independent-instructor")).toEqual(["teacher"]);
-    expect(previewEffectiveRoles("academy-manager")).toEqual(["admin"]);
+  });
+
+  it("academy-manager narrows to NO app role (membership-scoped, audit H7)", () => {
+    // A real academy manager holds no user_roles row for managing —
+    // scope comes from academy_memberships. The old ["admin"] mapping
+    // passed every admin guard/action while previewing a manager.
+    expect(previewEffectiveRoles("academy-manager")).toEqual([]);
+  });
+
+  it("no preview ever yields admin", () => {
+    for (const role of PREVIEW_ROLES) {
+      expect(previewEffectiveRoles(role)).not.toContain("admin");
+    }
+  });
+});
+
+describe("resolveEffectiveRoles", () => {
+  it("real accounts without a preview cookie keep their raw roles", () => {
+    expect(resolveEffectiveRoles(["admin"], null)).toEqual({ roles: ["admin"], previewRole: null });
+    expect(resolveEffectiveRoles(["admin", "student", "teacher"], undefined)).toEqual({
+      roles: ["admin", "student", "teacher"],
+      previewRole: null
+    });
+    expect(resolveEffectiveRoles(["student"], null)).toEqual({ roles: ["student"], previewRole: null });
+    expect(resolveEffectiveRoles([], null)).toEqual({ roles: [], previewRole: null });
+  });
+
+  it("manager preview strips admin (and every other app role) from an admin account", () => {
+    expect(resolveEffectiveRoles(["admin"], "academy-manager")).toEqual({
+      roles: [],
+      previewRole: "academy-manager"
+    });
+    expect(resolveEffectiveRoles(["admin", "student", "teacher"], "academy-manager").roles).toEqual([]);
+  });
+
+  it("student/instructor previews narrow an admin account to that role only", () => {
+    expect(resolveEffectiveRoles(["admin", "student", "teacher"], "student").roles).toEqual(["student"]);
+    expect(resolveEffectiveRoles(["admin", "student", "teacher"], "academy-instructor").roles).toEqual(["teacher"]);
+    expect(resolveEffectiveRoles(["admin"], "independent-instructor").roles).toEqual(["teacher"]);
+  });
+
+  it("a preview cookie on a non-admin account is ignored entirely", () => {
+    expect(resolveEffectiveRoles(["student"], "academy-manager")).toEqual({ roles: ["student"], previewRole: null });
+    expect(resolveEffectiveRoles(["teacher"], "student")).toEqual({ roles: ["teacher"], previewRole: null });
+    expect(resolveEffectiveRoles([], "student")).toEqual({ roles: [], previewRole: null });
+  });
+
+  it("an invalid cookie value leaves a real admin untouched", () => {
+    expect(resolveEffectiveRoles(["admin"], "admin")).toEqual({ roles: ["admin"], previewRole: null });
+    expect(resolveEffectiveRoles(["admin"], "")).toEqual({ roles: ["admin"], previewRole: null });
+    expect(resolveEffectiveRoles(["admin"], "garbage")).toEqual({ roles: ["admin"], previewRole: null });
   });
 });
 

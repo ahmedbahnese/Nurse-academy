@@ -30,15 +30,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const path = `/courses/${slug}`;
   const managed = await getPublishedCourse(slug);
   if (!managed) {
-    return createSeoMetadata({
-      title: "الدورة غير موجودة",
-      description: "لا يوجد سجل دورة منشور بهذا الرابط.",
-      path,
-      index: false,
-      follow: false,
-      canonical: false,
-      includeSocial: false
-    });
+    // Soft-404 fix (audit 2026-12-24): the page already called
+    // notFound(), but the sibling loading.tsx streams a 200 shell before
+    // the page resolves, so unknown slugs answered 200. Metadata is
+    // resolved before streaming starts, so notFound() here returns a
+    // real 404 status.
+    notFound();
   }
 
   const title = managed.title_ar || managed.title_en;
@@ -85,6 +82,11 @@ export default async function CoursePage({ params, searchParams }: PageProps) {
       sectionIds.length
         ? supabase
             .from("course_lessons")
+            // checklist is selected ONLY so loadCourseNav can count items
+            // server-side (totals/progress for every visitor). Item texts
+            // must never reach the client: buildCourseNav copies explicit
+            // fields only (audit H2) — do not pass lessonRows to any
+            // client component.
             .select("id,section_id,slug,title_ar,title_en,position,duration_minutes,checklist")
             .in("section_id", sectionIds)
             .eq("status", "published")

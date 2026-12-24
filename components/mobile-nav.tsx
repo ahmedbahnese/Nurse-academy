@@ -2,8 +2,9 @@
 
 // Mobile navigation (Batch 19, Ahmed 2026-12-19): on phone (≤768px) a
 // fixed bottom navigation bar AND a side-menu drawer opened from the
-// header hamburger. Client component using the existing /api/me pattern
-// (same as the header avatar), so ISR/static pages are untouched.
+// header hamburger. Client component reading /api/me through the shared
+// cached client (lib/me-client, audit H5 — no refetch per navigation),
+// so ISR/static pages are untouched.
 // No destination is lost vs desktop: the drawer carries every CMS menu
 // link, the info pages, role dashboards, settings, and log out last in
 // red (avatar-menu convention).
@@ -12,6 +13,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { signOutAction } from "@/app/auth/actions";
+import { useMeUser, type MeUser as SharedMeUser } from "@/lib/me-client";
 import { useLanguage } from "@/components/language-provider";
 import {
   DEFAULT_SITE_SETTINGS,
@@ -19,7 +21,7 @@ import {
   type SiteSettings
 } from "@/lib/site-settings";
 
-type MeUser = { id: string; displayName: string; email: string; roles: string[] } | null;
+type MeUser = SharedMeUser | null;
 
 const ICONS: Record<string, React.ReactNode> = {
   home: <path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1Z" />,
@@ -65,23 +67,10 @@ export function MobileNav({
   const pathname = usePathname();
   const { locale } = useLanguage();
   const ar = locale === "ar";
-  const [user, setUser] = useState<MeUser | undefined>(undefined);
+  // Shared cached /api/me (lib/me-client): navigation re-checks hit the
+  // cache instead of refetching; auth transitions force a refresh.
+  const user: MeUser | undefined = useMeUser();
   const [drawerOpen, setDrawerOpen] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/me", { credentials: "same-origin" })
-      .then((response) => (response.ok ? response.json() : { user: null }))
-      .then((data: { user?: MeUser }) => {
-        if (!cancelled) setUser(data.user ?? null);
-      })
-      .catch(() => {
-        if (!cancelled) setUser(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [pathname]);
 
   useEffect(() => {
     const open = () => setDrawerOpen(true);

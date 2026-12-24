@@ -107,4 +107,33 @@ describe("loadCourseNav", () => {
     expect(two.checklistDone).toBe(1);
     expect(two.examState).toBe("todo");
   });
+
+  it("does not mark an exam passed while its essays await manual grading (audit H6)", async () => {
+    const nav = await loadCourseNav(
+      stubClient({
+        exam_attempts: [
+          // Auto score already above the pass mark, essay still ungraded.
+          { exam_id: "e1", score_percent: 90, status: "graded", answers: { q1: { answer: "نص المقال" } } },
+          // Essay graded → final score counts.
+          { exam_id: "e2", score_percent: 90, status: "graded", answers: { q2: { answer: "نص", manual_score: 5 } } }
+        ],
+        exam_questions: [
+          { id: "q1", exam_id: "e1" },
+          { id: "q2", exam_id: "e2" }
+        ]
+      }),
+      sections,
+      lessons,
+      exams,
+      "student-1",
+      null
+    );
+    const flat = nav.sections.flatMap((s) => s.lessons);
+    expect(flat.find((l) => l.slug === "lesson-one")!.examState).toBe("todo");
+    expect(flat.find((l) => l.slug === "lesson-two")!.examState).toBe("passed");
+    // Checklist totals still derive from the server-side checklist rows,
+    // and no item text reaches the nav payload (audit H2).
+    expect(JSON.stringify(nav)).not.toContain("Check pulse");
+    expect(flat.find((l) => l.slug === "lesson-one")!.checklistTotal).toBe(2);
+  });
 });

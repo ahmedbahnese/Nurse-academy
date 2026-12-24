@@ -98,7 +98,18 @@ export function buildCourseNav(
     const exam = extras.exams?.get(lesson.id);
     const isCompleted = completed.has(lesson.id);
     return {
-      ...lesson,
+      // Explicit fields only — NEVER spread the lesson row. Callers select
+      // extra columns server-side (course_lessons.checklist for the item
+      // counts), and this nav object is passed to client components, so a
+      // spread serialised every checklist item text into the public
+      // course-page payload for guests (audit H2, 2026-12-24).
+      id: lesson.id,
+      section_id: lesson.section_id,
+      slug: lesson.slug,
+      position: lesson.position,
+      title_ar: lesson.title_ar,
+      title_en: lesson.title_en,
+      duration_minutes: lesson.duration_minutes,
       state: lesson.slug === currentSlug ? "current" : isCompleted ? "completed" : "todo",
       checklistTotal,
       checklistDone,
@@ -113,7 +124,10 @@ export function buildCourseNav(
   const sectionsOut: CourseNavSection[] = orderedSections.map((section) => {
     const sectionLessons = flat.filter((lesson) => lesson.section_id === section.id);
     return {
-      ...section,
+      id: section.id,
+      position: section.position,
+      title_ar: section.title_ar,
+      title_en: section.title_en,
       lessons: sectionLessons,
       completedCount: sectionLessons.filter((lesson) => lesson.state === "completed").length
     };

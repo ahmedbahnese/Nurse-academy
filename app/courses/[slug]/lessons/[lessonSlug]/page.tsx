@@ -6,11 +6,12 @@ import { sanitizeLessonHtml } from "@/lib/sanitize";
 import { createClient } from "@/lib/supabase/server";
 import { parseVideoUrl } from "@/lib/video";
 import { parseChecklist, isChecklistComplete } from "@/lib/checklist";
+import { deriveExamResult, loadEssayQuestionIds } from "@/lib/exam-result";
 import { buildCourseNav } from "@/lib/course-nav";
 import { CourseNavigator } from "@/components/course-navigator";
 import { BilingualText } from "@/components/bilingual-text";
 import { LessonChecklist, MarkCompleteButton } from "@/components/lesson-interactions";
-import { LessonVideo } from "@/components/lesson-video";
+import { LessonVideo, LessonVideoEmbed } from "@/components/lesson-video";
 import { ResourceGallery, type GalleryResource } from "@/components/resource-gallery";
 
 export const dynamic = "force-dynamic";
@@ -27,21 +28,32 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   try {
     const { slug, lessonSlug } = await params;
     const supabase = await createClient();
-    const { data: course } = await supabase
+    const { data: course, error: courseError } = await supabase
       .from("courses")
       .select("id,title_ar,title_en")
       .eq("slug", slug)
       .eq("status", "published")
       .maybeSingle();
-    if (!course) return fallback;
-    const { data: sectionRows } = await supabase
+    // Soft-404 fix (audit 2026-12-24): unknown course/lesson slugs must
+    // answer a real 404. The page's notFound() runs after the sibling
+    // loading.tsx has streamed a 200 shell; metadata resolves first, so
+    // notFound() here sets the status. A read ERROR still falls back —
+    // a transient DB failure is not a missing lesson.
+    if (!course) {
+      if (!courseError) notFound();
+      return fallback;
+    }
+    const { data: sectionRows, error: sectionError } = await supabase
       .from("course_sections")
       .select("id")
       .eq("course_id", course.id)
       .limit(500);
     const sectionIds = (sectionRows ?? []).map((section) => section.id);
-    if (!sectionIds.length) return fallback;
-    const { data: lesson } = await supabase
+    if (!sectionIds.length) {
+      if (!sectionError) notFound();
+      return fallback;
+    }
+    const { data: lesson, error: lessonError } = await supabase
       .from("course_lessons")
       .select("title_ar,title_en")
       .in("section_id", sectionIds)
@@ -49,7 +61,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       .eq("status", "published")
       .limit(1)
       .maybeSingle();
-    if (!lesson) return fallback;
+    if (!lesson) {
+      if (!lessonError) notFound();
+      return fallback;
+    }
     const lessonTitle = lesson.title_en || lesson.title_ar;
     const courseTitle = course.title_en || course.title_ar;
     if (!lessonTitle) return fallback;
@@ -57,7 +72,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title: courseTitle ? `${lessonTitle} | ${courseTitle} | Nurse Academy` : `${lessonTitle} | Nurse Academy`,
       robots: { index: false, follow: false }
     };
-  } catch {
+  } catch (error) {
+    // notFound() above throws — let it through so the 404 status stands.
+    if (error && typeof error === "object" && "digest" in error && String((error as { digest: unknown }).digest).startsWith("NEXT_NOT_FOUND")) throw error;
     return fallback;
   }
 }
@@ -67,7 +84,7 @@ type CourseSection = { id: string; position: number; title_ar: string; title_en:
 type CourseLesson = { id: string; section_id: string; slug: string; position: number; title_ar: string; title_en: string; summary_ar: string; summary_en: string; content_ar: string; content_en: string; duration_minutes: number | null; video_url: string | null; video_allow_external: boolean; checklist: unknown };
 type CourseResource = { id: string; title_ar: string; title_en: string; resource_type: string; external_url: string | null; storage_path: string | null };
 type LessonExam = { id: string; title_ar: string; title_en: string; duration_minutes: number | null; pass_percent: number; max_attempts: number };
-type ExamAttempt = { id: string; status: string; score_percent: number | null; attempt_number: number; submitted_at: string | null; graded_at: string | null };
+type ExamAttempt = { id: string; status: string; score_percent: number | null; attempt_number: number; submitted_at: string | null; graded_at: string | null; answers: Record<string, { manual_score?: unknown }> | null };
 
 export default async function EnrolledLessonPage({ params }: Props) {
   const { slug, lessonSlug } = await params;
@@ -132,22 +149,37 @@ export default async function EnrolledLessonPage({ params }: Props) {
   const checklistExtras = new Map(
     lessons.map((item) => [item.id, { total: parseChecklist(item.checklist).length, done: checklistDoneCounts.get(item.id) ?? 0 }])
   );
-  // Passed = a non-in-progress attempt whose score meets the exam's pass mark.
+  // Passed = a finally-graded attempt meeting the pass mark. H6: an
+  // attempt with essays awaiting manual grading is pending, so its auto
+  // score never marks the navigator exam row passed.
   const courseExamList = (courseExamRows ?? []) as { id: string; lesson_id: string; title_ar: string; title_en: string; pass_percent: number }[];
-  let examAttempts: { exam_id: string; score_percent: number | null; status: string }[] = [];
+  let examAttempts: { exam_id: string; score_percent: number | null; status: string; answers: Record<string, { manual_score?: unknown }> | null }[] = [];
+  let essayIdsByExam = new Map<string, string[]>();
   if (courseExamList.length > 0) {
-    const { data: attemptRows } = await supabase
-      .from("exam_attempts")
-      .select("exam_id,score_percent,status")
-      .eq("student_id", user.id)
-      .in("exam_id", courseExamList.map((exam) => exam.id))
-      .limit(500);
+    const [{ data: attemptRows }, essayIds] = await Promise.all([
+      supabase
+        .from("exam_attempts")
+        .select("exam_id,score_percent,status,answers")
+        .eq("student_id", user.id)
+        .in("exam_id", courseExamList.map((exam) => exam.id))
+        .limit(500),
+      loadEssayQuestionIds(supabase, courseExamList.map((exam) => exam.id))
+    ]);
     examAttempts = (attemptRows ?? []) as typeof examAttempts;
+    essayIdsByExam = essayIds;
   }
   const examExtras = new Map(
     courseExamList.map((exam) => {
       const passed = examAttempts.some(
-        (attempt) => attempt.exam_id === exam.id && attempt.status !== "in_progress" && attempt.score_percent !== null && attempt.score_percent >= Number(exam.pass_percent ?? 60)
+        (attempt) =>
+          attempt.exam_id === exam.id &&
+          deriveExamResult({
+            status: attempt.status,
+            scorePercent: attempt.score_percent,
+            passPercent: exam.pass_percent,
+            essayQuestionIds: essayIdsByExam.get(exam.id) ?? [],
+            answers: attempt.answers
+          }).passed
       );
       return [exam.lesson_id, { title_ar: exam.title_ar, title_en: exam.title_en, passed }];
     })
@@ -181,17 +213,26 @@ export default async function EnrolledLessonPage({ params }: Props) {
   if (lessonExam) {
     const { data: attemptRows } = await supabase
       .from("exam_attempts")
-      .select("id,status,score_percent,attempt_number,submitted_at,graded_at")
+      .select("id,status,score_percent,attempt_number,submitted_at,graded_at,answers")
       .eq("exam_id", lessonExam.id)
       .eq("student_id", user.id)
       .order("attempt_number", { ascending: false })
       .limit(1);
     latestAttempt = (attemptRows ?? [])[0] as ExamAttempt | undefined ?? null;
   }
-  const attemptResult = latestAttempt && latestAttempt.status !== "in_progress"
-    ? latestAttempt.score_percent !== null
-      ? { score: latestAttempt.score_percent, passed: latestAttempt.score_percent >= Number(lessonExam?.pass_percent ?? 60), pending: false }
-      : { score: null, passed: false, pending: true }
+  // H6: ungraded essays ⇒ pending-grading, never the auto score as a
+  // pass/fail (deriveExamResult; essay ids already loaded for the nav).
+  const derivedResult = latestAttempt
+    ? deriveExamResult({
+        status: latestAttempt.status,
+        scorePercent: latestAttempt.score_percent,
+        passPercent: lessonExam?.pass_percent,
+        essayQuestionIds: lessonExam ? essayIdsByExam.get(lessonExam.id) ?? [] : [],
+        answers: latestAttempt.answers
+      })
+    : null;
+  const attemptResult = derivedResult && derivedResult.state !== "in_progress"
+    ? { score: derivedResult.score, passed: derivedResult.passed, pending: derivedResult.pending }
     : null;
 
   const resources = (resourceRows ?? []) as CourseResource[];
@@ -226,7 +267,7 @@ export default async function EnrolledLessonPage({ params }: Props) {
       <div className="student-lesson-shell">
         <div className="student-lesson-breadcrumbs"><Link href="/dashboard">{ar ? "لوحة الطالب" : "Student dashboard"}</Link><span>›</span><Link href={`/courses/${course.slug}`}><BilingualText en={course.title_en} ar={course.title_ar} layout="inline" /></Link><span>›</span><span><BilingualText en={lesson.title_en} ar={lesson.title_ar} layout="inline" /></span></div>
         <header className="student-lesson-heading"><span className="student-overline">{section ? <BilingualText en={section.title_en} ar={section.title_ar} layout="inline" /> : ""}</span><h1><BilingualText en={lesson.title_en} ar={lesson.title_ar} /></h1>{(lesson.summary_en || lesson.summary_ar) && <p><BilingualText en={lesson.summary_en} ar={lesson.summary_ar} /></p>}<div className="student-lesson-meta">{lesson.duration_minutes !== null && <span><IconClock />{lesson.duration_minutes} {ar ? "دقيقة" : "min"}</span>}<span>{nav.currentIndex + 1} / {lessons.length} {ar ? "درس" : "lessons"}</span></div></header>
-        {videoPlayable && <section className="student-lesson-video"><h2>{ar ? "فيديو الدرس" : "Lesson video"}</h2><div className="lesson-video-player">{video.kind === "direct" ? <LessonVideo src={video.embedUrl!} storageKey={`lesson:${lesson.id}`} ar={ar} /> : <iframe src={video.embedUrl!} title={lesson.title_en || lesson.title_ar} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />}</div>{lesson.video_allow_external && video.watchUrl && <p><a href={video.watchUrl} target="_blank" rel="noreferrer">{ar ? "فتح الفيديو في مصدره ↗" : "Open the video at its source ↗"}</a></p>}</section>}
+        {videoPlayable && <section className="student-lesson-video"><h2>{ar ? "فيديو الدرس" : "Lesson video"}</h2><div className="lesson-video-player">{video.kind === "direct" ? <LessonVideo src={video.embedUrl!} storageKey={`lesson:${lesson.id}`} ar={ar} /> : <LessonVideoEmbed src={video.embedUrl!} title={lesson.title_en || lesson.title_ar} ar={ar} />}</div>{lesson.video_allow_external && video.watchUrl && <p><a href={video.watchUrl} target="_blank" rel="noreferrer">{ar ? "فتح الفيديو في مصدره ↗" : "Open the video at its source ↗"}</a></p>}</section>}
         <article className="student-lesson-content">{sanitizedContentEn || sanitizedContentAr ? <><div dir={sanitizedContentEn ? "ltr" : "rtl"} lang={sanitizedContentEn ? "en" : "ar"}><LessonContentBlock sanitized={sanitizedContentEn || sanitizedContentAr} /></div>{sanitizedContentEn && sanitizedContentAr && <div className="lesson-content-arabic" dir="rtl" lang="ar"><LessonContentBlock sanitized={sanitizedContentAr} /></div>}</> : <p className="student-lesson-no-content">{ar ? "لم يضف ناشر الدورة محتوى نصيًا لهذا الدرس بعد." : "The course publisher has not added lesson text yet."}</p>}</article>
         {safeResources.length > 0 && <section className="student-lesson-resources"><h2>{ar ? "موارد الدرس" : "Lesson resources"}</h2>{videoResources.length > 0 && <ul>{videoResources.map((resource) => <li key={resource.id}><LessonVideo src={resource.href!} storageKey={`resource:${resource.id}`} ar={ar} /><BilingualText en={resource.title_en} ar={resource.title_ar} layout="inline" /></li>)}</ul>}{galleryResources.length > 0 && <ResourceGallery items={galleryResources} ar={ar} />}</section>}
         {checklist.length > 0 && <section className="student-lesson-checklist" id="checklist"><h2>{ar ? "قائمة التحقق" : "Checklist"}</h2><LessonChecklist courseSlug={slug} lessonId={lesson.id} lessonSlug={lesson.slug} items={checklist.map((item) => ({ id: item.id, text_ar: item.text_ar, text_en: item.text_en }))} initialDoneIds={[...doneIds]} ar={ar} /></section>}

@@ -104,4 +104,28 @@ describe("buildCourseNav", () => {
     expect(nav.progressPercent).toBe(0);
     expect(nav.sections.flatMap((s) => s.lessons).every((l) => l.progressFraction === 0)).toBe(true);
   });
+
+  it("never carries checklist item texts (or other extra columns) into the nav payload — audit H2", () => {
+    // The course page selects course_lessons.checklist server-side only to
+    // count items; the nav is passed to client components, so a spread of
+    // the lesson row leaked every item text to guests in the page HTML.
+    const lessonsWithChecklist = lessons.map((lesson) => ({
+      ...lesson,
+      checklist: [{ id: "c1", text_ar: "نص سري", text_en: "SECRET CHECKLIST TEXT" }],
+      content_ar: "SECRET LESSON CONTENT",
+      video_url: "https://example.invalid/secret.mp4"
+    }));
+    const nav = buildCourseNav(sections, lessonsWithChecklist, [], null, {
+      checklist: new Map([["l1", { total: 1, done: 0 }]])
+    });
+    const payload = JSON.stringify(nav);
+    expect(payload).not.toContain("SECRET CHECKLIST TEXT");
+    expect(payload).not.toContain("نص سري");
+    expect(payload).not.toContain("SECRET LESSON CONTENT");
+    expect(payload).not.toContain("secret.mp4");
+    // Counts still work for guests/unenrolled.
+    const one = nav.sections.flatMap((s) => s.lessons).find((l) => l.id === "l1")!;
+    expect(one.checklistTotal).toBe(1);
+    expect(one.checklistState).toBe("todo");
+  });
 });

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireCourseManager, requireUser } from "@/lib/auth";
 import { normalizeExamAnswers } from "@/lib/exam-answers";
+import { loadChecklistGate, loadEssayQuestionIds } from "@/lib/exam-result";
 import { notifyUser } from "@/lib/notifications";
 import { createClient } from "@/lib/supabase/server";
 import { autoFillBilingual } from "@/lib/translate";
@@ -180,6 +181,20 @@ export async function startExamAction(formData: FormData) {
   const slug = text(formData, "slug", 160);
   if (!uuid(examId) || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) redirect("/dashboard?status=invalid");
   const supabase = await createClient();
+  // M1 (audit 2026-12-24): the checklist-before-exam lock was UI-only —
+  // a direct exam URL / this action started the attempt regardless.
+  // Enforce it server-side for lesson-attached exams before the RPC
+  // (start_exam gets the same check in the sitting SQL, so a direct RPC
+  // call is covered too). Course-level exams (lesson_id null) have no
+  // single checklist and keep the old behaviour. Fail closed: a lesson
+  // that cannot be read blocks the start.
+  const { data: examRow } = await supabase.from("exams").select("id,lesson_id").eq("id", examId).eq("status", "published").maybeSingle();
+  if (!examRow) redirect(`/courses/${slug}?status=exam-unavailable`);
+  if (examRow.lesson_id) {
+    const gate = await loadChecklistGate(supabase, examRow.lesson_id as string, user.id);
+    if (!gate) redirect(`/courses/${slug}?status=exam-unavailable`);
+    if (!gate.complete) redirect(`/courses/${slug}/lessons/${gate.lessonSlug}#checklist`);
+  }
   const { data, error } = await supabase.rpc("start_exam", { p_exam_id: examId });
   const attempt = Array.isArray(data) ? data[0] : data;
   if (error || !attempt?.attempt_id) redirect(`/courses/${slug}?status=exam-unavailable`);
@@ -228,8 +243,31 @@ export async function submitExamAction(formData: FormData) {
       courseTitleEn = course.title_en as string;
     }
   }
-  const scoreText = typeof result.score_percent === "number" ? `${result.score_percent}%` : null;
-  if (result.passed) {
+  // H6 (audit 2026-12-24): an exam with essay questions is NOT graded at
+  // submit — essays earn 0 in the RPC auto score until a teacher grades
+  // them, so result.passed/score_percent (and any certificate the RPC
+  // auto-issued on the partial score) must not be presented as a final
+  // pass/fail. Pending until every essay has a manual grade; at submit
+  // time no manual grade can exist yet, so any essay question means
+  // pending. The sitting SQL makes the RPC itself store
+  // submitted/null and skip the certificate in this case.
+  const [essayIdsByExam, { data: attemptRow }] = await Promise.all([
+    loadEssayQuestionIds(supabase, [examId]),
+    supabase.from("exam_attempts").select("status").eq("id", attemptId).eq("student_id", user.id).maybeSingle()
+  ]);
+  // An expired (timed-out) attempt is final — its essays are never
+  // graded (grade_essay_answer rejects expired attempts).
+  const pendingGrading = (essayIdsByExam.get(examId) ?? []).length > 0 && attemptRow?.status !== "expired";
+  const scoreText = !pendingGrading && typeof result.score_percent === "number" ? `${result.score_percent}%` : null;
+  if (pendingGrading) {
+    await notifyUser(supabase, {
+      userId: user.id,
+      titleAr: "تم تسليم امتحانك — بانتظار التصحيح",
+      titleEn: "Your exam was submitted — awaiting grading",
+      bodyAr: `تم تسليم امتحان «${examTitleAr}»${courseTitleAr ? ` في دورة «${courseTitleAr}»` : ""} بنجاح. النتيجة النهائية بعد تصحيح أسئلة المقال يدويًا.`,
+      bodyEn: `Your "${examTitleEn}" exam${courseTitleEn ? ` in "${courseTitleEn}"` : ""} was submitted. The final result comes after manual grading of the essay questions.`
+    });
+  } else if (result.passed) {
     await notifyUser(supabase, {
       userId: user.id,
       titleAr: "مبروك! اجتزت الامتحان",
@@ -246,7 +284,7 @@ export async function submitExamAction(formData: FormData) {
       bodyEn: `Your "${examTitleEn}" exam${courseTitleEn ? ` in "${courseTitleEn}"` : ""} has been graded${scoreText ? ` — you scored ${scoreText} and did not reach the passing grade this time` : " — you did not reach the passing grade this time"}. You may retry within your remaining attempts.`
     });
   }
-  if (result.certificate_id) {
+  if (result.certificate_id && !pendingGrading) {
     await notifyUser(supabase, {
       userId: user.id,
       titleAr: "تم إصدار شهادتك",
@@ -257,5 +295,5 @@ export async function submitExamAction(formData: FormData) {
   }
   revalidatePath("/dashboard");
   revalidatePath(`/courses/${slug}`);
-  redirect(`/courses/${slug}/exams/${examId}?status=${result.passed ? "passed" : "graded"}${result.certificate_id ? `&certificate=${result.certificate_id}` : ""}`);
+  redirect(`/courses/${slug}/exams/${examId}?status=${pendingGrading ? "pending-grading" : result.passed ? "passed" : "graded"}${result.certificate_id && !pendingGrading ? `&certificate=${result.certificate_id}` : ""}`);
 }

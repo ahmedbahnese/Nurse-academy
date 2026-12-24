@@ -48,7 +48,7 @@ export function RolePreviewBanner() {
   const labelAr = previewRoleLabel(role, "ar");
   const labelEn = previewRoleLabel(role, "en");
   const scopeNote =
-    role === "academy-manager" ? " — النطاق: كل الأكاديميات (حسابك مدير) / Scope: all academies (your account is an administrator)" : "";
+    role === "academy-manager" ? " — النطاق: الأكاديميات التي تديرها فقط، بلا صلاحيات مدير المنصة / Scope: only academies you manage, no platform-admin powers" : "";
   return (
     <div className="role-preview-banner" role="status">
       <span>

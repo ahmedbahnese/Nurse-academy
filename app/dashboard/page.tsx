@@ -9,6 +9,7 @@ import { StudentDashboard } from "@/components/student-dashboard";
 import { InstructorDashboard, type InstructorDashboardCourse } from "@/components/instructor-dashboard";
 import { loadTeacherAnalytics } from "@/lib/instructor-analytics";
 import { createSeoMetadata } from "@/lib/seo";
+import { deriveExamResult, loadEssayQuestionIds } from "@/lib/exam-result";
 
 export const metadata: Metadata = createSeoMetadata({
   title: "لوحة الحساب",
@@ -174,8 +175,8 @@ async function loadStudentDashboard(userId: string) {
     { data: certificateCourseRows, error: certificateCourseError }
   ] = await Promise.all([
     examIds.length
-      ? supabase.from("exam_attempts").select("exam_id,score_percent,status").eq("student_id", userId).in("exam_id", examIds).eq("status", "graded").limit(1000)
-      : Promise.resolve({ data: [] as { exam_id: string; score_percent: number | string | null; status: string }[], error: null }),
+      ? supabase.from("exam_attempts").select("exam_id,score_percent,status,answers").eq("student_id", userId).in("exam_id", examIds).eq("status", "graded").limit(1000)
+      : Promise.resolve({ data: [] as { exam_id: string; score_percent: number | string | null; status: string; answers: unknown }[], error: null }),
     assignmentIds.length
       ? supabase.from("assignment_submissions").select("assignment_id").eq("student_id", userId).in("assignment_id", assignmentIds).limit(500)
       : Promise.resolve({ data: [] as { assignment_id: string }[], error: null }),
@@ -283,9 +284,18 @@ async function loadStudentDashboard(userId: string) {
   // Exams passed (distinct exams, graded attempts at or above pass mark).
   const passByExam = new Map((examRows ?? []).map((row) => [row.id as string, Number(row.pass_percent ?? 60)]));
   const passedExamIds = new Set<string>();
+  // H6: an attempt with ungraded essays is pending grading, never
+  // passed/failed by its auto score (deriveExamResult).
+  const essayIdsByExam = await loadEssayQuestionIds(supabase, examIds);
   for (const attempt of attemptRows ?? []) {
-    const score = attempt.score_percent == null ? null : Number(attempt.score_percent);
-    if (score != null && score >= (passByExam.get(attempt.exam_id as string) ?? 60)) passedExamIds.add(attempt.exam_id as string);
+    const result = deriveExamResult({
+      status: attempt.status as string,
+      scorePercent: attempt.score_percent == null ? null : Number(attempt.score_percent),
+      passPercent: passByExam.get(attempt.exam_id as string) ?? 60,
+      essayQuestionIds: essayIdsByExam.get(attempt.exam_id as string) ?? [],
+      answers: attempt.answers
+    });
+    if (result.state === "passed") passedExamIds.add(attempt.exam_id as string);
   }
 
   // Certificates (valid only) with their course titles.

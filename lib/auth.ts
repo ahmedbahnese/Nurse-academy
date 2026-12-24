@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { parsePreviewRole, previewEffectiveRoles, PREVIEW_COOKIE, type PreviewRole } from "@/lib/role-preview";
+import { resolveEffectiveRoles, PREVIEW_COOKIE } from "@/lib/role-preview";
 
 export type AppRole = "student" | "teacher" | "admin";
 
@@ -20,18 +20,24 @@ export async function getCurrentUser() {
   const isAdmin = rawRoles.includes("admin");
   // Real "view as role" (Batch 11): only an admin can hold a preview
   // cookie, and it only NARROWS the effective roles — a preview can
-  // never grant a power the account does not already have. The raw
-  // `isAdmin` flag stays truthful so the preview entry/exit flow can
-  // still recognise the admin while their effective roles are narrowed.
-  let previewRole: PreviewRole | null = null;
+  // never grant a power the account does not already have, and no
+  // preview keeps "admin" (academy-manager narrows to no app role:
+  // a real manager is membership-scoped, audit 2026-12-24 H7 — see
+  // lib/role-preview.ts). Every guard below and every
+  // `roles.includes(...)` check in pages/actions/APIs therefore
+  // blocks admin powers during any preview. The raw `isAdmin` flag
+  // stays truthful so the preview entry/exit flow can still
+  // recognise the admin while their effective roles are narrowed;
+  // it must never be used as an authorization check elsewhere.
+  let previewCookieValue: string | undefined;
   if (isAdmin) {
     try {
-      previewRole = parsePreviewRole((await cookies()).get(PREVIEW_COOKIE)?.value);
+      previewCookieValue = (await cookies()).get(PREVIEW_COOKIE)?.value;
     } catch {
-      previewRole = null;
+      previewCookieValue = undefined;
     }
   }
-  const roles = previewRole ? previewEffectiveRoles(previewRole) : rawRoles;
+  const { roles, previewRole } = resolveEffectiveRoles(rawRoles, previewCookieValue);
 
   return {
     id: userId,

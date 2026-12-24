@@ -1,8 +1,7 @@
-import { redirect } from "next/navigation";
 import type { Metadata } from "next";
+import { HomeAuthRedirect } from "@/components/home-auth-redirect";
 import { HomeContent } from "@/components/home-content";
-import { getCurrentUser } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
 import { getPublishedSiteSettings, seoMetadataForPage } from "@/lib/site-settings";
 import type { ManagedCourse } from "@/lib/supabase/types";
 
@@ -15,7 +14,14 @@ export function generateMetadata(): Promise<Metadata> {
   });
 }
 
-export const dynamic = "force-dynamic";
+// ISR like the catalog (Batch 21, audit H4): the homepage is the same
+// public content for every guest, so it is cached for 60s instead of
+// re-rendered (auth + 2 DB queries) on every visit. Signed-in users are
+// redirected client-side by HomeAuthRedirect; the CMS published settings
+// already read through the cookie-free public client, and the
+// announcement bar is a client component, so both keep working — a CMS
+// publish or new course appears here within a minute.
+export const revalidate = 60;
 
 // Academy statuses that are never public (same rule as the academy
 // detail page in app/academies/[slug]/page.tsx).
@@ -31,17 +37,12 @@ export type FeaturedAcademy = {
 };
 
 export default async function HomePage() {
-  const user = await getCurrentUser();
-  if (user) {
-    if (user.roles.includes("admin")) redirect("/admin");
-    if (user.roles.includes("teacher") || user.roles.includes("student")) redirect("/dashboard");
-    redirect("/login?error=unauthorized");
-  }
-
-  // Visitors see the public homepage. All numbers below come from live
-  // queries; nothing is invented. A failed query surfaces as an honest
-  // error state in HomeContent, never as substitute numbers.
-  const supabase = await createClient();
+  // Public homepage. All numbers below come from live queries; nothing
+  // is invented. A failed query surfaces as an honest error state in
+  // HomeContent, never as substitute numbers. The cookie-free public
+  // client reads as anon — exactly what these queries already ran as,
+  // since signed-in users were redirected away before reaching them.
+  const supabase = createPublicClient();
   const [{ data: courses, error: coursesError, count: publishedCourseCount }, { data: academyRows, error: academiesError }] =
     await Promise.all([
       supabase
@@ -52,11 +53,16 @@ export default async function HomePage() {
         .limit(6),
       // Explicit columns only: academies was built live outside Git, but
       // these columns were confirmed live 2026-11-30 (batch 2 report §2).
+      // It is absent from the generated DB types, so the row shape is
+      // stated explicitly here (values are coerced with String() below).
       supabase
         .from("academies")
         .select("id,slug,name_ar,name_en,description_ar,description_en,status")
         .order("name_ar", { ascending: true })
-        .limit(100)
+        .limit(100) as unknown as Promise<{
+          data: Array<Record<string, unknown>> | null;
+          error: unknown;
+        }>
     ]);
 
   const publicAcademies = (academyRows ?? []).filter((row) => {
@@ -78,15 +84,18 @@ export default async function HomePage() {
 
   const settings = await getPublishedSiteSettings();
   return (
-    <HomeContent
-      hero={settings.hero}
-      sections={settings.sections}
-      managedCourses={(courses ?? []) as ManagedCourse[]}
-      coursesLoadError={Boolean(coursesError)}
-      publishedCourseCount={publishedCourseCount ?? null}
-      publishedAcademyCount={academiesError ? null : publicAcademies.length}
-      academiesLoadError={Boolean(academiesError)}
-      featuredAcademies={featuredAcademies}
-    />
+    <>
+      <HomeAuthRedirect />
+      <HomeContent
+        hero={settings.hero}
+        sections={settings.sections}
+        managedCourses={(courses ?? []) as ManagedCourse[]}
+        coursesLoadError={Boolean(coursesError)}
+        publishedCourseCount={publishedCourseCount ?? null}
+        publishedAcademyCount={academiesError ? null : publicAcademies.length}
+        academiesLoadError={Boolean(academiesError)}
+        featuredAcademies={featuredAcademies}
+      />
+    </>
   );
 }

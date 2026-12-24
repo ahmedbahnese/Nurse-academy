@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AvatarMenu, type AvatarMenuUser } from "@/components/avatar-menu";
 import { useThemePreference, type ThemePreference } from "@/components/theme-provider";
+import { useMeUser } from "@/lib/me-client";
 
 type Locale = "ar" | "en";
 
@@ -25,27 +26,18 @@ export function DashboardActions({
   const { preference, setPreference } = useThemePreference();
   const [themeOpen, setThemeOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [menuUser, setMenuUser] = useState<AvatarMenuUser | null>(null);
   const ar = locale === "ar";
 
   // Batch 14: the dashboard avatar is the same WhatsApp-style menu as the
   // header. The email is not a prop here, so it is read from /api/me
-  // once after mount; until it lands the menu shows the name with an
-  // empty email line (the menu still opens and works).
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/me", { credentials: "same-origin" })
-      .then((response) => (response.ok ? response.json() : { user: null }))
-      .then((data: { user?: AvatarMenuUser | null }) => {
-        if (!cancelled) setMenuUser(data.user ?? null);
-      })
-      .catch(() => {
-        if (!cancelled) setMenuUser(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  // through the shared cached client (lib/me-client, audit H5) — usually
+  // already cached by the header, so no extra request. Until it lands
+  // the menu shows the name with an empty email line (the menu still
+  // opens and works). A cached answer for a different account (switch
+  // account) is ignored in favor of the server-provided identity.
+  const meUser = useMeUser();
+  const menuUser: AvatarMenuUser | null =
+    meUser && meUser.id === userId ? meUser : null;
   const themeLabels: Record<ThemePreference, string> = {
     light: ar ? "نهاري" : "Light",
     dark: ar ? "ليلي" : "Dark"

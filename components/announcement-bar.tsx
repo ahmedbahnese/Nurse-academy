@@ -7,20 +7,28 @@
 // - audience "guests"/"students": resolved via the existing /api/me
 //   client pattern (same as the header avatar) — no server cookie read,
 //   so public pages keep their ISR. "all" shows immediately.
+//   "students" means the account's effective roles actually include
+//   "student" (/api/me returns roles) — a signed-in teacher/admin
+//   without the student role does NOT see it (audit 2026-12-24 M2;
+//   it used to be any signed-in user). Role preview narrows those
+//   roles server-side, so previewing as a student shows it and
+//   previewing as manager/instructor hides it, as a real account
+//   of that role would experience.
 // Dismissal is per-announcement (sessionStorage keyed by its text), so a
 // new announcement is never hidden by an old dismissal.
 
 import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useLanguage } from "@/components/language-provider";
 import { isAnnouncementActive, type SiteSettings } from "@/lib/site-settings";
+import { useMeUser } from "@/lib/me-client";
 
 type Announcement = SiteSettings["announcement"];
 
 export function AnnouncementBar({ announcement }: { announcement: Announcement }) {
   const { locale } = useLanguage();
   const ar = locale === "ar";
-  const [audienceOk, setAudienceOk] = useState(announcement.audience === "all");
+  const meUser = useMeUser();
   const [dismissedNow, setDismissedNow] = useState(false);
   const storageKey = `na-announcement-dismissed:${announcement.textAr}|${announcement.textEn}`;
   // Read the per-announcement dismissal from sessionStorage without an
@@ -38,23 +46,14 @@ export function AnnouncementBar({ announcement }: { announcement: Announcement }
   );
   const dismissed = dismissedNow || dismissedBefore;
 
-  useEffect(() => {
-    if (announcement.audience === "all") return;
-    let cancelled = false;
-    fetch("/api/me", { credentials: "same-origin" })
-      .then((response) => (response.ok ? response.json() : { user: null }))
-      .then((data: { user?: unknown }) => {
-        if (cancelled) return;
-        const signedIn = Boolean(data.user);
-        setAudienceOk(announcement.audience === "students" ? signedIn : !signedIn);
-      })
-      .catch(() => {
-        if (!cancelled) setAudienceOk(announcement.audience === "guests");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [announcement.audience]);
+  // Shared /api/me cache (lib/me-client) — no extra request per page.
+  // undefined = still loading: audience-gated bars stay hidden until known.
+  const audienceOk =
+    announcement.audience === "all" ||
+    (meUser !== undefined &&
+      (announcement.audience === "students"
+        ? Boolean(meUser && Array.isArray(meUser.roles) && meUser.roles.includes("student"))
+        : !meUser));
 
   if (dismissed || !audienceOk || !isAnnouncementActive(announcement)) return null;
 

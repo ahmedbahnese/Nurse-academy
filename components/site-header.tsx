@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
 import { AvatarMenu, type AvatarMenuUser } from "@/components/avatar-menu";
 import { useLanguage } from "@/components/language-provider";
 import { useThemePreference } from "@/components/theme-provider";
@@ -10,6 +9,7 @@ import { BrandMark } from "@/components/brand-mark";
 import { InstallAppButton } from "@/components/install-app-button";
 import { MobileMenuButton } from "@/components/mobile-nav";
 import { DEFAULT_SITE_SETTINGS, visibleSorted, type SiteSettings } from "@/lib/site-settings";
+import { useMeUser } from "@/lib/me-client";
 
 /**
  * Site header (Batches 13–14). The header lives in the root layout, so
@@ -23,8 +23,9 @@ import { DEFAULT_SITE_SETTINGS, visibleSorted, type SiteSettings } from "@/lib/s
  *   and log out at the bottom.
  * - The header cannot read the user server-side: a dynamic read in the
  *   shared layout would flip the whole app dynamic (the Batch 11/12
- *   lesson). It fetches /api/me once after hydration instead; until the
- *   fetch lands it shows the sign-in link, exactly as before.
+ *   lesson). It reads /api/me after hydration through the shared cached
+ *   client (lib/me-client, audit H5); until the answer lands it shows
+ *   the sign-in link, exactly as before.
  */
 export function SiteHeader({
   disabledModules = [],
@@ -54,22 +55,9 @@ export function SiteHeader({
   const siteName = locale === "ar" ? identity.siteNameAr : identity.siteNameEn;
   const tagline = locale === "ar" ? identity.taglineAr : identity.taglineEn;
 
-  const [user, setUser] = useState<AvatarMenuUser | null | undefined>(undefined);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/me", { credentials: "same-origin" })
-      .then((response) => (response.ok ? response.json() : { user: null }))
-      .then((data: { user?: AvatarMenuUser | null }) => {
-        if (!cancelled) setUser(data.user ?? null);
-      })
-      .catch(() => {
-        if (!cancelled) setUser(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  // Shared cached /api/me (lib/me-client): one request per tab, shared
+  // with the bottom nav / dashboard controls; undefined = still loading.
+  const user: AvatarMenuUser | null | undefined = useMeUser();
 
   const dark = preference === "dark";
 

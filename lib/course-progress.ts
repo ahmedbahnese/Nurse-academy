@@ -14,6 +14,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseChecklist } from "./checklist";
+import { deriveExamResult, loadEssayQuestionIds } from "./exam-result";
 import { buildCourseNav, type CourseNav, type CourseNavLessonInput, type CourseNavSectionInput } from "./course-nav";
 
 export type CourseNavLessonRow = CourseNavLessonInput & { checklist?: unknown };
@@ -75,25 +76,35 @@ export async function loadCourseNav(
       checklistExtras.set(lesson.id, { total, done: Math.min(doneCounts.get(lesson.id) ?? 0, total) });
     }
     if (exams.length > 0) {
-      const { data: attemptRows } = await supabase
-        .from("exam_attempts")
-        .select("exam_id,score_percent,status")
-        .eq("student_id", studentId)
-        .in("exam_id", exams.map((exam) => exam.id))
-        .limit(500);
+      const [{ data: attemptRows }, essayIdsByExam] = await Promise.all([
+        supabase
+          .from("exam_attempts")
+          .select("exam_id,score_percent,status,answers")
+          .eq("student_id", studentId)
+          .in("exam_id", exams.map((exam) => exam.id))
+          .limit(500),
+        loadEssayQuestionIds(supabase, exams.map((exam) => exam.id))
+      ]);
+      // H6: an attempt whose essays await manual grading is pending —
+      // its auto score must not mark the exam row passed (or failed).
       const passedExamIds = new Set(
         (attemptRows ?? [])
-          .filter(
-            (attempt) =>
-              (attempt as { status: string }).status !== "in_progress" &&
-              (attempt as { score_percent: number | null }).score_percent !== null
-          )
           .filter((attempt) => {
-            const exam = exams.find((item) => item.id === (attempt as { exam_id: string }).exam_id);
-            return (
-              exam &&
-              Number((attempt as { score_percent: number | null }).score_percent ?? 0) >= Number(exam.pass_percent ?? 60)
-            );
+            const row = attempt as {
+              exam_id: string;
+              status: string;
+              score_percent: number | null;
+              answers: Record<string, { manual_score?: unknown }> | null;
+            };
+            const exam = exams.find((item) => item.id === row.exam_id);
+            if (!exam) return false;
+            return deriveExamResult({
+              status: row.status,
+              scorePercent: row.score_percent,
+              passPercent: exam.pass_percent,
+              essayQuestionIds: essayIdsByExam.get(row.exam_id) ?? [],
+              answers: row.answers
+            }).passed;
           })
           .map((attempt) => (attempt as { exam_id: string }).exam_id)
       );
