@@ -115,28 +115,53 @@ export async function updateLessonPositionAction(formData: FormData) {
   back(courseId, "lesson-reordered");
 }
 
+type LessonOrdering = Array<{ sectionId: string; lessonIds: string[] }>;
+
+/** Returns an error status string, or null when the order was saved. */
+async function saveLessonOrder(courseId: string, ordering: LessonOrdering): Promise<string | null> {
+  if (!Array.isArray(ordering) || ordering.length > 500 || ordering.some((item) => !item || !uuid(item.sectionId) || !Array.isArray(item.lessonIds) || item.lessonIds.length > 2000 || item.lessonIds.some((lessonId) => !uuid(lessonId)))) return "ordering-invalid";
+  const supabase = await createClient();
+  const { data: sections } = await supabase.from("course_sections").select("id").eq("course_id", courseId).limit(500);
+  const sectionIds = (sections ?? []).map((item) => item.id);
+  if (ordering.length !== sectionIds.length || ordering.some((item) => !sectionIds.includes(item.sectionId))) return "ordering-invalid";
+  const { data: lessons } = sectionIds.length ? await supabase.from("course_lessons").select("id,section_id").in("section_id", sectionIds).limit(5000) : { data: [] };
+  const existingIds = (lessons ?? []).map((item) => item.id).sort();
+  const submittedIds = ordering.flatMap((item) => item.lessonIds).sort();
+  if (existingIds.length !== submittedIds.length || existingIds.some((id, index) => id !== submittedIds[index]) || new Set(submittedIds).size !== submittedIds.length) return "ordering-invalid";
+  for (const group of ordering) for (const [index, lessonId] of group.lessonIds.entries()) {
+    const { error } = await supabase.from("course_lessons").update({ section_id: group.sectionId, position: index }).eq("id", lessonId);
+    if (error) return "ordering-save-error";
+  }
+  revalidatePath(`/dashboard/instructor/courses/${courseId}`);
+  return null;
+}
+
+/** Returns an error status string, or null when the order was saved. */
+async function saveSectionOrder(courseId: string, sectionIds: string[]): Promise<string | null> {
+  if (!Array.isArray(sectionIds) || sectionIds.length > 500 || sectionIds.some((sectionId) => !uuid(sectionId))) return "ordering-invalid";
+  const supabase = await createClient();
+  const { data: sections } = await supabase.from("course_sections").select("id").eq("course_id", courseId).limit(500);
+  const existingIds = (sections ?? []).map((item) => item.id).sort();
+  const submittedIds = [...sectionIds].sort();
+  if (existingIds.length !== submittedIds.length || existingIds.some((id, index) => id !== submittedIds[index]) || new Set(submittedIds).size !== submittedIds.length) return "ordering-invalid";
+  // Atomic reorder: one SECURITY DEFINER RPC updates every section position
+  // in a single UPDATE statement (see 20261130040000_reorder_sections.sql).
+  // The RPC re-checks can_manage_course + exact set membership server-side.
+  const { error } = await supabase.rpc("reorder_course_sections", { p_course_id: courseId, p_section_ids: sectionIds });
+  if (error) return "section-ordering-save-error";
+  revalidatePath(`/dashboard/instructor/courses/${courseId}`);
+  return null;
+}
+
 export async function reorderCourseLessonsAction(formData: FormData) {
   await requireCourseManager();
   const courseId = text(formData, "course_id", 80);
   const orderingValue = text(formData, "ordering", 200000);
   if (!uuid(courseId)) back(courseId, "invalid");
-  let ordering: Array<{ sectionId: string; lessonIds: string[] }> = [];
+  let ordering: LessonOrdering = [];
   try { ordering = JSON.parse(orderingValue); } catch { back(courseId, "ordering-invalid"); }
-  if (!Array.isArray(ordering) || ordering.some((item) => !uuid(item.sectionId) || !Array.isArray(item.lessonIds) || item.lessonIds.some((lessonId) => !uuid(lessonId)))) back(courseId, "ordering-invalid");
-  const supabase = await createClient();
-  const { data: sections } = await supabase.from("course_sections").select("id").eq("course_id", courseId).limit(500);
-  const sectionIds = (sections ?? []).map((item) => item.id);
-  if (ordering.length !== sectionIds.length || ordering.some((item) => !sectionIds.includes(item.sectionId))) back(courseId, "ordering-invalid");
-  const { data: lessons } = sectionIds.length ? await supabase.from("course_lessons").select("id,section_id").in("section_id", sectionIds).limit(5000) : { data: [] };
-  const existingIds = (lessons ?? []).map((item) => item.id).sort();
-  const submittedIds = ordering.flatMap((item) => item.lessonIds).sort();
-  if (existingIds.length !== submittedIds.length || existingIds.some((id, index) => id !== submittedIds[index]) || new Set(submittedIds).size !== submittedIds.length) back(courseId, "ordering-invalid");
-  for (const group of ordering) for (const [index, lessonId] of group.lessonIds.entries()) {
-    const { error } = await supabase.from("course_lessons").update({ section_id: group.sectionId, position: index }).eq("id", lessonId);
-    if (error) back(courseId, "ordering-save-error");
-  }
-  revalidatePath(`/dashboard/instructor/courses/${courseId}`);
-  back(courseId, "lesson-reordered");
+  const error = await saveLessonOrder(courseId, ordering);
+  back(courseId, error ?? "lesson-reordered");
 }
 
 export async function reorderCourseSectionsAction(formData: FormData) {
@@ -146,20 +171,35 @@ export async function reorderCourseSectionsAction(formData: FormData) {
   if (!uuid(courseId)) back(courseId, "invalid");
   let sectionIds: string[] = [];
   try { sectionIds = JSON.parse(orderValue); } catch { back(courseId, "ordering-invalid"); }
-  if (!Array.isArray(sectionIds) || sectionIds.some((sectionId) => !uuid(sectionId))) back(courseId, "ordering-invalid");
-  const supabase = await createClient();
-  const { data: sections } = await supabase.from("course_sections").select("id").eq("course_id", courseId).limit(500);
-  const existingIds = (sections ?? []).map((item) => item.id).sort();
-  const submittedIds = [...sectionIds].sort();
-  if (existingIds.length !== submittedIds.length || existingIds.some((id, index) => id !== submittedIds[index]) || new Set(submittedIds).size !== submittedIds.length) back(courseId, "ordering-invalid");
-  // Atomic reorder: one SECURITY DEFINER RPC updates every section position
-  // in a single UPDATE statement (see 20261130040000_reorder_sections.sql).
-  // The RPC re-checks can_manage_course + exact set membership server-side.
-  // The lesson reorder path above is deliberately left untouched.
-  const { error } = await supabase.rpc("reorder_course_sections", { p_course_id: courseId, p_section_ids: sectionIds });
-  if (error) back(courseId, "section-ordering-save-error");
-  revalidatePath(`/dashboard/instructor/courses/${courseId}`);
-  back(courseId, "section-reordered");
+  const error = await saveSectionOrder(courseId, sectionIds);
+  back(courseId, error ?? "section-reordered");
+}
+
+/**
+ * Drag-and-drop auto-save variants (Batch 26): same auth
+ * (requireCourseManager) and same exact-set validation as the form
+ * actions above, but they RETURN the result instead of redirecting so
+ * the builder can keep the optimistic order on success and roll back
+ * visibly on failure.
+ */
+export async function saveCourseLessonOrderAction(
+  courseId: string,
+  ordering: LessonOrdering
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireCourseManager();
+  if (!uuid(courseId)) return { ok: false, error: "invalid" };
+  const error = await saveLessonOrder(courseId, ordering);
+  return error ? { ok: false, error } : { ok: true };
+}
+
+export async function saveCourseSectionOrderAction(
+  courseId: string,
+  sectionIds: string[]
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireCourseManager();
+  if (!uuid(courseId)) return { ok: false, error: "invalid" };
+  const error = await saveSectionOrder(courseId, sectionIds);
+  return error ? { ok: false, error } : { ok: true };
 }
 
 export async function updateLessonContentAction(formData: FormData) {

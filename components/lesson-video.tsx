@@ -37,7 +37,21 @@ function formatTime(seconds: number): string {
   return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
-export function LessonVideo({ src, storageKey, ar }: { src: string; storageKey: string; ar: boolean }) {
+export function LessonVideo({
+  src,
+  storageKey,
+  ar,
+  preloadMode
+}: {
+  src: string;
+  storageKey: string;
+  ar: boolean;
+  /** "none" for secondary/resource videos (Batch 26): only the main
+   *  lesson video may preload metadata; a lesson with several video
+   *  resources otherwise fired every authorization chain + metadata
+   *  download at once on open. Tap-to-play is unchanged. */
+  preloadMode?: "metadata" | "none";
+}) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const lastSaveRef = useRef(0);
   const [resumedAt, setResumedAt] = useState<number | null>(null);
@@ -55,7 +69,7 @@ export function LessonVideo({ src, storageKey, ar }: { src: string; storageKey: 
     () => preferredVideoPreload((navigator as Navigator & { connection?: ConnectionLike }).connection),
     () => "metadata" as const
   );
-  const preload = connectionPreload;
+  const preload = preloadMode === "none" ? "none" : connectionPreload;
   const key = `na-video-progress:${storageKey}`;
 
   useEffect(() => {
@@ -147,8 +161,17 @@ export function LessonVideo({ src, storageKey, ar }: { src: string; storageKey: 
       save();
       // Batch 24 hang fix: stop buffering immediately on navigate so
       // the next lesson/content is not competing with this video's
-      // download on a weak connection.
-      try { video.pause(); video.removeAttribute("src"); video.load(); } catch { /* ignore */ }
+      // download on a weak connection. Batch 26 guard: if React has
+      // already swapped in the next lesson's src (same component
+      // position, new storageKey), do not strip it — only stop the
+      // source this effect actually owned.
+      try {
+        video.pause();
+        if (video.getAttribute("src") === src) {
+          video.removeAttribute("src");
+          video.load();
+        }
+      } catch { /* ignore */ }
       video.removeEventListener("play", onPlay);
       video.removeEventListener("loadedmetadata", onLoadedMetadata);
       video.removeEventListener("timeupdate", onTimeUpdate);
@@ -157,7 +180,7 @@ export function LessonVideo({ src, storageKey, ar }: { src: string; storageKey: 
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", save);
     };
-  }, [key, storageKey]);
+  }, [key, storageKey, src]);
 
   const startOver = () => {
     const video = videoRef.current;

@@ -323,7 +323,7 @@ export function AcademyManagerDashboard({ academies, loadError, isEnglish, userI
               if (item.pending.draftExams > 0) rows.push({ key: `${item.academy.id}-exams`, title: academyName(item.academy, isEnglish), meta: isEnglish ? `${item.pending.draftExams} draft exams` : `${item.pending.draftExams} امتحان مسودة` });
               if (item.pending.draftCourses > 0) rows.push({ key: `${item.academy.id}-courses`, title: academyName(item.academy, isEnglish), meta: isEnglish ? `${item.pending.draftCourses} draft courses` : `${item.pending.draftCourses} دورة مسودة` });
               return rows;
-            }).slice(0, 4).map((row) => <li key={row.key}><span className="student-achievement-row"><span className="student-achievement-icon"><Icon name="check" size={18} /></span><span><strong>{row.title}</strong><small>{row.meta}</small></span></span></li>)}</ul>
+            }).slice(0, 4).map((row) => <li key={row.key}><a href="#manager-academies" className="student-achievement-row b26-pending-link"><span className="student-achievement-icon"><Icon name="check" size={18} /></span><span><strong>{row.title}</strong><small>{row.meta}</small></span><Icon name="arrow" size={15} /></a></li>)}</ul>
           )}
         </section>
         <section className="student-privacy-note"><Icon name="check" size={15} /><p>{isEnglish ? "Access is limited to academies where this account holds an owner or manager membership." : "يقتصر الوصول على الأكاديميات التي يحمل فيها هذا الحساب عضوية مالك أو مدير."}</p></section>

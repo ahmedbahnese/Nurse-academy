@@ -7,10 +7,10 @@ describe("preferredVideoPreload (audit H3)", () => {
     expect(preferredVideoPreload(null)).toBe("metadata");
     expect(preferredVideoPreload({})).toBe("metadata");
     expect(preferredVideoPreload({ effectiveType: "4g" })).toBe("metadata");
-    expect(preferredVideoPreload({ effectiveType: "3g" })).toBe("metadata");
   });
 
-  it("downloads nothing until play on data-saver or 2g", () => {
+  it("downloads nothing until play on data-saver, 2g or 3g (Batch 26)", () => {
+    expect(preferredVideoPreload({ effectiveType: "3g" })).toBe("none");
     expect(preferredVideoPreload({ saveData: true })).toBe("none");
     expect(preferredVideoPreload({ saveData: true, effectiveType: "4g" })).toBe("none");
     expect(preferredVideoPreload({ effectiveType: "2g" })).toBe("none");

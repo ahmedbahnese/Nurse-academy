@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { saveExamQuestionsAction } from "@/app/exams/actions";
 import { parsePastedQuestions, type ParsedPasteQuestion } from "@/lib/exam-paste";
+import { DragHandle, UpDownButtons, usePointerDrag } from "@/components/drag-reorder";
+import { moveBy, reorderByTarget } from "@/lib/reorder";
 
 export type BuilderQuestion = {
   question_type: "mcq" | "true_false" | "multiple_choice" | "essay";
@@ -74,6 +76,7 @@ export function ExamFormBuilder({ courseId, examId, initialQuestions }: {
   const [pasteText, setPasteText] = useState("");
   const [pasteReport, setPasteReport] = useState("");
   const [clientError, setClientError] = useState("");
+  const { draggingId, startDrag } = usePointerDrag();
 
   function update(index: number, patch: Partial<QuestionState>) {
     setQuestions((current) => current.map((item, i) => (i === index ? { ...item, ...patch } : item)));
@@ -99,13 +102,64 @@ export function ExamFormBuilder({ courseId, examId, initialQuestions }: {
   }
 
   function move(index: number, delta: -1 | 1) {
-    const target = index + delta;
-    if (target < 0 || target >= questions.length) return;
-    setQuestions((current) => {
-      const next = [...current];
-      [next[index], next[target]] = [next[target], next[index]];
-      return next;
-    });
+    setQuestions((current) => moveBy(current, index, delta));
+  }
+
+  function moveOption(questionIndex: number, optionIndex: number, delta: -1 | 1) {
+    const question = questions[questionIndex];
+    const options = moveBy(question.options, optionIndex, delta);
+    if (options !== question.options) update(questionIndex, { options });
+  }
+
+  // Drag (mouse + touch) for question cards. Order persists on the
+  // existing "save all questions" submit: positions are assigned 0..N
+  // from card order server-side. Escape rolls back to the pre-drag order.
+  function questionDrag(question: QuestionState) {
+    return (event: React.PointerEvent) => {
+      const snapshot = questions;
+      startDrag(event, question.key, "question", (dragId, target) => {
+        if (!target.targetId) return;
+        setQuestions((current) =>
+          reorderByTarget(
+            current,
+            current.findIndex((item) => item.key === dragId),
+            current.findIndex((item) => item.key === target.targetId),
+            target.before
+          )
+        );
+      }, (_dragId, cancelled) => { if (cancelled) setQuestions(snapshot); });
+    };
+  }
+
+  // Drag for options inside one question. Options are plain strings, so
+  // identity is index-based ("qIndex:optionIndex") and onMove returns the
+  // dragged option's new index. The correct-answer marks follow the
+  // option TEXT, so reordering never changes which answer is correct.
+  function optionDrag(questionIndex: number, optionIndex: number) {
+    return (event: React.PointerEvent) => {
+      const snapshot = questions;
+      startDrag(event, `${questionIndex}:${optionIndex}`, "option", (dragId, target) => {
+        if (!target.targetId) return;
+        const [dragQ, dragO] = dragId.split(":").map(Number);
+        const [targetQ, targetO] = target.targetId.split(":").map(Number);
+        if (dragQ !== targetQ) return;
+        let nextIndex = dragO;
+        setQuestions((current) => {
+          const question = current[dragQ];
+          const options = reorderByTarget(question.options, dragO, targetO, target.before);
+          if (options === question.options) return current;
+          nextIndex = options.indexOf(question.options[dragO]);
+          // Duplicate/empty option texts make indexOf ambiguous; fall
+          // back to the computed insertion slot.
+          if (question.options.filter((value) => value === question.options[dragO]).length > 1) {
+            nextIndex = target.before ? targetO : targetO + 1;
+            if (dragO < nextIndex) nextIndex -= 1;
+          }
+          return current.map((item, i) => (i === dragQ ? { ...item, options } : item));
+        });
+        return `${dragQ}:${nextIndex}`;
+      }, (_dragId, cancelled) => { if (cancelled) setQuestions(snapshot); });
+    };
   }
 
   function importPaste() {
@@ -158,14 +212,14 @@ export function ExamFormBuilder({ courseId, examId, initialQuestions }: {
         {questions.length === 0 ? (
           <div className="platform-state"><h3>لا توجد أسئلة بعد</h3><p>أضف أول سؤال بالزر أدناه أو الصق مجموعة أسئلة جاهزة أعلاه.</p></div>
         ) : questions.map((question, index) => (
-          <article className="detail-card exam-question-card" key={question.key}>
+          <article className="detail-card exam-question-card" key={question.key} data-dnd-question={question.key} style={draggingId === question.key ? { opacity: 0.55 } : undefined}>
             <div className="exam-question-head">
+              <DragHandle label="اسحب السؤال لإعادة ترتيبه" onPointerDown={questionDrag(question)} />
               <strong>السؤال {index + 1}</strong>
               <label>النوع<select value={question.question_type} onChange={(event) => changeType(index, event.target.value as QuestionState["question_type"])}>{QUESTION_TYPES.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}</select></label>
               <label>الدرجة<input type="number" min="0.1" step="0.1" value={question.points} onChange={(event) => update(index, { points: Number(event.target.value) || 1 })} /></label>
               <span className="exam-question-tools">
-                <button type="button" className="button button-small button-secondary" onClick={() => move(index, -1)} disabled={index === 0} aria-label="انقل السؤال لأعلى">↑</button>
-                <button type="button" className="button button-small button-secondary" onClick={() => move(index, 1)} disabled={index === questions.length - 1} aria-label="انقل السؤال لأسفل">↓</button>
+                <UpDownButtons onUp={() => move(index, -1)} onDown={() => move(index, 1)} disableUp={index === 0} disableDown={index === questions.length - 1} upLabel="انقل السؤال لأعلى" downLabel="انقل السؤال لأسفل" />
                 <button type="button" className="button button-small button-secondary" onClick={() => setQuestions((current) => [...current.slice(0, index + 1), toState({ ...question }), ...current.slice(index + 1)])}>نسخ</button>
                 <button type="button" className="button button-small button-danger" onClick={() => setQuestions((current) => current.filter((_, i) => i !== index))}>حذف</button>
               </span>
@@ -176,7 +230,8 @@ export function ExamFormBuilder({ courseId, examId, initialQuestions }: {
               <div className="exam-options">
                 <p>الخيارات — حدد الإجابة الصحيحة:</p>
                 {question.options.map((option, optionIndex) => (
-                  <div className="exam-option-row" key={optionIndex}>
+                  <div className="exam-option-row" key={optionIndex} data-dnd-option={`${index}:${optionIndex}`} style={draggingId === `${index}:${optionIndex}` ? { opacity: 0.55 } : undefined}>
+                    <DragHandle label="اسحب الخيار لإعادة ترتيبه" onPointerDown={optionDrag(index, optionIndex)} />
                     <input
                       type={question.question_type === "multiple_choice" ? "checkbox" : "radio"}
                       name={`correct-${question.key}`}
@@ -185,6 +240,7 @@ export function ExamFormBuilder({ courseId, examId, initialQuestions }: {
                       aria-label="إجابة صحيحة"
                     />
                     <input value={option} onChange={(event) => update(index, { options: question.options.map((value, i) => (i === optionIndex ? event.target.value : value)) })} placeholder={`خيار ${optionIndex + 1}`} />
+                    <UpDownButtons onUp={() => moveOption(index, optionIndex, -1)} onDown={() => moveOption(index, optionIndex, 1)} disableUp={optionIndex === 0} disableDown={optionIndex === question.options.length - 1} upLabel="انقل الخيار لأعلى" downLabel="انقل الخيار لأسفل" />
                     <button type="button" className="button button-small button-secondary" onClick={() => update(index, { options: question.options.filter((_, i) => i !== optionIndex), correct: question.correct.filter((value) => value !== option) })} disabled={question.options.length <= 2}>✕</button>
                   </div>
                 ))}

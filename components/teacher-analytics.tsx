@@ -194,7 +194,7 @@ export function TeacherAnalytics({ analytics, courses, locale }: { analytics: Te
                 const meta = en
                   ? `${courseTitle(row.courseId)} · ${row.ungraded} awaiting grading · oldest ${formatDate(row.oldestSubmittedAt, locale)}`
                   : `${courseTitle(row.courseId)} · ${row.ungraded} بانتظار التصحيح · الأقدم ${formatDate(row.oldestSubmittedAt, locale)}`;
-                return <FloatingWindowRow key={row.assignmentId} title={title} meta={meta} href={`/dashboard/instructor/courses/${row.courseId}`} onNavigate={() => setActiveWindow(null)} />;
+                return <FloatingWindowRow key={row.assignmentId} title={title} meta={meta} href={`/dashboard/instructor/courses/${row.courseId}/assignments`} onNavigate={() => setActiveWindow(null)} />;
               })}
             </FloatingWindowList>
           )}

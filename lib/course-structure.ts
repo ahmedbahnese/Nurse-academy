@@ -19,6 +19,7 @@
 // checklist TOTAL here; item texts never leave this module, cached
 // or otherwise.
 
+import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { parseChecklist } from "./checklist";
 import { enrichCourses } from "./public-courses";
@@ -175,9 +176,14 @@ async function loadPublicCourseStructure(slug: string): Promise<PublicCourseStru
  * stay cheap; a just-published course appears within a minute, the
  * same freshness window as the catalog ISR.
  */
-export function getPublicCourseStructure(slug: string): Promise<PublicCourseStructure | null> {
-  return unstable_cache(() => loadPublicCourseStructure(slug), ["public-course-structure", slug], {
-    revalidate: 60,
-    tags: [`course-structure:${slug}`]
-  })();
-}
+// Batch 26: React cache() on top of unstable_cache — generateMetadata
+// and the page both ask for the structure in the same request, and
+// this guarantees one shared promise instead of relying on the data
+// cache to dedupe concurrent misses.
+export const getPublicCourseStructure = cache(
+  (slug: string): Promise<PublicCourseStructure | null> =>
+    unstable_cache(() => loadPublicCourseStructure(slug), ["public-course-structure", slug], {
+      revalidate: 60,
+      tags: [`course-structure:${slug}`]
+    })()
+);

@@ -38,8 +38,37 @@ export type MeUser = {
   preferredLanguage: "ar" | "en";
 };
 
-/** How long a /api/me answer is reused before the next trigger refetches. */
-export const ME_TTL_MS = 30_000;
+/**
+ * How long a /api/me answer is reused before the next trigger
+ * refetches. Batch 26: 30s → 120s. At 30s, ordinary lesson-to-lesson
+ * browsing refetched /api/me (claims + profile + roles server-side)
+ * on most navigations, competing with the lesson RSC payload on a
+ * weak connection. Auth transitions still force a refresh, so the
+ * longer window only delays cosmetic header state (name/language)
+ * after a profile edit — never a gate.
+ */
+export const ME_TTL_MS = 120_000;
+
+/**
+ * True when a Supabase auth cookie is present in a cookie string.
+ * The SSR auth cookie is JS-readable (httpOnly: false in
+ * @supabase/ssr defaults, path "/"), so a guest with no auth cookie
+ * is definitively signed out — fetchMe resolves null locally instead
+ * of paying a /api/me round-trip on every public page load.
+ */
+export function hasSupabaseAuthCookie(cookieString: string): boolean {
+  return cookieString
+    .split(";")
+    .some((part) => part.trim().split("=")[0].includes("-auth-token"));
+}
+
+function hasAuthCookieInDocument(): boolean {
+  try {
+    return typeof document !== "undefined" && hasSupabaseAuthCookie(document.cookie);
+  } catch {
+    return true; // unreadable cookie jar: fall back to asking the server
+  }
+}
 
 type CacheEntry = { at: number; promise: Promise<MeUser | null> };
 
@@ -65,6 +94,14 @@ export function resetMeClientForTests(): void {
 }
 
 export function fetchMe(options?: { force?: boolean }): Promise<MeUser | null> {
+  // Guest fast path (Batch 26): no auth cookie => signed out, no
+  // network. Sign-in sets the cookie before the navigation that
+  // triggers the forced refetch, so this never hides a real session.
+  if (typeof document !== "undefined" && !hasAuthCookieInDocument()) {
+    cache = { at: Date.now(), promise: Promise.resolve(null) };
+    if (lastKnown !== null) notify(null);
+    return cache.promise;
+  }
   const now = Date.now();
   if (!options?.force && cache && now - cache.at < ME_TTL_MS) {
     return cache.promise;

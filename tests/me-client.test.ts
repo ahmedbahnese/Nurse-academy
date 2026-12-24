@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ME_TTL_MS,
   fetchMe,
+  hasSupabaseAuthCookie,
   invalidateMeCache,
   isAuthTransition,
   resetMeClientForTests,
@@ -117,5 +118,17 @@ describe("isAuthTransition", () => {
     expect(isAuthTransition("/dashboard", "/dashboard/messages")).toBe(false);
     expect(isAuthTransition(null, "/")).toBe(false);
     expect(isAuthTransition("/login", "/login")).toBe(false);
+  });
+});
+
+describe("hasSupabaseAuthCookie (Batch 26 guest fast path)", () => {
+  it("detects the Supabase auth cookie, including chunked names", () => {
+    expect(hasSupabaseAuthCookie("sb-abc-auth-token=xyz")).toBe(true);
+    expect(hasSupabaseAuthCookie("other=1; sb-abc-auth-token.0=xyz; sb-abc-auth-token.1=zz")).toBe(true);
+  });
+
+  it("is false for guests (no auth cookie)", () => {
+    expect(hasSupabaseAuthCookie("")).toBe(false);
+    expect(hasSupabaseAuthCookie("theme=light; locale=ar")).toBe(false);
   });
 });

@@ -7,13 +7,15 @@
 // dynamic pages). Server re-sanitizes everything on save.
 
 import Link from "next/link";
-import { useMemo, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   discardDraftAction,
   publishSettingsAction,
   saveDraftAction
 } from "@/app/admin/website-cms/actions";
+import { DragHandle, usePointerDrag } from "@/components/drag-reorder";
+import { moveBy, reorderByTarget } from "@/lib/reorder";
 import {
   SEO_PAGE_KEYS,
   type CmsLink,
@@ -91,17 +93,30 @@ function LinkListEditor({
 }) {
   const update = (index: number, patch: Partial<CmsLink>) =>
     onChange(links.map((link, i) => (i === index ? { ...link, ...patch } : link)));
-  const move = (index: number, delta: number) => {
-    const next = [...links];
-    const target = index + delta;
-    if (target < 0 || target >= next.length) return;
-    [next[index], next[target]] = [next[target], next[index]];
-    onChange(next.map((link, i) => ({ ...link, order: i + 1 })));
+  const { draggingId, startDrag } = usePointerDrag();
+  const linksRef = useRef(links);
+  useEffect(() => { linksRef.current = links; }, [links]);
+  const renumber = (next: CmsLink[]) => onChange(next.map((link, i) => ({ ...link, order: i + 1 })));
+  const move = (index: number, delta: -1 | 1) => renumber(moveBy(links, index, delta));
+  // Links have no stable id, so drag identity is the index; onMove
+  // returns the dragged link's new index. Order persists via the
+  // existing draft save (order field renumbered 1..N).
+  const linkDrag = (index: number) => (event: React.PointerEvent) => {
+    const snapshot = links;
+    startDrag(event, String(index), "cmslink", (dragId, target) => {
+      if (!target.targetId) return;
+      const current = linksRef.current;
+      const next = reorderByTarget(current, Number(dragId), Number(target.targetId), target.before);
+      if (next === current) return dragId;
+      renumber(next);
+      return String(next.indexOf(current[Number(dragId)]));
+    }, (_dragId, cancelled) => { if (cancelled) onChange(snapshot); });
   };
   return (
     <div className="wcms-list">
       {links.map((link, index) => (
-        <div className="wcms-list-row" key={index}>
+        <div className="wcms-list-row" key={index} data-dnd-cmslink={index} style={draggingId === String(index) ? { opacity: 0.55 } : undefined}>
+          <DragHandle label="اسحب الرابط لإعادة ترتيبه" onPointerDown={linkDrag(index)} />
           <Text value={link.labelAr} placeholder="الاسم بالعربي" onChange={(v) => update(index, { labelAr: v })} />
           <Text value={link.labelEn} dir="ltr" placeholder="English label" onChange={(v) => update(index, { labelEn: v })} />
           <Text value={link.url} dir="ltr" placeholder="/catalog أو https://…" onChange={(v) => update(index, { url: v })} />
@@ -476,18 +491,31 @@ function SectionsEditor({
 }) {
   const update = (index: number, patchSection: Partial<HomepageSection>) =>
     onChange(sections.map((section, i) => (i === index ? { ...section, ...patchSection } : section)));
-  const move = (index: number, delta: number) => {
-    const next = [...sections];
-    const target = index + delta;
-    if (target < 0 || target >= next.length) return;
-    [next[index], next[target]] = [next[target], next[index]];
-    onChange(next.map((section, i) => ({ ...section, order: i + 1 })));
+  const { draggingId, startDrag } = usePointerDrag();
+  const sectionsRef = useRef(sections);
+  useEffect(() => { sectionsRef.current = sections; }, [sections]);
+  const renumber = (next: HomepageSection[]) => onChange(next.map((section, i) => ({ ...section, order: i + 1 })));
+  const move = (index: number, delta: -1 | 1) => renumber(moveBy(sections, index, delta));
+  const sectionDrag = (section: HomepageSection) => (event: React.PointerEvent) => {
+    const snapshot = sections;
+    startDrag(event, section.id, "cmssection", (dragId, target) => {
+      if (!target.targetId) return;
+      const current = sectionsRef.current;
+      const next = reorderByTarget(
+        current,
+        current.findIndex((entry) => entry.id === dragId),
+        current.findIndex((entry) => entry.id === target.targetId),
+        target.before
+      );
+      if (next !== current) renumber(next);
+    }, (_dragId, cancelled) => { if (cancelled) onChange(snapshot); });
   };
   return (
     <div className="wcms-list">
       {sections.map((section, index) => (
-        <div className="wcms-card" key={section.id}>
+        <div className="wcms-card" key={section.id} data-dnd-cmssection={section.id} style={draggingId === section.id ? { opacity: 0.55 } : undefined}>
           <div className="wcms-card-head">
+            <DragHandle label="اسحب القسم لإعادة ترتيبه" onPointerDown={sectionDrag(section)} />
             <strong>قسم {index + 1}</strong>
             <label className="wcms-check">
               <input type="checkbox" checked={section.visible} onChange={(e) => update(index, { visible: e.target.checked })} />

@@ -75,12 +75,33 @@ export default async function EnrolledLessonPage({ params }: Props) {
     supabase.from("learning_progress").select("lesson_id,progress_percent,completed_at").eq("student_id", user.id).in("lesson_id", lessonIds).limit(1000),
     supabase.from("lesson_checklist_progress").select("lesson_id,item_id").eq("student_id", user.id).in("lesson_id", lessonIds).eq("done", true).limit(1000),
     courseExams.length
-      ? supabase.from("exam_attempts").select("id,exam_id,status,score_percent,attempt_number,submitted_at,graded_at,answers").eq("student_id", user.id).in("exam_id", courseExams.map((exam) => exam.id)).limit(500)
+      ? // Batch 26: no `answers` here — that jsonb (every answer of
+        // every attempt) was the heaviest column on the page and is
+        // only read to spot ungraded essays. It is fetched below,
+        // only for exams that actually have essay questions.
+        supabase.from("exam_attempts").select("id,exam_id,status,score_percent,attempt_number,submitted_at,graded_at").eq("student_id", user.id).in("exam_id", courseExams.map((exam) => exam.id)).limit(500)
       : Promise.resolve({ data: [] as never[] }),
     courseExams.length ? loadEssayQuestionIds(supabase, courseExams.map((exam) => exam.id)) : Promise.resolve(new Map<string, string[]>())
   ]);
   if (!enrollment) redirect("/dashboard?access=course-required");
   if (!lessonRow) notFound();
+  // Essay answers, only when an essay exam exists (see above). MCQ
+  // courses — the common case — keep the exact same wave count with a
+  // far lighter attempts payload; essay courses pay one extra wave
+  // for answers of essay-exam attempts only.
+  const essayExamIds = [...essayIdsByExam.keys()].filter((examId) => (essayIdsByExam.get(examId)?.length ?? 0) > 0);
+  const answersByAttemptId = new Map<string, Record<string, { manual_score?: unknown }> | null>();
+  if (essayExamIds.length > 0) {
+    const { data: answerRows } = await supabase
+      .from("exam_attempts")
+      .select("id,answers")
+      .eq("student_id", user.id)
+      .in("exam_id", essayExamIds)
+      .limit(500);
+    for (const row of (answerRows ?? []) as { id: string; answers: Record<string, { manual_score?: unknown }> | null }[]) {
+      answersByAttemptId.set(row.id, row.answers);
+    }
+  }
   const lesson = { ...lessonMeta, ...(lessonRow as { summary_ar: string; summary_en: string; content_ar: string; content_en: string; video_url: string | null; video_allow_external: boolean; checklist: unknown }) };
 
   const progressRows = (allProgressRows ?? []) as { lesson_id: string; progress_percent: number | null; completed_at: string | null }[];
@@ -98,7 +119,9 @@ export default async function EnrolledLessonPage({ params }: Props) {
   const checklistExtras = new Map(
     lessons.map((item) => [item.id, { total: item.checklistTotal, done: Math.min(checklistDoneCounts.get(item.id) ?? 0, item.checklistTotal) }])
   );
-  const attempts = (attemptRows ?? []) as { id: string; exam_id: string; status: string; score_percent: number | null; attempt_number: number; submitted_at: string | null; graded_at: string | null; answers: Record<string, { manual_score?: unknown }> | null }[];
+  const attempts = ((attemptRows ?? []) as { id: string; exam_id: string; status: string; score_percent: number | null; attempt_number: number; submitted_at: string | null; graded_at: string | null }[]).map(
+    (attempt) => ({ ...attempt, answers: answersByAttemptId.get(attempt.id) ?? null })
+  );
   // H6: pending-grading attempts never mark the exam row passed.
   const examExtras = new Map(
     courseExams.map((exam) => {
@@ -178,10 +201,10 @@ export default async function EnrolledLessonPage({ params }: Props) {
         <LessonStatusChips lessonId={lesson.id} hasVideo={videoPlayable || videoResources.length > 0} checklistDone={doneIds.size} checklistTotal={checklist.length} examState={!lessonExam ? "none" : attemptResult?.passed ? "passed" : !checklistDone ? "locked" : "open"} ar={ar} />
         {videoPlayable && <section className="student-lesson-video"><h2>{ar ? "فيديو الدرس" : "Lesson video"}</h2><div className="lesson-video-player">{video.kind === "direct" ? <LessonVideo src={video.embedUrl!} storageKey={`lesson:${lesson.id}`} ar={ar} /> : <LessonVideoEmbed src={video.embedUrl!} title={lesson.title_en || lesson.title_ar} ar={ar} />}</div>{lesson.video_allow_external && video.watchUrl && <p><a href={video.watchUrl} target="_blank" rel="noreferrer">{ar ? "فتح الفيديو في مصدره ↗" : "Open the video at its source ↗"}</a></p>}</section>}
         <article className="student-lesson-content">{sanitizedContentEn || sanitizedContentAr ? <><div dir={sanitizedContentEn ? "ltr" : "rtl"} lang={sanitizedContentEn ? "en" : "ar"}><LessonContentBlock sanitized={sanitizedContentEn || sanitizedContentAr} /></div>{sanitizedContentEn && sanitizedContentAr && <div className="lesson-content-arabic" dir="rtl" lang="ar"><LessonContentBlock sanitized={sanitizedContentAr} /></div>}</> : <p className="student-lesson-no-content">{ar ? "لم يضف ناشر الدورة محتوى نصيًا لهذا الدرس بعد." : "The course publisher has not added lesson text yet."}</p>}</article>
-        {safeResources.length > 0 && <section className="student-lesson-resources"><h2>{ar ? "موارد الدرس" : "Lesson resources"}</h2>{videoResources.length > 0 && <ul>{videoResources.map((resource) => <li key={resource.id}><LessonVideo src={resource.href!} storageKey={`resource:${resource.id}`} ar={ar} /><BilingualText en={resource.title_en} ar={resource.title_ar} layout="inline" /></li>)}</ul>}{galleryResources.length > 0 && <ResourceGallery items={galleryResources} ar={ar} />}</section>}
-        {checklist.length > 0 && <section className="student-lesson-checklist" id="checklist"><h2>{ar ? "قائمة التحقق" : "Checklist"}</h2><LessonChecklist courseSlug={slug} lessonId={lesson.id} lessonSlug={lesson.slug} items={checklist.map((item) => ({ id: item.id, text_ar: item.text_ar, text_en: item.text_en }))} initialDoneIds={[...doneIds]} ar={ar} /></section>}
+        {safeResources.length > 0 && <section className="student-lesson-resources"><h2>{ar ? "موارد الدرس" : "Lesson resources"}</h2>{videoResources.length > 0 && <ul>{videoResources.map((resource) => <li key={resource.id}><LessonVideo src={resource.href!} storageKey={`resource:${resource.id}`} ar={ar} preloadMode="none" /><BilingualText en={resource.title_en} ar={resource.title_ar} layout="inline" /></li>)}</ul>}{galleryResources.length > 0 && <ResourceGallery items={galleryResources} ar={ar} />}</section>}
+        {checklist.length > 0 && <section className="student-lesson-checklist" id="checklist"><h2>{ar ? "قائمة التحقق" : "Checklist"}</h2><LessonChecklist key={lesson.id} courseSlug={slug} lessonId={lesson.id} lessonSlug={lesson.slug} items={checklist.map((item) => ({ id: item.id, text_ar: item.text_ar, text_en: item.text_en }))} initialDoneIds={[...doneIds]} ar={ar} /></section>}
         {lessonExam && <section className="student-lesson-exam" id="exam"><h2>{ar ? "اختبار الدرس" : "Lesson test"}</h2><p><strong><BilingualText en={lessonExam.title_en} ar={lessonExam.title_ar} /></strong></p><p>{ar ? `درجة النجاح: ${lessonExam.pass_percent}٪ من الدرجة` : `Pass mark: ${lessonExam.pass_percent}% of the score`}{lessonExam.duration_minutes ? (ar ? ` · المدة: ${lessonExam.duration_minutes} دقيقة` : ` · ${lessonExam.duration_minutes} minutes`) : ""}{ar ? ` · المحاولات: ${lessonExam.max_attempts}` : ` · Attempts: ${lessonExam.max_attempts}`}</p>{attemptResult ? <div className="student-exam-result"><p>{attemptResult.pending ? (ar ? "تم تسليم محاولتك — النتيجة بعد التصحيح اليدوي." : "Your attempt was submitted — the result comes after manual grading.") : attemptResult.passed ? (ar ? `أحسنت! نتيجتك ${attemptResult.score}% — ناجح.` : `Well done! You scored ${attemptResult.score}% — passed.`) : (ar ? `نتيجتك ${attemptResult.score}% — لم تحقق درجة النجاح هذه المرة.` : `You scored ${attemptResult.score}% — below the passing grade this time.`)}</p><Link href={`/courses/${slug}/exams/${lessonExam.id}`} className="student-outline-button">{ar ? "عرض تفاصيل النتيجة" : "View result details"}</Link></div> : !checklistDone ? <p className="student-exam-locked">{ar ? "أكمل قائمة التحقق أولًا لفتح الاختبار." : "Complete the checklist first to unlock the test."}</p> : <Link href={`/courses/${slug}/exams/${lessonExam.id}`} className="student-primary-button">{ar ? "ابدأ الاختبار" : "Start the test"}</Link>}</section>}
-        <footer className="student-lesson-footer"><div className="student-lesson-pager">{nav.previousSlug ? <Link prefetch href={`/courses/${slug}/lessons/${nav.previousSlug}`} className="student-outline-button">{ar ? "الدرس السابق" : "Previous lesson"}</Link> : <span />}{nav.nextSlug && <Link prefetch href={`/courses/${slug}/lessons/${nav.nextSlug}`} className="student-outline-button">{ar ? "الدرس التالي" : "Next lesson"}</Link>}</div><div className="student-lesson-completion">{completed ? <span className="student-lesson-completed"><IconCheck />{ar ? "أكملت هذا الدرس" : "Lesson completed"}</span> : checklist.length > 0 && !checklistDone ? <span className="student-lesson-locked-note">{ar ? "أكمل قائمة التحقق لإتمام الدرس." : "Complete the checklist to finish the lesson."}</span> : <MarkCompleteButton courseSlug={slug} lessonId={lesson.id} lessonSlug={lesson.slug} ar={ar} />}</div></footer>
+        <footer className="student-lesson-footer"><div className="student-lesson-pager">{nav.previousSlug ? <Link prefetch href={`/courses/${slug}/lessons/${nav.previousSlug}`} className="student-outline-button">{ar ? "الدرس السابق" : "Previous lesson"}</Link> : <span />}{nav.nextSlug && <Link prefetch href={`/courses/${slug}/lessons/${nav.nextSlug}`} className="student-outline-button">{ar ? "الدرس التالي" : "Next lesson"}</Link>}</div><div className="student-lesson-completion">{completed ? <span className="student-lesson-completed"><IconCheck />{ar ? "أكملت هذا الدرس" : "Lesson completed"}</span> : checklist.length > 0 && !checklistDone ? <span className="student-lesson-locked-note">{ar ? "أكمل قائمة التحقق لإتمام الدرس." : "Complete the checklist to finish the lesson."}</span> : <MarkCompleteButton key={lesson.id} courseSlug={slug} lessonId={lesson.id} lessonSlug={lesson.slug} ar={ar} />}</div></footer>
         <Link href="/dashboard" className="student-lesson-back">{ar ? "العودة إلى دوراتي" : "Back to my courses"}</Link>
       </div>
     </div>

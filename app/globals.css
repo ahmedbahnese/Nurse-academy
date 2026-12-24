@@ -1967,3 +1967,123 @@ button.student-stat-card:hover, button.student-stat-card:focus-visible { transfo
 .lesson-status-check { display: grid; width: 22px; height: 22px; place-items: center; border-radius: 50%; background: #65a30d; color: #fff; font-size: 14px; font-weight: 900; line-height: 1; }
 .lesson-video-done { position: absolute; inset-inline-start: 10px; top: 10px; z-index: 3; display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px; background: rgba(63, 98, 18, .92); color: #fff; font-size: 13px; font-weight: 800; }
 .lesson-video-done b { display: grid; width: 22px; height: 22px; place-items: center; border-radius: 50%; background: #fff; color: #3f6212; font-size: 14px; font-weight: 900; line-height: 1; }
+
+/* =====================================================================
+   Batch 26 — account page redesign, role-dashboard polish, admin
+   control hub + contact inbox. Lavender tokens only; 44px touch
+   targets; ✓ (symbol) completion states.
+   ===================================================================== */
+.b26-page { width: min(900px, calc(100% - 32px)); margin: 36px auto 64px; }
+.b26-shell-wide { width: 100%; }
+.b26-page:has(.b26-shell-wide) { width: min(1160px, calc(100% - 32px)); }
+.b26-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.b26-heading h1 { margin: 6px 0 8px; color: var(--deep-purple); font-size: clamp(26px, 4vw, 38px); line-height: 1.3; }
+.b26-heading p { margin: 0; max-width: 680px; color: var(--muted); line-height: 1.8; }
+.b26-back { min-height: 44px; display: inline-flex; align-items: center; }
+.b26-empty { padding: 36px 24px; border: 1px dashed var(--primary-lavender); border-radius: var(--radius-lg); background: var(--pastel-lavender); text-align: center; }
+.b26-empty strong { color: var(--deep-purple); font-size: 17px; }
+.b26-empty p { margin: 8px auto 14px; max-width: 560px; color: var(--muted); line-height: 1.8; }
+.b26-empty-error { border-color: #e5baba; background: #fffafa; }
+.b26-check { display: inline-grid; width: 22px; height: 22px; place-items: center; border-radius: 50%; background: #65a30d; color: #fff; font-size: 13px; font-weight: 900; line-height: 1; vertical-align: middle; }
+
+/* Account hero */
+.b26-account-hero { padding: 24px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: linear-gradient(150deg, var(--pastel-lavender), var(--surface) 65%); box-shadow: var(--shadow-card); }
+.b26-account-identity { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; }
+.b26-account-avatar { width: 84px; height: 84px; font-size: 30px; border: 3px solid var(--soft-lavender); }
+.b26-account-identity h1 { margin: 4px 0 2px; color: var(--deep-purple); font-size: clamp(24px, 4vw, 34px); line-height: 1.3; }
+.b26-account-identity p { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.b26-role-badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.b26-role-badge { display: inline-flex; align-items: center; min-height: 44px; padding: 6px 16px; border-radius: 999px; font-size: 13px; font-weight: 800; border: 1px solid var(--line); background: var(--surface); color: var(--deep-purple); }
+.b26-role-badge:hover { border-color: var(--primary-lavender); background: var(--soft-lavender); }
+.b26-role-admin { background: var(--deep-purple); border-color: var(--deep-purple); color: #fff; }
+.b26-role-admin:hover { background: var(--primary-lavender); color: #fff; }
+.b26-role-teacher { background: var(--mint); }
+.b26-role-manager { background: var(--pastel-yellow); }
+.b26-role-student { background: var(--sky-blue); }
+.b26-account-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-top: 22px; }
+.b26-account-stat { display: grid; gap: 4px; min-height: 44px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); text-align: center; }
+.b26-account-stat:hover { border-color: var(--primary-lavender); }
+.b26-account-stat strong { color: var(--deep-purple); font-size: 26px; line-height: 1.2; }
+.b26-account-stat small { color: var(--muted); font-weight: 700; }
+.b26-account-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.b26-account-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 6px 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--deep-purple); font-size: 13px; font-weight: 800; }
+.b26-account-links a:hover { background: var(--soft-lavender); }
+.b26-settings-heading { margin-top: 28px; }
+.b26-settings-heading h2 { margin: 0 0 4px; color: var(--deep-purple); font-size: 22px; }
+.b26-settings-heading p { margin: 0; color: var(--muted); }
+.b26-simple-list, .b26-cert-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.b26-simple-list a, .b26-simple-list span { display: flex; align-items: center; min-height: 44px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 12px; font-weight: 700; color: var(--deep-purple); }
+.b26-cert-row { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; }
+.b26-cert-row:hover { border-color: var(--primary-lavender); background: var(--pastel-lavender); }
+.b26-cert-row strong { display: block; color: var(--deep-purple); }
+.b26-cert-row small { color: var(--muted); }
+.b26-logout-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+.b26-logout-card .button { min-height: 44px; padding-inline: 22px; }
+
+/* Admin control hub */
+.b26-hub-search { display: flex; gap: 10px; align-items: stretch; }
+.b26-hub-search input { flex: 1; min-width: 0; min-height: 52px; padding: 10px 18px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 15px; }
+.b26-hub-search input:focus-visible { outline: 3px solid var(--soft-lavender); border-color: var(--primary-lavender); }
+.b26-hub-clear { min-height: 44px; padding: 6px 18px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--deep-purple); font-weight: 800; }
+.b26-hub-count { margin: 12px 4px 4px; color: var(--muted); font-size: 13px; font-weight: 700; }
+.b26-hub-group { margin-top: 28px; }
+.b26-hub-group h2 { margin: 0 0 14px; color: var(--deep-purple); font-size: 20px; }
+.b26-hub-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.b26-hub-card { display: flex; flex-direction: column; gap: 8px; min-height: 44px; padding: 18px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-card); }
+.b26-hub-card:hover { border-color: var(--primary-lavender); background: var(--pastel-lavender); }
+.b26-hub-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.b26-hub-card-top strong { color: var(--deep-purple); line-height: 1.5; }
+.b26-hub-badge { flex: none; padding: 4px 10px; border-radius: 999px; background: var(--soft-lavender); color: var(--deep-purple); font-size: 12px; font-weight: 800; white-space: nowrap; }
+.b26-hub-desc { color: var(--muted); font-size: 13px; line-height: 1.8; }
+.b26-hub-open { margin-top: auto; color: var(--deep-purple); font-size: 13px; font-weight: 800; }
+
+/* Contact inbox */
+.b26-filter-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.b26-filter-chip { display: inline-flex; align-items: center; min-height: 44px; padding: 6px 18px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--deep-purple); font-weight: 800; font-size: 13px; }
+.b26-filter-chip.is-active { background: var(--deep-purple); border-color: var(--deep-purple); color: #fff; }
+.b26-contact-list { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.b26-contact-card { padding: 20px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-card); }
+.b26-contact-card.is-new { border-inline-start: 5px solid var(--primary-lavender); }
+.b26-contact-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.b26-contact-head strong { display: block; color: var(--deep-purple); font-size: 16px; }
+.b26-contact-head span { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.b26-status-pill { flex: none; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 800; }
+.b26-status-new { background: var(--soft-lavender); color: var(--deep-purple); }
+.b26-status-read { background: var(--mint); color: #2f6b57; }
+.b26-status-archived { background: var(--pastel-yellow); color: #7a5b12; }
+.b26-contact-body { margin: 14px 0; line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; }
+.b26-contact-meta { color: var(--muted); font-size: 12px; }
+.b26-contact-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.b26-contact-actions .button { min-height: 44px; display: inline-flex; align-items: center; }
+
+/* Role dashboard polish */
+.b26-done-chip { display: inline-flex; align-items: center; gap: 6px; color: #3f6212; }
+.b26-done-chip > span { display: grid; width: 22px; height: 22px; place-items: center; border-radius: 50%; background: #65a30d; color: #fff; font-size: 13px; font-weight: 900; }
+.b26-category-done { background: #f7fee7 !important; color: #3f6212 !important; font-weight: 900; }
+.b26-cert-fact { display: inline-flex; align-items: center; gap: 5px; color: #3f6212; font-weight: 800; min-height: 44px; }
+.b26-cert-fact > span { display: grid; width: 20px; height: 20px; place-items: center; border-radius: 50%; background: #65a30d; color: #fff; font-size: 12px; font-weight: 900; }
+.b26-hero-secondary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 18px; border: 1.5px solid var(--primary-lavender); border-radius: 999px; background: var(--surface); color: var(--deep-purple); font-weight: 800; }
+.b26-hero-secondary:hover { background: var(--soft-lavender); }
+.instructor-hero-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.b26-pending-link { min-height: 44px; }
+.b26-pending-link:hover { border-color: var(--primary-lavender); }
+/* 44px targets on dashboard nav / CTAs / tabs (mobile-first) */
+.student-nav a, .student-course-cta, .student-tabs button, .student-mobile-explore,
+.student-view-all-button, .student-edit-button, .account-upload-control,
+.account-clear-avatar { min-height: 44px; }
+.student-course-cta { padding-inline: 14px; font-size: 12px; }
+.student-favorite { width: 44px; height: 44px; }
+.account-settings-form input, .account-settings-form select, .account-theme-field select { min-height: 44px; }
+.account-settings-actions .button { min-height: 44px; padding-inline: 22px; }
+
+@media (max-width: 640px) {
+  .b26-page { width: calc(100% - 24px); margin-top: 24px; }
+  .b26-account-hero { padding: 18px; }
+  .b26-account-identity { flex-direction: column; align-items: flex-start; }
+  .b26-hub-grid { grid-template-columns: 1fr; }
+  .b26-contact-actions .button { flex: 1 1 auto; justify-content: center; }
+  .b26-logout-card .button { width: 100%; }
+}
+:root[data-theme="dark"] .b26-hub-card, :root[data-theme="dark"] .b26-contact-card,
+:root[data-theme="dark"] .b26-account-stat, :root[data-theme="dark"] .b26-account-links a,
+:root[data-theme="dark"] .b26-filter-chip, :root[data-theme="dark"] .b26-hub-clear { background: var(--surface); border-color: var(--line); }

@@ -15,17 +15,27 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     const user = await getCurrentUser();
-    if (!user) return NextResponse.json({ user: null });
-    return NextResponse.json({
-      user: {
-        id: user.id,
-        displayName: user.displayName,
-        email: user.email,
-        roles: user.roles,
-        preferredLanguage: user.preferredLanguage,
+    // Identity answers must never sit in an HTTP cache: the client
+    // cache (lib/me-client) is the only reuse layer, and it knows
+    // about auth transitions. Batch 26.
+    const headers = { "Cache-Control": "private, no-store" };
+    if (!user) return NextResponse.json({ user: null }, { headers });
+    return NextResponse.json(
+      {
+        user: {
+          id: user.id,
+          displayName: user.displayName,
+          email: user.email,
+          roles: user.roles,
+          preferredLanguage: user.preferredLanguage,
+        },
       },
-    });
+      { headers }
+    );
   } catch {
-    return NextResponse.json({ user: null });
+    return NextResponse.json(
+      { user: null },
+      { headers: { "Cache-Control": "private, no-store" } }
+    );
   }
 }

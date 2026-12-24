@@ -12,6 +12,8 @@ import TableRow from "@tiptap/extension-table-row";
 import TableCell from "@tiptap/extension-table-cell";
 import TableHeader from "@tiptap/extension-table-header";
 import { nextChecklistItemId, type ChecklistItem } from "@/lib/checklist";
+import { DragHandle, UpDownButtons, usePointerDrag } from "@/components/drag-reorder";
+import { moveBy, reorderByTarget } from "@/lib/reorder";
 
 type Props = {
   courseId: string;
@@ -58,6 +60,7 @@ export default function LessonEditor({ courseId, lessonId, titleArabic, titleEng
   const [translating, setTranslating] = useState(false);
   const [translateError, setTranslateError] = useState("");
   const [dirty, setDirty] = useState(false);
+  const { draggingId: draggingChecklistId, startDrag: startChecklistDrag } = usePointerDrag();
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [StarterKit, Underline, Link.configure({ openOnClick: false, protocols: ["http", "https", "mailto"] }), TextAlign.configure({ types: ["heading", "paragraph"] }), Image.configure({ allowBase64: false }), Table.configure({ resizable: true }), TableRow, TableHeader, TableCell],
@@ -119,6 +122,29 @@ export default function LessonEditor({ courseId, lessonId, titleArabic, titleEng
     setItems((current) => current.filter((item) => item.id !== id));
     setDirty(true);
   };
+  // Checklist order = array order in course_lessons.checklist (jsonb),
+  // saved with the lesson on the existing save button. Drag works with
+  // mouse + touch; ↑/↓ is the tap/keyboard alternative; Escape rolls
+  // back to the pre-drag order.
+  const moveItem = (index: number, delta: -1 | 1) => {
+    setItems((current) => moveBy(current, index, delta));
+    setDirty(true);
+  };
+  const checklistDrag = (item: ChecklistItem) => (event: React.PointerEvent) => {
+    const snapshot = items;
+    startChecklistDrag(event, item.id, "checklist", (dragId, target) => {
+      if (!target.targetId) return;
+      setItems((current) =>
+        reorderByTarget(
+          current,
+          current.findIndex((entry) => entry.id === dragId),
+          current.findIndex((entry) => entry.id === target.targetId),
+          target.before
+        )
+      );
+      setDirty(true);
+    }, (_dragId, cancelled) => { if (cancelled) setItems(snapshot); });
+  };
 
   return <div className="lesson-editor" dir={language === "ar" ? "rtl" : "ltr"}>
     <div className="editor-toolbar" role="toolbar" aria-label="أدوات تحرير المحتوى">
@@ -151,10 +177,12 @@ export default function LessonEditor({ courseId, lessonId, titleArabic, titleEng
       <h3>قائمة التحقق قبل الاختبار</h3>
       <p>خطوات يعملها الطالب ويعلّم عليها — لا يفتح الاختبار ولا يُكمل الدرس حتى يعلّم كل البنود. اكتب كل بند بلغة واحدة وستُترجم الأخرى تلقائيًا عند الحفظ.</p>
       {items.length === 0 && <p className="platform-muted">لا توجد بنود بعد — الدرس بلا قائمة تحقق والاختبار يفتح مباشرة.</p>}
-      {items.map((item, index) => <div className="editor-checklist-row" key={item.id}>
+      {items.map((item, index) => <div className="editor-checklist-row" key={item.id} data-dnd-checklist={item.id} style={draggingChecklistId === item.id ? { opacity: 0.55 } : undefined}>
+        <DragHandle label="اسحب البند لإعادة ترتيبه" onPointerDown={checklistDrag(item)} />
         <span>{index + 1}.</span>
         <input type="text" value={item.text_ar} onChange={(event) => updateItem(item.id, "text_ar", event.target.value)} placeholder="البند بالعربية" maxLength={300} aria-label={`بند ${index + 1} بالعربية`} />
         <input type="text" value={item.text_en} onChange={(event) => updateItem(item.id, "text_en", event.target.value)} placeholder="Item in English" maxLength={300} aria-label={`Item ${index + 1} in English`} />
+        <UpDownButtons onUp={() => moveItem(index, -1)} onDown={() => moveItem(index, 1)} disableUp={index === 0} disableDown={index === items.length - 1} upLabel="انقل البند لأعلى" downLabel="انقل البند لأسفل" />
         <button type="button" onClick={() => removeItem(item.id)} className="button button-danger button-small">حذف</button>
       </div>)}
       <button type="button" onClick={addItem} className="button button-secondary button-small" disabled={items.length >= 30}>+ بند جديد</button>

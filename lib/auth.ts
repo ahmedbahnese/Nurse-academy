@@ -65,6 +65,51 @@ export async function requireUser() {
   return user;
 }
 
+/**
+ * Lightweight student gate for hot paths (Batch 26): checklist ticks,
+ * mark-complete and /api/resources only need "signed in + effective
+ * student role + user id" — the profile row (email/name/language)
+ * that getCurrentUser() also fetches is dead weight there, paid on
+ * every tick and every video/image load. Same verification and the
+ * same preview narrowing as getCurrentUser(); one query fewer.
+ * Returns null for guests AND for signed-in non-students; callers
+ * that must distinguish (server actions redirecting guests to
+ * /login, as requireUser did) use requireStudentId() below.
+ */
+export const getStudentId = cache(async (): Promise<string | null> => {
+  const cookieStore = await cookies();
+  if (!cookieStore.getAll().some((cookie) => cookie.name.includes("-auth-token"))) return null;
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.getClaims();
+  const userId = data?.claims?.sub;
+  if (error || typeof userId !== "string") return null;
+  const { data: roleRows } = await supabase.from("user_roles").select("role").eq("user_id", userId);
+  const rawRoles = (roleRows ?? []).map((row) => row.role as AppRole);
+  let previewCookieValue: string | undefined;
+  if (rawRoles.includes("admin")) {
+    try {
+      previewCookieValue = cookieStore.get(PREVIEW_COOKIE)?.value;
+    } catch {
+      previewCookieValue = undefined;
+    }
+  }
+  const { roles } = resolveEffectiveRoles(rawRoles, previewCookieValue);
+  return roles.includes("student") ? userId : null;
+});
+
+/**
+ * Server-action variant: guests redirect to /login exactly as
+ * requireUser() did; a signed-in non-student returns null so the
+ * action can answer its own unauthorized result.
+ */
+export async function requireStudentId(): Promise<string | null> {
+  const cookieStore = await cookies();
+  if (!cookieStore.getAll().some((cookie) => cookie.name.includes("-auth-token"))) {
+    redirect("/login");
+  }
+  return getStudentId();
+}
+
 export async function requireRole(role: AppRole) {
   const user = await requireUser();
   if (!user.roles.includes(role)) redirect("/dashboard?error=unauthorized");

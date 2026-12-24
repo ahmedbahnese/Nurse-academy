@@ -1,35 +1,67 @@
 import { NextResponse } from "next/server";
-import { requireUser } from "@/lib/auth";
+import { getStudentId } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
+/**
+ * Signed redirect for a lesson resource (video / checklist image /
+ * PDF). Every media load on a lesson hits this route, so its wave
+ * count is felt directly as "video takes forever to start".
+ *
+ * Batch 26 waves (was 6: claims → profile+roles, resource in parallel
+ * with auth, then lesson → section → course → enrollment∥signed):
+ *   1. student gate (claims) ∥ resource lookup
+ *   2. roles ∥ lesson ∥ signed-URL generation (speculative — the URL
+ *      is only RETURNED after every check below passes, never leaked
+ *      to a non-enrolled student)
+ *   3. section
+ *   4. course-published ∥ enrollment (enrollment keys off
+ *      section.course_id, so it no longer waits for the course row)
+ * The profile row is no longer fetched at all (getStudentId).
+ * Gates unchanged: signed-in student, published lesson, published
+ * course, active/completed enrollment. Guests/non-students now get a
+ * plain 403 instead of a redirect to /login (a video element cannot
+ * follow that redirect usefully anyway).
+ */
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const supabase = await createClient();
-  // Batch 25: auth and the resource lookup are independent — every
-  // video/checklist image on a lesson hits this route, and the old
-  // 6 sequential queries queued behind each other on weak connections.
-  const [user, { data: resource }] = await Promise.all([
-    requireUser(),
-    supabase.from("lesson_resources").select("id,storage_path,lesson_id").eq("id", id).maybeSingle()
-  ]);
-  if (!user.roles.includes("student")) return new NextResponse("Forbidden", { status: 403 });
-  if (!resource?.storage_path) return new NextResponse("Not found", { status: 404 });
-  const { data: lesson } = await supabase.from("course_lessons").select("id,section_id,status").eq("id", resource.lesson_id).eq("status", "published").maybeSingle();
-  if (!lesson) return new NextResponse("Not found", { status: 404 });
-  const { data: section } = await supabase.from("course_sections").select("id,course_id").eq("id", lesson.section_id).maybeSingle();
-  if (!section) return new NextResponse("Not found", { status: 404 });
-  const { data: course } = await supabase.from("courses").select("id,status").eq("id", section.course_id).eq("status", "published").maybeSingle();
-  if (!course) return new NextResponse("Not found", { status: 404 });
-  // Signed URL is generated in parallel but only RETURNED after the
-  // enrollment check passes — never leaked to a non-enrolled student.
-  const [{ data: enrollment }, { data: signed, error }] = await Promise.all([
-    supabase.from("course_enrollments").select("id").eq("course_id", course.id).eq("student_id", user.id).in("status", ["active", "completed"]).limit(1).maybeSingle(),
+  // Started, not awaited: claims run in wave 1 next to the resource
+  // lookup, the roles query lands in wave 2 with the lesson/signed
+  // work. The catch keeps an early 404 return from ever surfacing an
+  // unhandled rejection; a failed gate reads as "not a student".
+  const studentIdPromise = getStudentId().catch(() => null);
+  const { data: resource } = await supabase
+    .from("lesson_resources")
+    .select("id,storage_path,lesson_id")
+    .eq("id", id)
+    .maybeSingle();
+  if (!resource?.storage_path) {
+    // Auth answer first: a guest must not learn whether the id exists.
+    const studentId = await studentIdPromise;
+    return new NextResponse(studentId ? "Not found" : "Forbidden", { status: studentId ? 404 : 403 });
+  }
+
+  const [studentId, { data: lesson }, { data: signed, error: signedError }] = await Promise.all([
+    studentIdPromise,
+    supabase.from("course_lessons").select("id,section_id,status").eq("id", resource.lesson_id).eq("status", "published").maybeSingle(),
     supabase.storage.from("course-resources").createSignedUrl(resource.storage_path, 300)
   ]);
+  if (!studentId) return new NextResponse("Forbidden", { status: 403 });
+  if (!lesson) return new NextResponse("Not found", { status: 404 });
+
+  const { data: section } = await supabase.from("course_sections").select("id,course_id").eq("id", lesson.section_id).maybeSingle();
+  if (!section) return new NextResponse("Not found", { status: 404 });
+
+  const [{ data: course }, { data: enrollment }] = await Promise.all([
+    supabase.from("courses").select("id,status").eq("id", section.course_id).eq("status", "published").maybeSingle(),
+    supabase.from("course_enrollments").select("id").eq("course_id", section.course_id).eq("student_id", studentId).in("status", ["active", "completed"]).limit(1).maybeSingle()
+  ]);
+  if (!course) return new NextResponse("Not found", { status: 404 });
   if (!enrollment) return new NextResponse("Forbidden", { status: 403 });
-  if (error || !signed?.signedUrl) return new NextResponse("Resource unavailable", { status: 404 });
+  if (signedError || !signed?.signedUrl) return new NextResponse("Resource unavailable", { status: 404 });
+
   const response = NextResponse.redirect(signed.signedUrl, 302);
   // Let the browser reuse this redirect (signed URL lives 300s) instead
   // of re-running the authorization chain for every range/media load.

@@ -237,7 +237,16 @@ export async function middleware(request: NextRequest) {
     const isPrefetch =
       request.headers.get("next-router-prefetch") === "1" ||
       request.headers.get("purpose") === "prefetch";
-    if (!isPrefetch && pathname.startsWith("/courses/") && (await coursePathMissing(pathname))) {
+    // Batch 26: the soft-404 existence check only matters for a
+    // document GET (crawler / direct link — the HTTP status). In-app
+    // RSC navigations and server-action POSTs render the not-found
+    // UI from the page itself, and making them wait for this check
+    // meant a cold cache (up to 3 sequential REST queries, 60s TTL)
+    // delayed even the loading skeleton on lesson taps and every
+    // checklist tick POST. They skip it entirely.
+    const isDocumentGet =
+      request.method === "GET" && request.headers.get("rsc") !== "1" && !isPrefetch;
+    if (isDocumentGet && pathname.startsWith("/courses/") && (await coursePathMissing(pathname))) {
       const url = request.nextUrl.clone();
       url.pathname = "/not-found";
       url.search = "";
@@ -265,6 +274,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"
+    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|robots.txt|sitemap.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"
   ]
 };

@@ -90,7 +90,9 @@ export function AdminPanel({ users, courses, assignments, status = "", loadError
           <a href="#overview" aria-current="page"><Icon name="dashboard" />{ar ? "نظرة عامة" : "Overview"}</a>
           <a href="#users"><Icon name="users" />{ar ? "المستخدمون" : "Users"}</a>
           <a href="#courses"><Icon name="book" />{ar ? "الدورات" : "Courses"}</a>
+          <Link href="/admin/control"><Icon name="dashboard" />{ar ? "لوحة التحكم الكاملة" : "Complete control hub"}</Link>
           <Link href="/admin/platform"><Icon name="shield" />{ar ? "رقابة المنصة" : "Platform oversight"}</Link>
+          <Link href="/admin/contact-messages"><Icon name="message" />{ar ? "رسائل التواصل" : "Contact messages"}</Link>
           <Link href="/admin/website-cms"><Icon name="settings" />{ar ? "إدارة محتوى الموقع" : "Website CMS"}</Link>
           <Link href="/dashboard/messages"><Icon name="message" />{ar ? "الرسائل" : "Messages"}</Link>
           <Link href="/account/settings"><Icon name="settings" />{ar ? "الإعدادات" : "Settings"}</Link>
@@ -237,6 +239,8 @@ export function AdminPanel({ users, courses, assignments, status = "", loadError
           <ul className="student-achievements-list">
             <li><Link href="#users" className="student-achievement-row"><span className="student-achievement-icon"><Icon name="users" size={18} /></span><span><strong>{ar ? "إدارة المستخدمين" : "Manage users"}</strong></span><Icon name="arrow" size={15} /></Link></li>
             <li><Link href="#courses" className="student-achievement-row"><span className="student-achievement-icon"><Icon name="book" size={18} /></span><span><strong>{ar ? "إدارة الدورات" : "Manage courses"}</strong></span><Icon name="arrow" size={15} /></Link></li>
+            <li><Link href="/admin/control" className="student-achievement-row"><span className="student-achievement-icon"><Icon name="dashboard" size={18} /></span><span><strong>{ar ? "لوحة التحكم الكاملة" : "Complete control hub"}</strong><small>{ar ? "كل أدوات الإدارة في مكان واحد مع بحث" : "Every admin tool in one searchable place"}</small></span><Icon name="arrow" size={15} /></Link></li>
+            <li><Link href="/admin/contact-messages" className="student-achievement-row"><span className="student-achievement-icon"><Icon name="message" size={18} /></span><span><strong>{ar ? "رسائل التواصل الواردة" : "Incoming contact messages"}</strong></span><Icon name="arrow" size={15} /></Link></li>
             <li><Link href="/admin/opportunities" className="student-achievement-row"><span className="student-achievement-icon"><Icon name="star" size={18} /></span><span><strong>{ar ? "إدارة الفرص" : "Manage opportunities"}</strong></span><Icon name="arrow" size={15} /></Link></li>
             <li><Link href="/admin/platform" className="student-achievement-row"><span className="student-achievement-icon"><Icon name="shield" size={18} /></span><span><strong>{ar ? "رقابة المنصة" : "Platform oversight"}</strong><small>{ar ? "مستخدمون، أكاديميات، تصنيفات، سجل التدقيق، الوحدات" : "Users, academies, categories, audit log, modules"}</small></span><Icon name="arrow" size={15} /></Link></li>
             <li><Link href="/dashboard" className="student-achievement-row"><span className="student-achievement-icon"><Icon name="dashboard" size={18} /></span><span><strong>{ar ? "لوحة الحساب" : "My dashboard"}</strong></span><Icon name="arrow" size={15} /></Link></li>

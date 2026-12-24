@@ -1,20 +1,29 @@
-// Lesson interactions — Batch 8.
+// Lesson interactions — Batch 8, hang fix Batch 26.
 //
 // The checklist toggle and the "mark complete" button used to be plain
 // forms whose server actions redirected back to the lesson page: every
 // click reloaded the whole page from the top, and the tick only appeared
-// after the reload. These client islands call the same actions (now
-// returning a result object instead of redirecting) with an optimistic
-// update, so the checkmark changes the instant you tap it and the page
-// never jumps back to the top. A router.refresh() after success pulls the
-// fresh server state (exam unlock, navigator progress) while keeping the
-// scroll position.
+// after the reload. These client islands call actions returning a result
+// object with an optimistic update, so the checkmark changes the instant
+// you tap it and the page never jumps back to the top.
+//
+// Batch 26: a tick no longer ends with router.refresh(). That refresh
+// re-rendered the ENTIRE lesson server-side (auth + query wave + RSC
+// payload) for one ✓ — ticking a long checklist queued dozens of full
+// re-renders and the page felt hung. The committed tick now lives in
+// local state, the new count is broadcast to the status chips and the
+// course navigator (lib/checklist-progress), and a refresh happens only
+// when the tick crosses the complete/incomplete boundary — the exam
+// section is server-rendered and must flip between locked and open.
+// The page keys this component by lesson id, so local state never
+// leaks across lessons.
 
 "use client";
 
 import { useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { markLessonCompleteAction, toggleChecklistItemAction } from "@/app/dashboard/actions";
+import { markLessonCompleteAction, toggleChecklistItemAction } from "@/lib/lesson-progress-actions";
+import { dispatchChecklistProgress } from "@/lib/checklist-progress";
 import { BilingualText } from "@/components/bilingual-text";
 
 export type LessonChecklistItem = { id: string; text_ar: string; text_en: string };
@@ -36,7 +45,11 @@ export function LessonChecklist({
 }) {
   const router = useRouter();
   const [error, setError] = useState("");
-  const [doneIds, setDoneIds] = useOptimistic(new Set(initialDoneIds), (current, itemId: string) => {
+  // Committed ticks (server-confirmed or initial). The optimistic layer
+  // shows the tap instantly; on success the tick is committed here so
+  // it survives without a page refresh, on failure it simply reverts.
+  const [committedIds, setCommittedIds] = useState<ReadonlySet<string>>(() => new Set(initialDoneIds));
+  const [doneIds, setDoneIds] = useOptimistic(committedIds, (current, itemId: string) => {
     const next = new Set(current);
     if (next.has(itemId)) next.delete(itemId);
     else next.add(itemId);
@@ -46,6 +59,11 @@ export function LessonChecklist({
 
   function toggle(itemId: string, done: boolean) {
     setError("");
+    const total = items.length;
+    const nextCount = doneIds.size + (done ? 1 : -1);
+    const crossesBoundary = total > 0 && (doneIds.size >= total) !== (nextCount >= total);
+    // Chips + navigator update the ✓/count now, not after the server.
+    dispatchChecklistProgress({ lessonId, done: nextCount, total });
     startTransition(async () => {
       setDoneIds(itemId);
       const data = new FormData();
@@ -56,10 +74,19 @@ export function LessonChecklist({
       data.set("done", done ? "true" : "false");
       const result = await toggleChecklistItemAction(data);
       if (!result.ok) {
+        dispatchChecklistProgress({ lessonId, done: doneIds.size, total });
         setError(ar ? "تعذر حفظ البند. حاول مجددًا." : "Could not save the item. Try again.");
         return;
       }
-      router.refresh();
+      setCommittedIds((current) => {
+        const next = new Set(current);
+        if (done) next.add(itemId);
+        else next.delete(itemId);
+        return next;
+      });
+      // Only the boundary tick refreshes: the server-rendered exam
+      // section must unlock (or re-lock). Every other tick is done.
+      if (crossesBoundary) router.refresh();
     });
   }
 
@@ -108,7 +135,6 @@ export function MarkCompleteButton({
   lessonSlug: string;
   ar: boolean;
 }) {
-  const router = useRouter();
   const [pending, setPending] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState("");
@@ -134,8 +160,11 @@ export function MarkCompleteButton({
       );
       return;
     }
+    // The action revalidates the lesson path, so Next already returns
+    // the fresh RSC payload with this response (navigator ✓, footer).
+    // Batch 26: no extra router.refresh() on top — that was a second
+    // full re-render for the same click.
     setDone(true);
-    router.refresh();
   }
 
   if (done) {

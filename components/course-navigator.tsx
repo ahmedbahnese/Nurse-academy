@@ -21,11 +21,13 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { FloatingWindow } from "@/components/floating-window";
 import { BilingualText } from "@/components/bilingual-text";
 import type { CourseNav, CourseNavLesson } from "@/lib/course-nav";
 import { VIDEO_DONE_EVENT, lessonVideoDoneKey } from "@/lib/video-done";
+import { onChecklistProgress } from "@/lib/checklist-progress";
 
 export function CourseNavigator({ courseSlug, nav, ar }: { courseSlug: string; nav: CourseNav; ar: boolean }) {
   const [open, setOpen] = useState(false);
@@ -112,9 +114,20 @@ function NavRow({
   examLocked?: boolean;
   onNavigate?: () => void;
 }) {
+  const router = useRouter();
+  const prefetchedRef = useRef(false);
+  // Batch 26: rows keep prefetch={false} (prefetching every lesson
+  // stormed the server, Batch 24), but the tapped lesson starts
+  // loading at touch-down / hover instead of at click — a head start
+  // of one tap duration with zero speculative traffic for other rows.
+  const prefetchOnIntent = () => {
+    if (locked || current || prefetchedRef.current) return;
+    prefetchedRef.current = true;
+    router.prefetch(href.split("#")[0]);
+  };
   return (
     <li className={current ? "is-current" : ""}>
-      <Link prefetch={false} href={locked ? "#enroll" : href} onClick={onNavigate} aria-current={current ? "page" : undefined}>
+      <Link prefetch={false} href={locked ? "#enroll" : href} onClick={onNavigate} onPointerDown={prefetchOnIntent} onMouseEnter={prefetchOnIntent} aria-current={current ? "page" : undefined}>
         <TypeIcon kind={kind} />
         <span className="course-navigator-title">{title}</span>
         {meta && <span className="course-navigator-duration">{meta}</span>}
@@ -165,12 +178,36 @@ export function CourseContentList({
   const [showLockedNotice, setShowLockedNotice] = useState(false);
   // Batch 24: video ✓ per lesson (device-persisted, live via event).
   const [videoDoneIds, setVideoDoneIds] = useState<ReadonlySet<string>>(new Set());
+  // Batch 26: checklist counts tick locally (broadcast from the lesson
+  // checklist) — no router.refresh() per tick. Overrides clear when
+  // the server nav prop changes (boundary refresh / navigation).
+  // Overrides are tagged with the nav object they were based on:
+  // when the server prop is replaced (boundary refresh / navigation)
+  // the tag stops matching and server counts show again.
+  const [checklistOverrideState, setChecklistOverrideState] = useState<{
+    base: CourseNav;
+    map: ReadonlyMap<string, number>;
+  }>({ base: nav, map: new Map() });
+  const checklistOverrides = useMemo(
+    () => (checklistOverrideState.base === nav ? checklistOverrideState.map : new Map<string, number>()),
+    [checklistOverrideState, nav]
+  );
+  useEffect(() => onChecklistProgress((detail) => {
+    setChecklistOverrideState((current) => ({
+      base: nav,
+      map: new Map(current.base === nav ? current.map : []).set(detail.lessonId, detail.done)
+    }));
+  }), [nav]);
+  const lessonIdsKey = useMemo(
+    () => nav.sections.flatMap((section) => section.lessons.map((lesson) => lesson.id)).join(","),
+    [nav]
+  );
   useEffect(() => {
     const read = () => {
       const ids = new Set<string>();
       try {
-        for (const section of nav.sections) for (const lesson of section.lessons) {
-          if (window.localStorage.getItem(lessonVideoDoneKey(lesson.id))) ids.add(lesson.id);
+        for (const lessonId of lessonIdsKey.split(",")) {
+          if (lessonId && window.localStorage.getItem(lessonVideoDoneKey(lessonId))) ids.add(lessonId);
         }
       } catch { /* storage blocked */ }
       setVideoDoneIds(ids);
@@ -179,12 +216,25 @@ export function CourseContentList({
     window.addEventListener(VIDEO_DONE_EVENT, read);
     window.addEventListener("storage", read);
     return () => { window.removeEventListener(VIDEO_DONE_EVENT, read); window.removeEventListener("storage", read); };
-  }, [nav]);
+  }, [lessonIdsKey]);
   useEffect(() => {
     if (!showLockedNotice) return;
     const timer = setTimeout(() => setShowLockedNotice(false), 6000);
     return () => clearTimeout(timer);
   }, [showLockedNotice]);
+  // Course % including not-yet-refreshed ticks (same fraction rule as
+  // buildCourseNav: completed lesson = 1, else ticked checklist share).
+  const shownProgressPercent = useMemo(() => {
+    if (checklistOverrides.size === 0 || nav.totalLessons === 0) return nav.progressPercent;
+    let sum = 0;
+    for (const section of nav.sections) for (const lesson of section.lessons) {
+      if (lesson.state === "completed") sum += 1;
+      else if (lesson.checklistTotal > 0) {
+        sum += Math.min(checklistOverrides.get(lesson.id) ?? lesson.checklistDone, lesson.checklistTotal) / lesson.checklistTotal;
+      }
+    }
+    return Math.round((sum / nav.totalLessons) * 100);
+  }, [nav, checklistOverrides]);
   const handleNavigate = () => {
     if (locked) setShowLockedNotice(true);
     onNavigate?.();
@@ -195,7 +245,7 @@ export function CourseContentList({
         <div className="course-navigator-progress">
           <div className="course-navigator-progress-row">
             <strong>
-              {ar ? "تقدّمك في الدورة" : "Your progress"}: {nav.progressPercent}
+              {ar ? "تقدّمك في الدورة" : "Your progress"}: {shownProgressPercent}
               {ar ? "٪" : "%"}
             </strong>
             <span>
@@ -205,12 +255,12 @@ export function CourseContentList({
           <div
             className="course-navigator-progress-bar"
             role="progressbar"
-            aria-valuenow={nav.progressPercent}
+            aria-valuenow={shownProgressPercent}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-label={ar ? "تقدّمك في الدورة" : "Your progress"}
           >
-            <span style={{ width: `${nav.progressPercent}%` }} />
+            <span style={{ width: `${shownProgressPercent}%` }} />
           </div>
         </div>
       )}
@@ -242,6 +292,12 @@ export function CourseContentList({
             <ul>
               {section.lessons.map((lesson: CourseNavLesson) => {
                 const lessonHref = `/courses/${courseSlug}/lessons/${lesson.slug}`;
+                const shownChecklistDone = Math.min(
+                  checklistOverrides.get(lesson.id) ?? lesson.checklistDone,
+                  lesson.checklistTotal
+                );
+                const shownChecklistState =
+                  lesson.checklistTotal === 0 ? "none" : shownChecklistDone >= lesson.checklistTotal ? "completed" : "todo";
                 return (
                   <Fragment key={lesson.id}>
                     <NavRow
@@ -259,8 +315,8 @@ export function CourseContentList({
                         href={`${lessonHref}#checklist`}
                         kind="checklist"
                         title={ar ? "قائمة التحقق" : "Checklist"}
-                        meta={`${lesson.checklistDone}/${lesson.checklistTotal}`}
-                        done={lesson.checklistState === "completed"}
+                        meta={`${shownChecklistDone}/${lesson.checklistTotal}`}
+                        done={shownChecklistState === "completed"}
                         locked={locked}
                         onNavigate={handleNavigate}
                       />
@@ -271,15 +327,15 @@ export function CourseContentList({
                         kind="exam"
                         title={<BilingualText en={lesson.examTitleEn || "Lesson test"} ar={lesson.examTitleAr || "اختبار الدرس"} />}
                         meta={
-                          !locked && lesson.examState !== "passed" && lesson.checklistState === "todo"
+                          !locked && lesson.examState !== "passed" && shownChecklistState === "todo"
                             ? ar
-                              ? `أكمل القائمة ${lesson.checklistDone}/${lesson.checklistTotal}`
-                              : `Finish checklist ${lesson.checklistDone}/${lesson.checklistTotal}`
+                              ? `أكمل القائمة ${shownChecklistDone}/${lesson.checklistTotal}`
+                              : `Finish checklist ${shownChecklistDone}/${lesson.checklistTotal}`
                             : undefined
                         }
                         done={lesson.examState === "passed"}
                         locked={locked}
-                        examLocked={!locked && lesson.examState !== "passed" && lesson.checklistState === "todo"}
+                        examLocked={!locked && lesson.examState !== "passed" && shownChecklistState === "todo"}
                         onNavigate={handleNavigate}
                       />
                     )}
