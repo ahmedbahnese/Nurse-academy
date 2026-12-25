@@ -195,7 +195,7 @@ export function LessonVideo({
 
   return (
     <div className="lesson-video-wrap">
-      <video ref={videoRef} src={src} controls playsInline preload={preload} />
+      <video ref={videoRef} src={src} controls playsInline preload={preload} controlsList="nodownload noremoteplayback" disablePictureInPicture onContextMenu={(event) => event.preventDefault()} />
       {/* Batch 25: no ✓ overlay on the video surface (Ahmed: «علامة
           الصح بقت ع الفيديو») — the lesson status chips above the
           player and the navigator rows carry the ✓. */}

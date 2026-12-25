@@ -29,8 +29,17 @@ describe("sortCourses", () => {
     card({ slug: "b", lessonsCount: 16, examsCount: 16, created_at: "2026-01-01" }),
     card({ slug: "c", lessonsCount: null, examsCount: null, created_at: "2026-01-02" })
   ];
-  it("featured puts most real content first, unknown counts last", () => {
-    expect(sortCourses(courses, "featured", "en").map((c) => c.slug)).toEqual(["b", "a", "c"]);
+  it("featured (default) orders phases 1, 2, 3 (Batch 28)", () => {
+    const phased = [
+      card({ slug: "nursing-phase-3" }),
+      card({ slug: "nursing-phase-1" }),
+      card({ slug: "nursing-phase-2" })
+    ];
+    expect(sortCourses(phased, "featured", "en").map((c) => c.slug)).toEqual([
+      "nursing-phase-1",
+      "nursing-phase-2",
+      "nursing-phase-3"
+    ]);
   });
   it("newest and lessons sorts work", () => {
     expect(sortCourses(courses, "newest", "en").map((c) => c.slug)).toEqual(["a", "c", "b"]);

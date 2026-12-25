@@ -101,6 +101,8 @@ export function ResourceGallery({ items, ar }: { items: GalleryResource[]; ar: b
                 <img
                   src={current.href!}
                   alt={current.title_en || current.title_ar}
+                  draggable={false}
+                  onContextMenu={(event) => event.preventDefault()}
                   onClick={() => setZoomed((value) => !value)}
                   title={ar ? "اضغط للتكبير / التصغير" : "Click to zoom"}
                 />

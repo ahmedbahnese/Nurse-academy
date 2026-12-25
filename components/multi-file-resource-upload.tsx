@@ -143,8 +143,8 @@ export default function MultiFileResourceUpload({ courseId, lessonId, isEnglish 
       </label>
       <p className={styles.hint}>
         {isEnglish
-          ? "PDF, images, audio or video, up to 50 MB per file. Files stay private in Supabase Storage."
-          : "PDF أو صور أو صوت أو فيديو، حتى 50 ميغابايت لكل ملف. تبقى الملفات خاصة داخل Supabase Storage."}
+          ? "PDF, images, audio or video, up to 50 MB per file. Files stay private in platform storage."
+          : "PDF أو صور أو صوت أو فيديو، حتى 50 ميغابايت لكل ملف. تبقى الملفات خاصة داخل تخزين المنصة."}
       </p>
       {items.length > 0 && (
         <ul className={styles.queue}>

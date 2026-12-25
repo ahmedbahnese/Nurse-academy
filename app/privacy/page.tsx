@@ -34,8 +34,8 @@ export default function PrivacyPage() {
           <InfoBlock
             titleAr="أين تُحفظ البيانات؟"
             titleEn="Where is data stored?"
-            childrenAr={<p>تُحفظ جميع البيانات في قاعدة بيانات Supabase الخاصة بالمنصة، بما في ذلك ملفات الموارد التعليمية في التخزين الخاص بالمنصة. لا تُحفظ أي بيانات دفع لأن المنصة مجانية ولا تجمع أي بيانات دفع أصلًا.</p>}
-            childrenEn="All data is stored in the platform's Supabase database, including learning resource files in the platform's private storage. No payment data is stored, because the platform is free and never collects payment details."
+            childrenAr={<p>تُحفظ جميع البيانات في قاعدة بيانات المنصة، بما في ذلك ملفات الموارد التعليمية في التخزين الخاص بالمنصة. لا تُحفظ أي بيانات دفع لأن المنصة مجانية ولا تجمع أي بيانات دفع أصلًا.</p>}
+            childrenEn="All data is stored in the platform's database, including learning resource files in the platform's private storage. No payment data is stored, because the platform is free and never collects payment details."
           />
           <InfoBlock
             titleAr="كيف تُستخدم البيانات؟"
@@ -52,8 +52,8 @@ export default function PrivacyPage() {
           <InfoBlock
             titleAr="المشاركة مع جهات خارجية"
             titleEn="Sharing with outside parties"
-            childrenAr={<p>لا نبيع بياناتك ولا نشاركها مع أي جهة خارجية لأغراض تجارية أو إعلانية. تُعالج البيانات فقط عبر مزودي البنية التحتية اللازمين لتشغيل المنصة (Supabase للمصادقة وقاعدة البيانات والتخزين، وVercel لاستضافة الموقع).</p>}
-            childrenEn="We do not sell your data or share it with any outside party for commercial or advertising purposes. Data is processed only through the infrastructure providers needed to run the platform (Supabase for authentication, database, and storage, and Vercel for hosting the site)."
+            childrenAr={<p>لا نبيع بياناتك ولا نشاركها مع أي جهة خارجية لأغراض تجارية أو إعلانية. تُعالج البيانات فقط عبر مزودي البنية التحتية اللازمين لتشغيل المنصة (مزودو المصادقة وقاعدة البيانات والتخزين واستضافة الموقع).</p>}
+            childrenEn="We do not sell your data or share it with any outside party for commercial or advertising purposes. Data is processed only through the infrastructure providers needed to run the platform (authentication, database, storage, and site-hosting providers)."
           />
           <InfoBlock
             titleAr="الاحتفاظ بالبيانات وحقوقك"

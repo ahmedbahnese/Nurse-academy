@@ -1,4 +1,5 @@
 import type { ManagedCourse } from "@/lib/supabase/types";
+import { sortCoursesByPhase } from "./course-order";
 
 /**
  * Batch 22 (Siraj-style cards/catalog): a published course plus REAL
@@ -42,8 +43,7 @@ export function categoryTiles(courses: readonly ManagedCourse[]): CategoryTile[]
 export type CatalogSort = "featured" | "newest" | "oldest" | "title" | "lessons";
 
 /**
- * Featured = most real content first (lessons, then exams), newest as
- * tiebreak. Unknown counts sort last, never as invented zeros-as-facts
+ * Featured (default) = phase order 1, 2, 3 (Batch 28). Unknown counts sort last, never as invented zeros-as-facts
  * in the UI (sorting only).
  */
 export function sortCourses<T extends CourseCardData>(courses: readonly T[], sort: CatalogSort, locale: "ar" | "en"): T[] {
@@ -60,13 +60,8 @@ export function sortCourses<T extends CourseCardData>(courses: readonly T[], sor
       list.sort((a, b) => (b.lessonsCount ?? -1) - (a.lessonsCount ?? -1) || (b.created_at || "").localeCompare(a.created_at || ""));
       break;
     case "featured":
-      list.sort(
-        (a, b) =>
-          (b.lessonsCount ?? -1) - (a.lessonsCount ?? -1) ||
-          (b.examsCount ?? -1) - (a.examsCount ?? -1) ||
-          (b.created_at || "").localeCompare(a.created_at || "")
-      );
-      break;
+      // Batch 28 (Ahmed): default order is phase 1, then 2, then 3.
+      return sortCoursesByPhase(list);
     default:
       list.sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
   }

@@ -198,3 +198,67 @@ export async function markLessonCompleteAction(
   revalidatePath(`/courses/${courseSlug}/lessons/${lessonSlug}`);
   return { ok: true };
 }
+
+/** Batch 28 «تحديد الكل»: tick or untick EVERY checklist item of the
+ *  lesson in one upsert (one request, no per-item churn). Same gates
+ *  as the single toggle; header items are already filtered by
+ *  parseChecklist, so they are never written. */
+export async function setAllChecklistItemsAction(
+  formData: FormData
+): Promise<{ ok: boolean; done?: boolean; error?: "unauthorized" | "error" }> {
+  const courseSlug = text(formData, "course_slug");
+  const lessonId = text(formData, "lesson_id");
+  const lessonSlug = text(formData, "lesson_slug");
+  const done = text(formData, "done") === "true";
+  if (!validSlug(courseSlug) || !validSlug(lessonSlug) || !validUuid(lessonId)) {
+    return { ok: false, error: "unauthorized" };
+  }
+  const [studentId, structure] = await Promise.all([
+    requireStudentId(),
+    getPublicCourseStructure(courseSlug)
+  ]);
+  if (!studentId) return { ok: false, error: "unauthorized" };
+  if (!structure) return { ok: false, error: "error" };
+  const lessonMeta = structure.lessons.find((item) => item.id === lessonId && item.slug === lessonSlug);
+  if (!lessonMeta) return { ok: false, error: "error" };
+
+  const supabase = await createClient();
+  const [{ data: enrollment }, { data: lesson }] = await Promise.all([
+    supabase
+      .from("course_enrollments")
+      .select("id")
+      .eq("student_id", studentId)
+      .eq("course_id", structure.course.id)
+      .in("status", ["active", "completed"])
+      .limit(1)
+      .maybeSingle(),
+    supabase
+      .from("course_lessons")
+      .select("id,section_id,checklist")
+      .eq("id", lessonId)
+      .eq("slug", lessonSlug)
+      .eq("status", "published")
+      .maybeSingle()
+  ]);
+  if (!enrollment || !lesson) return { ok: false, error: "error" };
+  if (!structure.sections.some((section) => section.id === lesson.section_id)) {
+    return { ok: false, error: "error" };
+  }
+  const checklist = parseChecklist(lesson.checklist);
+  if (checklist.length === 0) return { ok: true, done };
+
+  const now = new Date().toISOString();
+  const rows = checklist.map((item) => ({
+    lesson_id: lesson.id,
+    student_id: studentId,
+    item_id: item.id,
+    done,
+    done_at: done ? now : null,
+    updated_at: now
+  }));
+  const { error } = await supabase
+    .from("lesson_checklist_progress")
+    .upsert(rows, { onConflict: "lesson_id,student_id,item_id" });
+  if (error) return { ok: false, error: "error" };
+  return { ok: true, done };
+}

@@ -261,7 +261,7 @@ export function InstructorDashboard({ userId, displayName, email, locale: initia
             <article className="instructor-unavailable-card"><span className="instructor-unavailable-icon"><Icon name="message" /></span><div><h3>{en ? "Messages" : "الرسائل"}</h3><p>{en ? "Exam results and the grading queue are in the analytics section above. Assignment creation, submission and grading are available from each course builder." : "نتائج الامتحانات وقائمة انتظار التصحيح في قسم التحليلات أعلاه. إنشاء الواجبات وتسليمها وتصحيحها متاحة من منشئ كل دورة."}</p><Link href="/dashboard/messages" className="student-course-cta">{en ? "Open inbox" : "فتح البريد"}{!countsError && unreadMessages > 0 && <span className="student-nav-badge">{unreadMessages > 99 ? "99+" : unreadMessages}</span>}</Link></div></article>
           </div>
         </section>
-        <p className="student-data-note">{en ? "Student records and other instructors’ assignments remain protected by Supabase RLS." : "تظل سجلات الطلاب وإسنادات المدرسين الآخرين محمية بسياسات Supabase RLS."}</p>
+        <p className="student-data-note">{en ? "Student records and other instructors’ assignments remain protected by database access policies." : "تظل سجلات الطلاب وإسنادات المدرسين الآخرين محمية بسياسات الوصول في قاعدة البيانات."}</p>
       </main>
 
       <aside className="student-profile-column instructor-profile-column" id="instructor-profile">

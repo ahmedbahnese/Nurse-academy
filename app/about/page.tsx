@@ -58,8 +58,8 @@ export default function AboutPage() {
           <InfoBlock
             titleAr="بياناتك"
             titleEn="Your data"
-            childrenAr={<p>تُحفظ بيانات الحساب وسجلات التعلم في قاعدة بيانات Supabase الخاصة بالمنصة، ولا تُستخدم إلا لتشغيل الخدمة التعليمية. التفاصيل الكاملة في <Link href="/privacy">سياسة الخصوصية</Link>، ولأي استفسار يمكنك مراسلتنا عبر <Link href="/contact">صفحة التواصل</Link>.</p>}
-            childrenEn="Account data and learning records are stored in the platform's Supabase database and are used only to run the learning service. Full details are in the privacy policy, and you can reach us through the contact page with any question."
+            childrenAr={<p>تُحفظ بيانات الحساب وسجلات التعلم في قاعدة بيانات المنصة، ولا تُستخدم إلا لتشغيل الخدمة التعليمية. التفاصيل الكاملة في <Link href="/privacy">سياسة الخصوصية</Link>، ولأي استفسار يمكنك مراسلتنا عبر <Link href="/contact">صفحة التواصل</Link>.</p>}
+            childrenEn="Account data and learning records are stored in the platform's database and are used only to run the learning service. Full details are in the privacy policy, and you can reach us through the contact page with any question."
           />
         </div>
       </section>

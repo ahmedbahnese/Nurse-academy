@@ -4,6 +4,7 @@ import { PageHero } from "@/components/page-hero";
 import { AcademyCourseWindows, type AcademyCourse } from "@/components/academy-course-windows";
 import { breadcrumbSchema, JsonLd } from "@/components/json-ld";
 import { createClient } from "@/lib/supabase/server";
+import { sortCoursesByPhase } from "@/lib/course-order";
 import { createSeoMetadata, SITE_URL } from "@/lib/seo";
 
 type PageProps = { params: Promise<{ slug: string }> };
@@ -102,7 +103,7 @@ export default async function AcademyPage({ params }: PageProps) {
         .eq("status", "published")
         .order("created_at", { ascending: false })
         .limit(500);
-      courses = courseRows ?? [];
+      courses = sortCoursesByPhase(courseRows ?? []);
     }
   }
 

@@ -22,7 +22,7 @@
 
 import { useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { markLessonCompleteAction, toggleChecklistItemAction } from "@/lib/lesson-progress-actions";
+import { markLessonCompleteAction, setAllChecklistItemsAction, toggleChecklistItemAction } from "@/lib/lesson-progress-actions";
 import { dispatchChecklistProgress } from "@/lib/checklist-progress";
 import { BilingualText } from "@/components/bilingual-text";
 
@@ -49,12 +49,18 @@ export function LessonChecklist({
   // shows the tap instantly; on success the tick is committed here so
   // it survives without a page refresh, on failure it simply reverts.
   const [committedIds, setCommittedIds] = useState<ReadonlySet<string>>(() => new Set(initialDoneIds));
-  const [doneIds, setDoneIds] = useOptimistic(committedIds, (current, itemId: string) => {
-    const next = new Set(current);
-    if (next.has(itemId)) next.delete(itemId);
-    else next.add(itemId);
-    return next;
-  });
+  const [doneIds, setDoneIds] = useOptimistic(
+    committedIds,
+    (current, action: { itemId: string } | { all: boolean }) => {
+      if ("all" in action) {
+        return action.all ? new Set(items.map((item) => item.id)) : new Set<string>();
+      }
+      const next = new Set(current);
+      if (next.has(action.itemId)) next.delete(action.itemId);
+      else next.add(action.itemId);
+      return next;
+    }
+  );
   const [, startTransition] = useTransition();
 
   function toggle(itemId: string, done: boolean) {
@@ -65,7 +71,7 @@ export function LessonChecklist({
     // Chips + navigator update the ✓/count now, not after the server.
     dispatchChecklistProgress({ lessonId, done: nextCount, total });
     startTransition(async () => {
-      setDoneIds(itemId);
+      setDoneIds({ itemId });
       const data = new FormData();
       data.set("course_slug", courseSlug);
       data.set("lesson_id", lessonId);
@@ -90,13 +96,56 @@ export function LessonChecklist({
     });
   }
 
+  // Batch 28 «تحديد الكل»: one tap ticks (or clears) every item —
+  // optimistic instantly, one bulk server upsert, refresh only to
+  // flip the exam lock. Direct and reversible, no confirm dialog.
+  function setAll(done: boolean) {
+    setError("");
+    const total = items.length;
+    const nextCount = done ? total : 0;
+    const crossesBoundary = total > 0 && (doneIds.size >= total) !== done;
+    dispatchChecklistProgress({ lessonId, done: nextCount, total });
+    startTransition(async () => {
+      setDoneIds({ all: done });
+      const data = new FormData();
+      data.set("course_slug", courseSlug);
+      data.set("lesson_id", lessonId);
+      data.set("lesson_slug", lessonSlug);
+      data.set("done", done ? "true" : "false");
+      const result = await setAllChecklistItemsAction(data);
+      if (!result.ok) {
+        dispatchChecklistProgress({ lessonId, done: committedIds.size, total });
+        setError(ar ? "تعذر حفظ التحديد. حاول مجددًا." : "Could not save. Try again.");
+        return;
+      }
+      setCommittedIds(done ? new Set(items.map((item) => item.id)) : new Set());
+      if (crossesBoundary) router.refresh();
+    });
+  }
+
+  const allDone = items.length > 0 && doneIds.size >= items.length;
+
   return (
     <>
-      <p>
-        {ar
-          ? `أكمل كل البنود لفتح اختبار الدرس (${doneIds.size}/${items.length}).`
-          : `Complete every item to unlock the lesson test (${doneIds.size}/${items.length}).`}
-      </p>
+      <div className="checklist-head-row">
+        <p>
+          {ar
+            ? `أكمل كل البنود لفتح اختبار الدرس (${doneIds.size}/${items.length}).`
+            : `Complete every item to unlock the lesson test (${doneIds.size}/${items.length}).`}
+        </p>
+        {items.length > 1 && (
+          <button
+            type="button"
+            className="checklist-select-all"
+            aria-pressed={allDone}
+            onClick={() => setAll(!allDone)}
+          >
+            {allDone
+              ? ar ? "إلغاء تحديد الكل" : "Clear all"
+              : ar ? "تحديد الكل ✓" : "Select all ✓"}
+          </button>
+        )}
+      </div>
       <ul>
         {items.map((item) => {
           const itemDone = doneIds.has(item.id);
@@ -152,8 +201,8 @@ export function MarkCompleteButton({
       setError(
         result.error === "checklist-incomplete"
           ? ar
-            ? "أكمل كل بنود قائمة التحقق أولًا."
-            : "Complete every checklist item first."
+            ? "أكمل كل بنود قائمة أداء الإجراء أولًا."
+            : "Complete every procedure checklist item first."
           : ar
             ? "تعذر حفظ التقدم. حاول مجددًا."
             : "Could not save progress. Try again."

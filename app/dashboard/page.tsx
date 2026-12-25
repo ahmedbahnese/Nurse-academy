@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { addDays, dayStreak, overallProgress, weeklyActivity, type OverallProgress } from "@/lib/learning-stats";
 import { createClient } from "@/lib/supabase/server";
 import { parseChecklist } from "@/lib/checklist";
+import { sortCoursesByPhase } from "@/lib/course-order";
 import type { ManagedCourse } from "@/lib/supabase/types";
 import { StudentDashboard } from "@/components/student-dashboard";
 import { InstructorDashboard, type InstructorDashboardCourse } from "@/components/instructor-dashboard";
@@ -233,7 +234,7 @@ async function loadStudentDashboard(userId: string) {
   }
 
   const visibleCourseIds = new Set(courses.map((course) => course.id));
-  const cards = enrollments.flatMap((enrollment) => {
+  const cards = sortCoursesByPhase(enrollments.flatMap((enrollment) => {
     const course = courses.find((item) => item.id === enrollment.course_id);
     if (!course || !visibleCourseIds.has(enrollment.course_id)) return [];
     const courseLessons = lessons.filter((lesson) => lessonCourse.get(lesson.id) === course.id);
@@ -261,7 +262,7 @@ async function loadStudentDashboard(userId: string) {
       lessonSlug: selectedLesson ? lessonSlugById.get(selectedLesson.id) ?? null : null,
       lastActivity: lastActivityByCourse.get(course.id) ?? null
     }];
-  });
+  }));
 
   // Weekly activity + streak + overall progress — all from the same real
   // learning_progress rows above (no time tracking exists, so no hours).

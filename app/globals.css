@@ -2158,3 +2158,17 @@ button.student-stat-card:hover, button.student-stat-card:focus-visible { transfo
 :root[data-theme="dark"] .b27-tabbar, :root[data-theme="dark"] .b27-field input { background: var(--surface); border-color: var(--line); }
 :root[data-theme="dark"] .b27-banner-ok { background: #22301a; color: #b5d99a; }
 :root[data-theme="dark"] .b27-banner-error { background: #3a1f26; color: #f0b7c2; }
+
+/* Batch 28: select-all row in the lesson checklist */
+.checklist-head-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.checklist-head-row p { margin: 0; }
+.checklist-select-all { min-height: 44px; padding: 10px 18px; border: 2px solid var(--primary-lavender); border-radius: 999px; background: #fff; color: var(--primary-lavender); font-size: 15px; font-weight: 800; cursor: pointer; }
+.checklist-select-all[aria-pressed="true"] { background: var(--primary-lavender); color: #fff; }
+
+/* Batch 28 content protection deterrents */
+.protected-content { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.protected-content input, .protected-content textarea, .protected-content select, .protected-content [contenteditable="true"] { -webkit-user-select: text; user-select: text; }
+.protected-content img, .protected-content video { -webkit-user-drag: none; }
+.lesson-video-wrap, .resource-lightbox-body { position: relative; overflow: hidden; }
+.content-guard-notice { position: fixed; inset-inline: 16px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 80; margin: 0 auto; max-width: 520px; padding: 12px 16px; border-radius: 12px; background: #2c2450; color: #fff; font-size: 14px; font-weight: 700; text-align: center; box-shadow: 0 12px 32px rgba(20,16,40,.35); }
+@media print { .protected-content, .resource-lightbox-backdrop { display: none !important; } }

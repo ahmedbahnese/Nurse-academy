@@ -123,7 +123,7 @@ export default async function PlatformAdminPage({ searchParams }: { searchParams
   const cmsCount = countMap.get("cms_pages");
   const mediaCount = countMap.get("media_assets");
 
-  return <main className="section"><div className="container platform-admin"><div className="platform-admin-header"><div><span className="eyebrow"><span className="eyebrow-dot" />SUPER ADMIN</span><h1>رقابة وحدات المنصة</h1><p>الأرقام التالية تُقرأ من Supabase الحالي فقط. لا توجد بيانات تجريبية أو تقديرات مخفية.</p></div><Link href="/admin" className="button button-secondary">العودة للإدارة</Link></div>
+  return <main className="section"><div className="container platform-admin"><div className="platform-admin-header"><div><span className="eyebrow"><span className="eyebrow-dot" />SUPER ADMIN</span><h1>رقابة وحدات المنصة</h1><p>الأرقام التالية تُقرأ من قاعدة البيانات الحالية فقط. لا توجد بيانات تجريبية أو تقديرات مخفية.</p></div><Link href="/admin" className="button button-secondary">العودة للإدارة</Link></div>
   {params.status === "module-saved" && <p className={styles.notice} role="status">تم حفظ إعداد الوحدة.</p>}
   {params.status === "module-error" && <p className={`${styles.notice} ${styles.noticeError}`} role="alert">تعذر حفظ إعداد الوحدة. تحقق من تطبيق الترحيل 20261130050000_platform_modules أولًا.</p>}
 
@@ -146,7 +146,7 @@ export default async function PlatformAdminPage({ searchParams }: { searchParams
   </div></section>
 
   <section className={styles.section} aria-labelledby="platform-toggles-title"><h2 id="platform-toggles-title" className={styles.sectionTitle}>إدارة الوحدات</h2><p className={styles.sectionNote}>تشغيل الوحدات أو إيقافها. كل تبديل يتطلب تأكيدًا صريحًا قبل الحفظ. ملاحظة: التبديل يحفظ إعدادًا في قاعدة البيانات فقط — قراءة هذا الإعداد من صفحات الوحدات لإخفائها فعليًا خطوة لاحقة، والوحدة «الرسائل» بلا واجهة أو جدول بعد.</p>
-  {moduleConfig === null ? <p className={styles.empty}>إعدادات الوحدات غير متاحة بعد — طبّق الترحيل 20261130050000_platform_modules على Supabase أولًا، وستظهر المفاتيح هنا مفعّلة افتراضيًا.</p> : <AdminPlatformModules modules={moduleConfig} />}
+  {moduleConfig === null ? <p className={styles.empty}>إعدادات الوحدات غير متاحة بعد — طبّق الترحيل 20261130050000_platform_modules على قاعدة البيانات أولًا، وستظهر المفاتيح هنا مفعّلة افتراضيًا.</p> : <AdminPlatformModules modules={moduleConfig} />}
   </section>
 
   <section className={styles.section} aria-labelledby="platform-audit-title"><h2 id="platform-audit-title" className={styles.sectionTitle}>سجل التدقيق (أحدث 50 حدثًا)</h2><p className={styles.sectionNote}>قراءة مباشرة من جدول audit_events. أعمدة الجدول غير موثقة في Git، فتُعرض الحقول المتاحة فقط؛ الصفوف الفارغة أو غير المقروءة لا تُستبدل بسجلات تجريبية.</p>

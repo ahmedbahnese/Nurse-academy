@@ -8,7 +8,7 @@ import { signOutAction } from "@/app/auth/actions";
 import { AccountAvatar, removeLocalAccountAvatar, saveLocalAccountAvatar } from "@/components/account-avatar";
 import { useLanguage } from "@/components/language-provider";
 import { useThemePreference } from "@/components/theme-provider";
-import { validateAvatarFile } from "@/lib/avatar-upload";
+import { compressAvatarFile, validateAvatarFile } from "@/lib/avatar-upload";
 import { settingsTabFromHash, type SettingsTab } from "@/lib/settings-tabs";
 
 type Locale = "ar" | "en";
@@ -143,32 +143,27 @@ export function AccountSettings({ userId, displayName, email, locale: initialLoc
     const error = validateAvatarFile(file);
     if (error) {
       setMessage({ ok: false, text: error === "too-large"
-        ? (ar ? "الصورة أكبر من 250 كيلوبايت." : "The image is larger than 250 KB.")
+        ? (ar ? "الصورة كبيرة جدًا." : "The image is too large.")
         : (ar ? "اختر PNG أو JPEG أو WebP." : "Choose a PNG, JPEG, or WebP image.") });
       event.target.value = "";
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result !== "string") {
-        setMessage({ ok: false, text: ar ? "تعذرت قراءة الصورة." : "The image could not be read." });
-        return;
-      }
-      try {
-        saveLocalAccountAvatar(userId, reader.result);
-        setMessage({ ok: true, text: ar ? "حُفظت الصورة على هذا الجهاز فقط." : "Photo saved on this device only." });
-      } catch {
-        setMessage({ ok: false, text: ar ? "تعذر حفظ الصورة في مساحة المتصفح." : "The browser could not store this photo." });
-      }
-    };
-    reader.onerror = () => setMessage({ ok: false, text: ar ? "تعذرت قراءة الصورة." : "The image could not be read." });
-    reader.readAsDataURL(file);
+    compressAvatarFile(file)
+      .then((dataUrl) => {
+        try {
+          saveLocalAccountAvatar(userId, dataUrl);
+          setMessage({ ok: true, text: ar ? "حُفظت الصورة." : "Photo saved." });
+        } catch {
+          setMessage({ ok: false, text: ar ? "تعذر حفظ الصورة." : "The photo could not be saved." });
+        }
+      })
+      .catch(() => setMessage({ ok: false, text: ar ? "تعذرت قراءة الصورة." : "The image could not be read." }));
   }
 
   function clearAvatar() {
     try {
       removeLocalAccountAvatar(userId);
-      setMessage({ ok: true, text: ar ? "أُزيلت الصورة من هذا الجهاز." : "Photo removed from this device." });
+      setMessage({ ok: true, text: ar ? "أُزيلت الصورة." : "Photo removed." });
     } catch {
       setMessage({ ok: false, text: ar ? "تعذر إزالة الصورة." : "The photo could not be removed." });
     }
@@ -212,7 +207,6 @@ export function AccountSettings({ userId, displayName, email, locale: initialLoc
             </label>
             <button type="button" className="button button-secondary button-small" onClick={clearAvatar}>{ar ? "إزالة الصورة" : "Remove photo"}</button>
           </div>
-          <small className="account-settings-note">{ar ? "الصورة محفوظة على هذا الجهاز فقط؛ لا تُرفع ولا تتزامن بين الأجهزة." : "The photo is stored on this device only; it is not uploaded or synced between devices."}</small>
         </div>
         <input type="hidden" name="preferred_language" value={locale} />
         <div className="b27-field-grid">
@@ -307,7 +301,7 @@ export function AccountSettings({ userId, displayName, email, locale: initialLoc
     <div role="tabpanel" className="b27-tab-panel">
       <form ref={passwordForm} className="account-settings-card b27-card" aria-labelledby="b27-password-title" onSubmit={changePassword}>
         {cardHeading(ICONS.lock, ar ? "تغيير كلمة المرور" : "Change password", "b27-password-title")}
-        <p className="account-settings-note">{ar ? "تُدار كلمة المرور عبر Supabase Auth ولا تُحفظ في ملفك الشخصي. إن كنت تدخل بجوجل، تعيين كلمة مرور هنا يتيح الدخول بالبريد أيضًا." : "Your password is managed by Supabase Auth and is never stored in your profile. If you sign in with Google, setting a password here also enables email sign-in."}</p>
+        <p className="account-settings-note">{ar ? "تُدار كلمة المرور عبر نظام المصادقة ولا تُحفظ في ملفك الشخصي. إن كنت تدخل بجوجل، تعيين كلمة مرور هنا يتيح الدخول بالبريد أيضًا." : "Your password is managed by the authentication system and is never stored in your profile. If you sign in with Google, setting a password here also enables email sign-in."}</p>
         <label className="b27-field"><span>{ar ? "كلمة المرور الجديدة" : "New password"}</span>
           <input name="new_password" type="password" minLength={8} maxLength={128} autoComplete="new-password" required />
         </label>

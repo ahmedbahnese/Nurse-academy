@@ -4,6 +4,7 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import type { AdminUser, AppRole, ManagedCourse } from "@/lib/supabase/types";
 import { createSeoMetadata } from "@/lib/seo";
+import { sortCoursesByPhase } from "@/lib/course-order";
 
 export const metadata: Metadata = createSeoMetadata({
   title: "إدارة منصة التعليم التمريضي",
@@ -29,5 +30,5 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const params = await searchParams;
   const loadError = Boolean(profilesError || rolesError || coursesError || assignmentsError);
 
-  return <AdminPanel users={users} courses={(courses ?? []) as ManagedCourse[]} assignments={assignments ?? []} status={params.status} loadError={loadError} currentAdmin={{ id: currentUser.id, email: currentUser.email, displayName: currentUser.displayName, preferredLanguage: currentUser.preferredLanguage }} />;
+  return <AdminPanel users={users} courses={sortCoursesByPhase((courses ?? []) as ManagedCourse[])} assignments={assignments ?? []} status={params.status} loadError={loadError} currentAdmin={{ id: currentUser.id, email: currentUser.email, displayName: currentUser.displayName, preferredLanguage: currentUser.preferredLanguage }} />;
 }

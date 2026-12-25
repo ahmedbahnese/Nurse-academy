@@ -7,7 +7,7 @@ import { AccountAvatar, hasLocalAccountAvatar, removeLocalAccountAvatar, saveLoc
 import { AccountSettings } from "@/components/account-settings";
 import { FloatingWindow } from "@/components/floating-window";
 import { useLanguage } from "@/components/language-provider";
-import { validateAvatarFile, type AvatarFileError } from "@/lib/avatar-upload";
+import { compressAvatarFile, validateAvatarFile, type AvatarFileError } from "@/lib/avatar-upload";
 
 export type AvatarMenuUser = {
   id: string;
@@ -35,8 +35,8 @@ export function AvatarMenu({ user }: { user: AvatarMenuUser }) {
   const { locale } = useLanguage();
   const ar = locale === "ar";
   const copy = ar
-    ? { menu: "قائمة الحساب", dashboard: "لوحتي", settings: "إعدادات الحساب", switchAccount: "تبديل الحساب", signOut: "تسجيل الخروج", changePhoto: "تغيير الصورة", removePhoto: "إزالة الصورة", photoSaved: "حُفظت الصورة على هذا الجهاز فقط.", photoRemoved: "أُزيلت الصورة من هذا الجهاز.", photoType: "اختاري PNG أو JPEG أو WebP.", photoSize: "الصورة أكبر من 250 كيلوبايت.", photoRead: "تعذرت قراءة الصورة." }
-    : { menu: "Account menu", dashboard: "My dashboard", settings: "Account settings", switchAccount: "Switch account", signOut: "Log out", changePhoto: "Change photo", removePhoto: "Remove photo", photoSaved: "Photo saved on this device only.", photoRemoved: "Photo removed from this device.", photoType: "Choose a PNG, JPEG, or WebP image.", photoSize: "The image is larger than 250 KB.", photoRead: "The image could not be read." };
+    ? { menu: "قائمة الحساب", dashboard: "لوحتي", settings: "إعدادات الحساب", switchAccount: "تبديل الحساب", signOut: "تسجيل الخروج", changePhoto: "تغيير الصورة", removePhoto: "إزالة الصورة", photoSaved: "حُفظت الصورة.", photoRemoved: "أُزيلت الصورة.", photoType: "اختاري PNG أو JPEG أو WebP.", photoSize: "الصورة كبيرة جدًا.", photoRead: "تعذرت قراءة الصورة." }
+    : { menu: "Account menu", dashboard: "My dashboard", settings: "Account settings", switchAccount: "Switch account", signOut: "Log out", changePhoto: "Change photo", removePhoto: "Remove photo", photoSaved: "Photo saved.", photoRemoved: "Photo removed.", photoType: "Choose a PNG, JPEG, or WebP image.", photoSize: "The image is too large.", photoRead: "The image could not be read." };
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -91,21 +91,16 @@ export function AvatarMenu({ user }: { user: AvatarMenuUser }) {
       setPhotoMessage(photoErrorMessage(error));
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result !== "string") {
-        setPhotoMessage(copy.photoRead);
-        return;
-      }
-      try {
-        saveLocalAccountAvatar(user.id, reader.result);
-        setPhotoMessage(copy.photoSaved);
-      } catch {
-        setPhotoMessage(copy.photoRead);
-      }
-    };
-    reader.onerror = () => setPhotoMessage(copy.photoRead);
-    reader.readAsDataURL(file);
+    compressAvatarFile(file)
+      .then((dataUrl) => {
+        try {
+          saveLocalAccountAvatar(user.id, dataUrl);
+          setPhotoMessage(copy.photoSaved);
+        } catch {
+          setPhotoMessage(copy.photoRead);
+        }
+      })
+      .catch(() => setPhotoMessage(copy.photoRead));
   }
 
   function removePhoto() {

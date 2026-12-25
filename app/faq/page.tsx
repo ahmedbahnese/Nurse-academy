@@ -68,8 +68,8 @@ const QA: { qAr: string; qEn: string; aAr: string; aEn: string }[] = [
   {
     qAr: "هل تُشارك بياناتي مع أي جهة؟",
     qEn: "Is my data shared with anyone?",
-    aAr: "لا. بيانات الحساب وسجلات التعلم تُحفظ في قاعدة بيانات المنصة (Supabase) ولا تُباع ولا تُشارك مع جهات خارجية. التفاصيل في سياسة الخصوصية.",
-    aEn: "No. Account data and learning records are stored in the platform's database (Supabase) and are never sold or shared with outside parties. Details are in the privacy policy."
+    aAr: "لا. بيانات الحساب وسجلات التعلم تُحفظ في قاعدة بيانات المنصة ولا تُباع ولا تُشارك مع جهات خارجية. التفاصيل في سياسة الخصوصية.",
+    aEn: "No. Account data and learning records are stored in the platform's database and are never sold or shared with outside parties. Details are in the privacy policy."
   },
   {
     qAr: "واجهت مشكلة تقنية، أين أبلّغ عنها؟",
