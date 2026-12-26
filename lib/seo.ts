@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const SITE_NAME = "Nurse Academy";
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://nurse-academy-two.vercel.app").replace(/\/+$/, "");
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://nurseacdemy.vercel.app").replace(/\/+$/, "");
 export const OG_IMAGE_PATH = "/og-image.png";
 
 export const DEFAULT_DESCRIPTION =

@@ -1,11 +1,24 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { parseOAuthProvider } from "@/lib/oauth";
 import { createClient } from "@/lib/supabase/server";
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://nurse-academy-two.vercel.app";
+// Batch 29 — new default domain nurseacdemy.vercel.app; the old
+// nurse-academy-two.vercel.app stays live. Auth redirects use the
+// origin the visitor actually came from so sessions/cookies stay on
+// that domain; the env/default is only a fallback.
+const FALLBACK_SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://nurseacdemy.vercel.app";
+const ALLOWED_HOSTS = new Set(["nurseacdemy.vercel.app", "nurse-academy-two.vercel.app"]);
+
+async function siteUrl() {
+  const host = (await headers()).get("host")?.toLowerCase() ?? "";
+  if (ALLOWED_HOSTS.has(host)) return `https://${host}`;
+  if (host.startsWith("localhost") || host.startsWith("127.0.0.1")) return `http://${host}`;
+  return FALLBACK_SITE_URL;
+}
 
 function text(formData: FormData, key: string) {
   const value = formData.get(key);
@@ -42,7 +55,7 @@ export async function signUpAction(formData: FormData) {
     email,
     password,
     options: {
-      emailRedirectTo: new URL("/auth/callback", siteUrl).toString(),
+      emailRedirectTo: new URL("/auth/callback", await siteUrl()).toString(),
       data: { display_name: displayName, preferred_language: text(formData, "preferred_language") === "en" ? "en" : "ar" }
     }
   });
@@ -59,7 +72,7 @@ export async function signInWithOAuthAction(formData: FormData) {
   // Keep the requested destination through the provider round-trip; the
   // callback route reads ?next= and defaults to /dashboard.
   const next = safeNextPath(text(formData, "next"));
-  const redirectTo = new URL("/auth/callback", siteUrl);
+  const redirectTo = new URL("/auth/callback", await siteUrl());
   if (next !== "/dashboard") redirectTo.searchParams.set("next", next);
 
   // Batch 13 — account switching: the avatar menu's "switch account"
@@ -107,7 +120,7 @@ export async function requestPasswordResetAction(formData: FormData) {
   // Supabase sends the email; the link returns via /auth/callback, which
   // exchanges the code and sends the user to /auth/reset-password.
   await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: new URL("/auth/callback?next=/auth/reset-password", siteUrl).toString()
+    redirectTo: new URL("/auth/callback?next=/auth/reset-password", await siteUrl()).toString()
   });
   // Always show the same message so the page never reveals whether an
   // email address is registered.
