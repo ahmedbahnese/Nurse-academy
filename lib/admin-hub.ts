@@ -74,6 +74,13 @@ export const ADMIN_HUB_ITEMS: AdminHubItem[] = [
     countKey: "mediaAssets", countLabelAr: "ملف وسائط", countLabelEn: "media files"
   },
   {
+    href: "/admin/media-migration", group: "operations",
+    titleAr: "نقل الوسائط إلى B2", titleEn: "Media migration to B2",
+    descAr: "نسخ ملفات الدورات من Supabase إلى B2 على دفعات قابلة للاستكمال والتحقق بالعدد والحجم.",
+    descEn: "Copy course files from Supabase to B2 in resumable batches, verified by count and size.",
+    keywords: "b2 backblaze migration نقل وسائط تخزين storage نسخ"
+  },
+  {
     href: "/admin/opportunities", group: "content",
     titleAr: "إدارة الفرص", titleEn: "Manage opportunities",
     descAr: "فرص العمل والتدريب المنشورة للطلاب.",

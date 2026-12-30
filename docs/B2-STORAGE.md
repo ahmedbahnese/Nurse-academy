@@ -80,3 +80,25 @@ only runs after a verified upload and only touches its own naming scheme.
 - The weekly workflow is staged at `stage/backup-workflow.yml`; it only
   runs once placed under `.github/workflows/` with the secrets set
   (`DATABASE_URL`, `BACKUP_ENCRYPTION_KEY`, `B2_*`).
+
+## Admin one-time migration endpoint (Batch 32)
+
+Alternative to running the script locally: sign in as admin and open
+`/admin/media-migration` (also in the control hub). It calls
+`GET/POST /api/admin/media-migration` (admin effective role only;
+role-preview is blocked):
+
+- `GET` — B2 status: configured?, bucket reachable?, object count/bytes,
+  plus the source↔B2 key+size comparison. Env var names only, never values.
+- `POST {cursor?, maxObjects?, maxBytes?}` — copy one chunk (default
+  10 objects / ~64 MB / ~50 s), returns progress + `nextCursor`; the page
+  loops until `done`. Same-size objects are skipped, failures are listed
+  and retried by a fresh run, the source is never deleted.
+- `POST {mode:"verify"}` — final count+bytes comparison both sides.
+
+Extra env for the endpoint (Vercel Production, server-side only):
+`SUPABASE_SERVICE_ROLE_KEY` — required because the private bucket cannot
+be listed with the publishable key and an admin session cannot see
+unreferenced objects (checklist images). It is used only inside this
+admin-gated route, never returned or logged, and can be removed from
+Vercel once verification passes and `B2_MEDIA_ENABLED=1` is set.
