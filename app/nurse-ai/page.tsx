@@ -13,6 +13,8 @@ export const metadata: Metadata = createSeoMetadata({
   index: false,
   follow: false
 });
+// Batch 31: stays force-dynamic — requireUser() + per-user locale below
+// are user state, so this page must never be ISR-cached/shared.
 export const dynamic = "force-dynamic";
 
 export default async function NurseAiPage() {

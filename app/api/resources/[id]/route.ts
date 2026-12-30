@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getStudentId } from "@/lib/auth";
+import { isB2MediaEnabled, presignGetUrl } from "@/lib/b2-storage";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +24,14 @@ export const dynamic = "force-dynamic";
  * course, active/completed enrollment. Guests/non-students now get a
  * plain 403 instead of a redirect to /login (a video element cannot
  * follow that redirect usefully anyway).
+ *
+ * Batch 31B (B2): when B2_MEDIA_ENABLED=1 (and B2_* configured) the
+ * signed URL is a locally-presigned B2 GET for the SAME storage_path —
+ * no extra HEAD round-trip on this hot path. The flag is only flipped
+ * after scripts/migrate-media-to-b2.mjs copies + verifies every object,
+ * so a presigned URL is never issued for a missing object; unset (the
+ * default) keeps the Supabase signed URL exactly as before. Either way
+ * the URL is only returned after every gate below passes.
  */
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -43,10 +52,18 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     return new NextResponse(studentId ? "Not found" : "Forbidden", { status: studentId ? 404 : 403 });
   }
 
-  const [studentId, { data: lesson }, { data: signed, error: signedError }] = await Promise.all([
+  // B2 presigning is local crypto (no network), so it costs no wave;
+  // a presign failure falls back to the Supabase signed URL rather than
+  // breaking playback.
+  const signedPromise: Promise<{ signedUrl: string | null }> = isB2MediaEnabled()
+    ? Promise.resolve()
+        .then(() => ({ signedUrl: presignGetUrl(resource.storage_path, 300) }))
+        .catch(() => supabase.storage.from("course-resources").createSignedUrl(resource.storage_path, 300).then(({ data }) => ({ signedUrl: data?.signedUrl ?? null })))
+    : supabase.storage.from("course-resources").createSignedUrl(resource.storage_path, 300).then(({ data }) => ({ signedUrl: data?.signedUrl ?? null }));
+  const [studentId, { data: lesson }, signed] = await Promise.all([
     studentIdPromise,
     supabase.from("course_lessons").select("id,section_id,status").eq("id", resource.lesson_id).eq("status", "published").maybeSingle(),
-    supabase.storage.from("course-resources").createSignedUrl(resource.storage_path, 300)
+    signedPromise
   ]);
   if (!studentId) return new NextResponse("Forbidden", { status: 403 });
   if (!lesson) return new NextResponse("Not found", { status: 404 });
@@ -60,7 +77,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   ]);
   if (!course) return new NextResponse("Not found", { status: 404 });
   if (!enrollment) return new NextResponse("Forbidden", { status: 403 });
-  if (signedError || !signed?.signedUrl) return new NextResponse("Resource unavailable", { status: 404 });
+  if (!signed.signedUrl) return new NextResponse("Resource unavailable", { status: 404 });
 
   const response = NextResponse.redirect(signed.signedUrl, 302);
   // Let the browser reuse this redirect (signed URL lives 300s) instead

@@ -1,17 +1,20 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { sanitizeLessonHtml } from "@/lib/sanitize";
-import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
 import { createSeoMetadata } from "@/lib/seo";
 import type { CmsPage } from "@/lib/supabase/types";
 import styles from "./cms-page.module.css";
 
-export const dynamic = "force-dynamic";
+// Batch 31: public-only page — cookie-free client + ISR (was force-dynamic).
+export const revalidate = 300;
+// ISR for dynamic params: generate on first hit, cache 300s (Batch 31).
+export function generateStaticParams() { return []; }
 
 type PageProps = { params: Promise<{ slug: string }> };
 
 async function getPublishedPage(slug: string): Promise<CmsPage | null> {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data } = await supabase
     .from("cms_pages")
     .select("id,slug,title_ar,title_en,body_ar,body_en,status,published_at,created_by,created_at,updated_at")

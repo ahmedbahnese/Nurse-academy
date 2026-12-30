@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
 import { PageHero } from "@/components/page-hero";
 import { createSeoMetadata } from "@/lib/seo";
 
-export const dynamic = "force-dynamic";
+// Batch 31: public-only page — cookie-free client + ISR (was force-dynamic).
+export const revalidate = 300;
 export const metadata: Metadata = createSeoMetadata({
   title: "الفرص والمنح التمريضية",
   description: "فرص تعليمية ومهنية موثقة بمصدر رسمي وتاريخ تحقق داخل Nurse Academy.",
@@ -27,7 +28,7 @@ type Opportunity = {
 };
 
 export default async function OpportunitiesPage() {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data, error } = await supabase
     .from("opportunities")
     .select("id,title_ar,title_en,description_ar,description_en,opportunity_type,country,specialty,deadline_at,source_url,source_name,verified_at")

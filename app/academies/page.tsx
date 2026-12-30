@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { PageHero } from "@/components/page-hero";
 import { AcademiesDirectory, type AcademySummary } from "@/components/academies-directory";
-import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
 import { seoMetadataForPage } from "@/lib/site-settings";
 
 export function generateMetadata(): Promise<Metadata> {
@@ -13,14 +13,15 @@ export function generateMetadata(): Promise<Metadata> {
 });
 }
 
-export const dynamic = "force-dynamic";
+// Batch 31: public-only page — cookie-free client + ISR (was force-dynamic).
+export const revalidate = 300;
 
 // Academy statuses that are never public (same rule as the academy
 // detail page in app/academies/[slug]/page.tsx).
 const NON_PUBLIC_STATUSES = new Set(["draft", "archived", "suspended", "hidden", "disabled"]);
 
 export default async function AcademiesPage() {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   // Explicit columns only: these were confirmed live 2026-11-30
   // (batch 2 report §2). No logo/cover columns exist.
   const { data, error } = await supabase

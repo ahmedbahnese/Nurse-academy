@@ -12,6 +12,14 @@
     "test": "vitest run",
     "smoke": "node scripts/smoke.mjs"
   },
+  "browserslist": [
+    "last 2 Chrome versions",
+    "last 2 Edge versions",
+    "last 2 Firefox versions",
+    "last 2 Safari versions",
+    "last 2 iOS versions",
+    "not dead"
+  ],
   "dependencies": {
     "@pdf-lib/fontkit": "^1.1.1",
     "@supabase/ssr": "^0.12.7",

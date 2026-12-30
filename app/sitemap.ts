@@ -1,8 +1,10 @@
 import type { MetadataRoute } from "next";
-import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
 import { SITE_URL } from "@/lib/seo";
 
-export const dynamic = "force-dynamic";
+// Batch 31: ISR — sitemap data is public-only, so the cookie-free
+// public client lets Next cache it instead of rebuilding per request.
+export const revalidate = 3600;
 
 const PAGE_SIZE = 500;
 const MAX_ROWS = 50_000;
@@ -77,7 +79,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // logs and returns its partial entries without dropping the others.
   // No auth/dashboard/admin URLs are ever included.
   try {
-    const supabase = await createClient();
+    const supabase = createPublicClient();
 
     try {
       const courses = await fetchPaged<SlugRow>("published courses", (from, to) =>

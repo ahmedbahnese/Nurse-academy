@@ -6,8 +6,10 @@ import type { PlatformModuleKey } from "@/lib/platform-modules-keys";
 /**
  * Module-toggle enforcement (batch 3).
  *
- * Flow: `updateSession` runs FIRST and is never skipped or reordered —
- * session refresh / cookie handling is exactly as before. Only then, for
+ * Flow: `updateSession` runs FIRST (Batch 31 exception: skipped only
+ * for anonymous public ISR GETs with no auth cookie — see
+ * isPublicIsrGet below; signed-in requests are exactly as before).
+ * Only then, for
  * page (non-API, non-static) requests, a disabled module's routes are
  * REWRITTEN (not redirected — the browser URL is unchanged) to
  * /module-disabled?module=<key>.
@@ -216,9 +218,43 @@ async function coursePathMissing(pathname: string): Promise<boolean> {
   return false;
 }
 
+/**
+ * Batch 31 narrowing: known-public ISR/static GET pages skip
+ * updateSession ONLY when the request carries no Supabase auth cookie
+ * (sb-*-auth-token, incl. chunked .0/.1 suffixes) — there is no session
+ * to refresh, and skipping keeps anonymous ISR hits off the auth path.
+ * Any auth cookie present (signed-in user) always runs updateSession
+ * exactly as before, so token refresh is never skipped for them.
+ * Module-toggle and soft-404 logic below run unchanged either way.
+ */
+const PUBLIC_ISR_PREFIXES = [
+  "/catalog",
+  "/academies",
+  "/instructors",
+  "/opportunities",
+  "/cms",
+  "/about",
+  "/help",
+  "/faq",
+  "/contact",
+  "/privacy",
+  "/terms"
+];
+const AUTH_COOKIE_RE = /^sb-.+-auth-token(\.\d+)?$/;
+
+function isPublicIsrGet(request: NextRequest, pathname: string): boolean {
+  if (request.method !== "GET") return false;
+  if (pathname !== "/" && !PUBLIC_ISR_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) {
+    return false;
+  }
+  return !request.cookies.getAll().some((cookie) => AUTH_COOKIE_RE.test(cookie.name));
+}
+
 export async function middleware(request: NextRequest) {
-  const response = await updateSession(request);
   const pathname = request.nextUrl.pathname;
+  const response = isPublicIsrGet(request, pathname)
+    ? NextResponse.next()
+    : await updateSession(request);
   if (isExempt(pathname)) return response;
 
   const moduleKey = moduleForPath(pathname);
@@ -274,6 +310,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|robots.txt|sitemap.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"
+    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|robots.txt|sitemap.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml|json|woff2|mp4|webm|pdf)$).*)"
   ]
 };

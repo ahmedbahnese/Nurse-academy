@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { PageHero } from "@/components/page-hero";
 import { InstructorsDirectory, type InstructorSummary } from "@/components/instructors-directory";
-import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
 import { seoMetadataForPage } from "@/lib/site-settings";
 
 export function generateMetadata(): Promise<Metadata> {
@@ -13,7 +13,8 @@ export function generateMetadata(): Promise<Metadata> {
 });
 }
 
-export const dynamic = "force-dynamic";
+// Batch 31: public-only page — cookie-free client + ISR (was force-dynamic).
+export const revalidate = 300;
 
 /**
  * Instructors directory: teachers who have published courses.
@@ -22,14 +23,17 @@ export const dynamic = "force-dynamic";
  * RPC list_public_teachers(), which returns ONLY teacher id + display
  * name + published-course titles (never emails). The page calls the RPC
  * first; when it does not exist yet (migration not applied) it falls back
- * to direct queries, which work for a signed-in admin (profiles and
- * course_teachers are self-or-admin only) but return zero rows for an
- * anonymous visitor — in that case the page shows its honest
+ * to direct queries. Batch 31: this page now uses the cookie-free
+ * public client for ISR, so the fallback runs as anon (profiles and
+ * course_teachers are self-or-admin only) and returns zero rows —
+ * the old signed-in-admin fallback view is gone by design, since a
+ * cached page must never contain one visitor's privileged view.
+ * In that case the page shows its honest
  * "not available yet" state instead of inventing names.
  * Names only are ever selected — email addresses are never read.
  */
 export default async function InstructorsPage() {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
 
   // Preferred path: the public RPC (works for visitors once migration
   // 20261130110000 is applied).
@@ -70,9 +74,8 @@ export default async function InstructorsPage() {
     );
   }
 
-  // Fallback (RPC missing — migration not applied yet): direct queries.
-  // Works for a signed-in admin; visitors get zero rows and the honest
-  // unavailable state below.
+  // Fallback (RPC missing — migration not applied yet): direct queries
+  // as anon; zero rows and the honest unavailable state below.
   const { data: publishedCourses, error: coursesError } = await supabase
     .from("courses")
     .select("id,title_ar,title_en,slug")

@@ -84,22 +84,28 @@ async function loadStudentDashboard(userId: string) {
   const windowEnd = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 2, 0, 23, 59, 59));
   const weekEnd = addDays(todayStart, 7);
 
-  const [{ data: enrollmentRows, error: enrollmentError }, counts] = await Promise.all([
-    supabase
-      .from("course_enrollments")
-      .select("id,course_id,status,enrolled_at,completed_at")
-      .eq("student_id", userId)
-      .in("status", ["active", "completed"])
-      .order("enrolled_at", { ascending: false })
-      .limit(500),
-    loadUnreadCounts(supabase, userId)
-  ]);
+  // Batch 31C wave diet (data/UI unchanged): unread counts only need
+  // the user id, so they start now and are awaited at the return —
+  // their internal messages wave overlaps everything below instead of
+  // blocking the course waves behind it. The catch guard only keeps
+  // a counts rejection from going unhandled if an earlier await
+  // throws first; every return path still awaits the real promise.
+  const countsPromise = loadUnreadCounts(supabase, userId);
+  void countsPromise.catch(() => undefined);
+  const { data: enrollmentRows, error: enrollmentError } = await supabase
+    .from("course_enrollments")
+    .select("id,course_id,status,enrolled_at,completed_at")
+    .eq("student_id", userId)
+    .in("status", ["active", "completed"])
+    .order("enrolled_at", { ascending: false })
+    .limit(500);
 
   const enrollments = (enrollmentRows ?? []) as Enrollment[];
   const courseIds = [...new Set(enrollments.map((record) => record.course_id))];
   const emptyWeekly = weeklyActivity([]);
   const emptyOverall: OverallProgress = { percent: 0, completed: 0, total: 0, inProgress: 0, upcoming: 0 };
   if (enrollmentError || courseIds.length === 0) {
+    const counts = await countsPromise;
     return {
       courses: [],
       certificates: [] as StudentCertificateItem[],
@@ -119,26 +125,74 @@ async function loadStudentDashboard(userId: string) {
     };
   }
 
-  const [{ data: courseRows, error: courseError }, { data: sectionRows, error: sectionError }] = await Promise.all([
+  // Wave 2: everything keyed only by courseIds/userId, in parallel.
+  // Certificates/exams/assignments used to wait behind the
+  // lessons/progress chain although they never depended on it.
+  const [
+    { data: courseRows, error: courseError },
+    { data: sectionRows, error: sectionError },
+    { data: certificateRows, error: certificateError },
+    { data: examRows, error: examError },
+    { data: assignmentRows, error: assignmentError }
+  ] = await Promise.all([
     supabase.from("courses").select("id,title_ar,title_en,description_ar,description_en,slug,status").in("id", courseIds).eq("status", "published").limit(500),
-    supabase.from("course_sections").select("id,course_id,position").in("course_id", courseIds).order("position", { ascending: true }).limit(1000)
+    supabase.from("course_sections").select("id,course_id,position").in("course_id", courseIds).order("position", { ascending: true }).limit(1000),
+    // Real achievements + plan data (all from this student's own records).
+    supabase.from("certificates").select("id,certificate_number,course_id,issued_at").eq("student_id", userId).is("revoked_at", null).order("issued_at", { ascending: false }).limit(100),
+    supabase.from("exams").select("id,pass_percent").in("course_id", courseIds).limit(500),
+    supabase.from("assignments").select("id,course_id,title_ar,title_en,due_at").in("course_id", courseIds).eq("status", "published").gte("due_at", monthStart.toISOString()).lte("due_at", windowEnd.toISOString()).order("due_at", { ascending: true }).limit(100)
   ]);
   const courses = (courseRows ?? []) as Course[];
   const sections = (sectionRows ?? []) as Section[];
   const sectionIds = sections.map((section) => section.id);
   const sectionPosition = new Map(sections.map((section) => [section.id, section.position]));
-  let lessons: Lesson[] = [];
+  const examIds = [...new Set((examRows ?? []).map((row) => row.id as string))];
+  const assignmentIds = [...new Set((assignmentRows ?? []).map((row) => row.id as string))];
+  // Certificate-course titles: courses already fetched above (published
+  // enrollments) are never re-fetched; only certificate courses missing
+  // from that set (unpublished or no longer enrolled) need the lookup,
+  // which is exactly where the title fallback below reads it.
+  const publishedCourseIds = new Set(courses.map((course) => course.id));
+  const certificateCourseIds = [...new Set((certificateRows ?? []).map((row) => row.course_id as string))].filter(
+    (courseId) => !publishedCourseIds.has(courseId)
+  );
+
+  // Wave 3: lessons (need section ids) alongside attempts, submissions,
+  // certificate-course titles and essay ids (need exam/assignment ids).
+  // Essay ids used to be a lone final wave after all the compute.
+  const [
+    { data: lessonRows, error: lessonError },
+    { data: attemptRows, error: attemptError },
+    { data: submissionRows, error: submissionError },
+    { data: certificateCourseRows, error: certificateCourseError },
+    essayIdsByExam
+  ] = await Promise.all([
+    sectionIds.length
+      ? supabase.from("course_lessons").select("id,section_id,slug,position,status,checklist").in("section_id", sectionIds).eq("status", "published").order("position", { ascending: true }).limit(2000)
+      : Promise.resolve({ data: [] as Lesson[], error: null }),
+    examIds.length
+      ? supabase.from("exam_attempts").select("exam_id,score_percent,status,answers").eq("student_id", userId).in("exam_id", examIds).eq("status", "graded").limit(1000)
+      : Promise.resolve({ data: [] as { exam_id: string; score_percent: number | string | null; status: string; answers: unknown }[], error: null }),
+    assignmentIds.length
+      ? supabase.from("assignment_submissions").select("assignment_id").eq("student_id", userId).in("assignment_id", assignmentIds).limit(500)
+      : Promise.resolve({ data: [] as { assignment_id: string }[], error: null }),
+    certificateCourseIds.length
+      ? supabase.from("courses").select("id,title_ar,title_en,slug").in("id", certificateCourseIds).limit(100)
+      : Promise.resolve({ data: [] as { id: string; title_ar: string; title_en: string; slug: string }[], error: null }),
+    loadEssayQuestionIds(supabase, examIds)
+  ]);
+  const examsError = Boolean(examError || attemptError);
+  const planError = Boolean(assignmentError || submissionError);
+  const certificatesError = Boolean(certificateError || certificateCourseError);
+
+  const lessons = (lessonRows ?? []) as Lesson[];
+  lessons.sort((a, b) => (sectionPosition.get(a.section_id) ?? 0) - (sectionPosition.get(b.section_id) ?? 0) || a.position - b.position);
   let progressRows: Progress[] = [];
   let resources: Resource[] = [];
   let checklistDoneByLesson = new Map<string, number>();
-  let detailError = false;
+  let detailError = Boolean(lessonError);
 
-  if (sectionIds.length) {
-    const { data, error } = await supabase.from("course_lessons").select("id,section_id,slug,position,status,checklist").in("section_id", sectionIds).eq("status", "published").order("position", { ascending: true }).limit(2000);
-    lessons = (data ?? []) as Lesson[];
-    lessons.sort((a, b) => (sectionPosition.get(a.section_id) ?? 0) - (sectionPosition.get(b.section_id) ?? 0) || a.position - b.position);
-    detailError ||= Boolean(error);
-  }
+  // Wave 4: per-lesson detail (needs lesson ids).
   const lessonIds = lessons.map((lesson) => lesson.id);
   if (lessonIds.length) {
     const [{ data: progressData, error: progressError }, { data: resourceData, error: resourceError }, { data: checklistData, error: checklistError }] = await Promise.all([
@@ -156,38 +210,6 @@ async function loadStudentDashboard(userId: string) {
     }
     detailError ||= Boolean(progressError || resourceError || checklistError);
   }
-
-  // Real achievements + plan data (all from this student's own records).
-  const [
-    { data: certificateRows, error: certificateError },
-    { data: examRows, error: examError },
-    { data: assignmentRows, error: assignmentError }
-  ] = await Promise.all([
-    supabase.from("certificates").select("id,certificate_number,course_id,issued_at").eq("student_id", userId).is("revoked_at", null).order("issued_at", { ascending: false }).limit(100),
-    supabase.from("exams").select("id,pass_percent").in("course_id", courseIds).limit(500),
-    supabase.from("assignments").select("id,course_id,title_ar,title_en,due_at").in("course_id", courseIds).eq("status", "published").gte("due_at", monthStart.toISOString()).lte("due_at", windowEnd.toISOString()).order("due_at", { ascending: true }).limit(100)
-  ]);
-  const examIds = [...new Set((examRows ?? []).map((row) => row.id as string))];
-  const assignmentIds = [...new Set((assignmentRows ?? []).map((row) => row.id as string))];
-  const certificateCourseIds = [...new Set((certificateRows ?? []).map((row) => row.course_id as string))];
-  const [
-    { data: attemptRows, error: attemptError },
-    { data: submissionRows, error: submissionError },
-    { data: certificateCourseRows, error: certificateCourseError }
-  ] = await Promise.all([
-    examIds.length
-      ? supabase.from("exam_attempts").select("exam_id,score_percent,status,answers").eq("student_id", userId).in("exam_id", examIds).eq("status", "graded").limit(1000)
-      : Promise.resolve({ data: [] as { exam_id: string; score_percent: number | string | null; status: string; answers: unknown }[], error: null }),
-    assignmentIds.length
-      ? supabase.from("assignment_submissions").select("assignment_id").eq("student_id", userId).in("assignment_id", assignmentIds).limit(500)
-      : Promise.resolve({ data: [] as { assignment_id: string }[], error: null }),
-    certificateCourseIds.length
-      ? supabase.from("courses").select("id,title_ar,title_en,slug").in("id", certificateCourseIds).limit(100)
-      : Promise.resolve({ data: [] as { id: string; title_ar: string; title_en: string; slug: string }[], error: null })
-  ]);
-  const examsError = Boolean(examError || attemptError);
-  const planError = Boolean(assignmentError || submissionError);
-  const certificatesError = Boolean(certificateError || certificateCourseError);
 
   const sectionCourse = new Map(sections.map((section) => [section.id, section.course_id]));
   const progressByLesson = new Map<string, Progress>();
@@ -286,8 +308,8 @@ async function loadStudentDashboard(userId: string) {
   const passByExam = new Map((examRows ?? []).map((row) => [row.id as string, Number(row.pass_percent ?? 60)]));
   const passedExamIds = new Set<string>();
   // H6: an attempt with ungraded essays is pending grading, never
-  // passed/failed by its auto score (deriveExamResult).
-  const essayIdsByExam = await loadEssayQuestionIds(supabase, examIds);
+  // passed/failed by its auto score (deriveExamResult). Essay ids
+  // were loaded in wave 3 above.
   for (const attempt of attemptRows ?? []) {
     const result = deriveExamResult({
       status: attempt.status as string,
@@ -338,6 +360,7 @@ async function loadStudentDashboard(userId: string) {
     });
   const dueDates = [...new Set((assignmentRows ?? []).map((row) => new Date(row.due_at as string).toISOString().slice(0, 10)))].sort();
 
+  const counts = await countsPromise;
   return {
     courses: cards,
     certificates,
@@ -359,34 +382,44 @@ async function loadStudentDashboard(userId: string) {
 
 async function loadInstructorDashboard(userId: string) {
   const supabase = await createClient();
+  // Batch 31C: unread counts only need the user id — start them beside
+  // the course_teachers lookup instead of after it (guard as in the
+  // student loader; every return path awaits the real promise, the
+  // error path discards it exactly as before).
+  const countsPromise = loadUnreadCounts(supabase, userId);
+  void countsPromise.catch(() => undefined);
   const { data: assignmentRows, error: assignmentError } = await supabase
     .from("course_teachers")
     .select("course_id")
     .eq("teacher_id", userId)
     .limit(500);
 
-  if (assignmentError) return { courses: [] as InstructorDashboardCourse[], loadError: true, analytics: await loadTeacherAnalytics([]), unreadMessages: 0, unreadNotifications: 0, upcoming: [] as StudentPlanItem[], upcomingError: false, countsError: false };
+  if (assignmentError) {
+    await countsPromise.catch(() => null);
+    return { courses: [] as InstructorDashboardCourse[], loadError: true, analytics: await loadTeacherAnalytics([]), unreadMessages: 0, unreadNotifications: 0, upcoming: [] as StudentPlanItem[], upcomingError: false, countsError: false };
+  }
   const courseIds = [...new Set((assignmentRows ?? []).map((row) => row.course_id as string))];
   if (courseIds.length === 0) {
-    const counts = await loadUnreadCounts(supabase, userId);
+    const counts = await countsPromise;
     return { courses: [] as InstructorDashboardCourse[], loadError: false, analytics: await loadTeacherAnalytics([]), unreadMessages: counts.unreadMessages, unreadNotifications: counts.unreadNotifications, upcoming: [] as StudentPlanItem[], upcomingError: false, countsError: counts.loadError };
   }
 
   const today = new Date();
   const todayStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate(), 0, 0, 0));
   const weekEnd = addDays(todayStart, 7);
-  const [{ data: courseRows, error: courseError }, counts, { data: dueRows, error: dueError }] = await Promise.all([
+  // Analytics only needs courseIds, so its internal waves overlap the
+  // courses/counts/due wave instead of starting after it.
+  const [{ data: courseRows, error: courseError }, counts, { data: dueRows, error: dueError }, analytics] = await Promise.all([
     supabase
       .from("courses")
       .select("id,title_ar,title_en,slug,category_ar,category_en,level_ar,level_en,status,updated_at")
       .in("id", courseIds)
       .order("updated_at", { ascending: false })
       .limit(500),
-    loadUnreadCounts(supabase, userId),
-    supabase.from("assignments").select("id,course_id,title_ar,title_en,due_at").in("course_id", courseIds).eq("status", "published").gte("due_at", todayStart.toISOString()).lt("due_at", weekEnd.toISOString()).order("due_at", { ascending: true }).limit(10)
+    countsPromise,
+    supabase.from("assignments").select("id,course_id,title_ar,title_en,due_at").in("course_id", courseIds).eq("status", "published").gte("due_at", todayStart.toISOString()).lt("due_at", weekEnd.toISOString()).order("due_at", { ascending: true }).limit(10),
+    loadTeacherAnalytics(courseIds)
   ]);
-
-  const analytics = await loadTeacherAnalytics(courseIds);
   const courseById = new Map(((courseRows ?? []) as InstructorDashboardCourse[]).map((course) => [course.id, course]));
   const upcoming: StudentPlanItem[] = (dueRows ?? []).map((row) => {
     const course = courseById.get(row.course_id as string);

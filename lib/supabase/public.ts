@@ -12,16 +12,21 @@
 // messages): that always goes through the SSR client with the user's
 // session.
 
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-let publicClient: ReturnType<typeof createClient> | null = null;
+// Batch 31: typed like the SSR client (untyped schema). The default
+// generic made rows from tables outside the generated types resolve to
+// `never`, which broke tsc when public pages moved to this client.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+let publicClient: SupabaseClient<any, any, any> | null = null;
 
 export function createPublicClient() {
   if (!publicClient) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
     if (!url || !key) throw new Error("Supabase public environment variables are missing.");
-    publicClient = createClient(url, key);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    publicClient = createClient<any, any, any>(url, key);
   }
   return publicClient;
 }

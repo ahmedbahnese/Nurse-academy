@@ -1,19 +1,30 @@
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { breadcrumbSchema, JsonLd } from "@/components/json-ld";
+import { CourseUserState, type CourseGuestShellProps } from "@/components/course-user-state";
 import { ManagedCourseDetail } from "@/components/managed-course-detail";
-import { getCurrentUser } from "@/lib/auth";
 import { loadCourseNav } from "@/lib/course-progress";
 import { getPublicCourseStructure } from "@/lib/course-structure";
-import { createClient } from "@/lib/supabase/server";
 import { createSeoMetadata, SITE_NAME, SITE_URL } from "@/lib/seo";
 
-type PageProps = { params: Promise<{ slug: string }>; searchParams: Promise<{ enroll?: string }> };
-// Per-user enrollment/progress state keeps the page dynamic, but the
-// public structure comes from the 60s cache (lib/course-structure.ts),
-// so a guest request runs zero structure queries and a student request
-// runs only the user-state wave below. Batch 25.
-export const dynamic = "force-dynamic";
+type PageProps = { params: Promise<{ slug: string }> };
+// Batch 31C: guest ISR shell. Nothing here reads the session,
+// cookies or searchParams, so the page is identical for every
+// visitor and cached for 60s (same freshness as catalog and the
+// public-structure cache). Per-user state (enrollment, submissions,
+// nav progress) and the ?enroll= notice are layered on after
+// hydration by components/course-user-state.tsx via
+// /api/courses/[slug]/state; guests with no auth cookie never fetch.
+export const revalidate = 60;
+// Empty list: no slug is prerendered at build time, but declaring
+// generateStaticParams is what makes this dynamic-param route ISR
+// (generate on first hit, serve cached for 60s) instead of ƒ
+// server-rendered on every request — verified in the build route
+// table. Unknown slugs still 404 via generateMetadata below.
+export function generateStaticParams(): { slug: string }[] {
+  return [];
+}
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
@@ -37,58 +48,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   });
 }
 
-export default async function CoursePage({ params, searchParams }: PageProps) {
+export default async function CoursePage({ params }: PageProps) {
   const { slug } = await params;
-  const query = await searchParams;
-  // Public structure (cached) and the session check are independent.
-  const [structure, user] = await Promise.all([getPublicCourseStructure(slug), getCurrentUser()]);
+  const structure = await getPublicCourseStructure(slug);
   if (!structure) notFound();
   const managed = structure.course;
-  const isStudent = Boolean(user?.roles.includes("student"));
-  const studentId = isStudent && user ? user.id : null;
+  // Guest nav: no supabase client, no student — pure build over the
+  // cached public structure, zero queries.
+  const nav = await loadCourseNav(null, structure.sections, structure.lessons, structure.exams, null, null);
 
-  // User state only — one parallel wave. Guests skip it entirely.
-  let isEnrolled = false;
-  let assignmentSubmissions: {
-    id: string;
-    assignment_id: string;
-    attempt_number: number;
-    status: string;
-    grade: number | null;
-    submitted_at: string;
-  }[] = [];
-  let nav;
-  if (studentId && user) {
-    const supabase = await createClient();
-    const assignmentIds = structure.assignments.map((row) => row.id);
-    const [{ data: enrollment }, { data: submissions }, loadedNav] = await Promise.all([
-      supabase
-        .from("course_enrollments")
-        .select("id")
-        .eq("course_id", managed.id)
-        .eq("student_id", studentId)
-        .in("status", ["active", "completed"])
-        .limit(1)
-        .maybeSingle(),
-      assignmentIds.length
-        ? supabase
-            .from("assignment_submissions")
-            .select("id,assignment_id,attempt_number,status,grade,submitted_at")
-            .eq("student_id", user.id)
-            .in("assignment_id", assignmentIds)
-            .order("attempt_number", { ascending: false })
-            .limit(200)
-        : Promise.resolve({ data: [] as never[] }),
-      loadCourseNav(supabase, structure.sections, structure.lessons, structure.exams, studentId, null)
-    ]);
-    isEnrolled = Boolean(enrollment);
-    assignmentSubmissions = (submissions ?? []) as typeof assignmentSubmissions;
-    nav = loadedNav;
-  } else {
-    nav = await loadCourseNav(null, structure.sections, structure.lessons, structure.exams, null, null);
-  }
-
-  const firstLessonSlug = isEnrolled ? nav.sections[0]?.lessons[0]?.slug ?? null : null;
   const courseUrl = `${SITE_URL}/courses/${managed.slug}`;
   const courseName = managed.title_ar || managed.title_en;
   const description = managed.description_ar || managed.description_en || `دورة منشورة في كتالوج ${SITE_NAME}.`;
@@ -118,10 +86,24 @@ export default async function CoursePage({ params, searchParams }: PageProps) {
     ]
   };
 
+  const guestShell: CourseGuestShellProps = {
+    relatedCourses: structure.relatedCourses,
+    course: managed,
+    academy: structure.academy,
+    exams: structure.exams,
+    assignments: structure.assignments,
+    nav
+  };
+
   return (
     <>
       <JsonLd data={structuredData} />
-      <ManagedCourseDetail relatedCourses={structure.relatedCourses} course={managed} academy={structure.academy} exams={structure.exams} assignments={structure.assignments} assignmentSubmissions={assignmentSubmissions} enrollment={{ isSignedIn: Boolean(user), isStudent, isEnrolled }} firstLessonSlug={firstLessonSlug} enrollStatus={query.enroll ?? ""} nav={nav} />
+      {/* Suspense is required for useSearchParams in the client
+          wrapper on a static/ISR page; the fallback is the identical
+          guest shell, so first paint never changes shape. */}
+      <Suspense fallback={<ManagedCourseDetail {...guestShell} />}>
+        <CourseUserState {...guestShell} />
+      </Suspense>
     </>
   );
 }

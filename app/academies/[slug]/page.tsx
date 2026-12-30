@@ -3,12 +3,15 @@ import type { Metadata } from "next";
 import { PageHero } from "@/components/page-hero";
 import { AcademyCourseWindows, type AcademyCourse } from "@/components/academy-course-windows";
 import { breadcrumbSchema, JsonLd } from "@/components/json-ld";
-import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
 import { sortCoursesByPhase } from "@/lib/course-order";
 import { createSeoMetadata, SITE_URL } from "@/lib/seo";
 
 type PageProps = { params: Promise<{ slug: string }> };
-export const dynamic = "force-dynamic";
+// Batch 31: public-only page — cookie-free client + ISR (was force-dynamic).
+export const revalidate = 300;
+// ISR for dynamic params: generate on first hit, cache 300s (Batch 31).
+export function generateStaticParams() { return []; }
 
 // The academies table was built in live Supabase outside Git, so its exact
 // column list is not in the repo. Read the whole row and pick public fields
@@ -26,7 +29,7 @@ function rowText(row: AcademyRow, ...keys: string[]): string {
 const NON_PUBLIC_STATUSES = new Set(["draft", "archived", "suspended", "hidden", "disabled"]);
 
 async function getAcademy(slug: string) {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data } = await supabase.from("academies").select("*").eq("slug", slug).maybeSingle();
   const row = (data ?? null) as AcademyRow | null;
   if (!row) return null;
@@ -89,7 +92,7 @@ export default async function AcademyPage({ params }: PageProps) {
     ]
   };
 
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const academyId = typeof academy.id === "string" ? academy.id : "";
   let courses: AcademyCourse[] = [];
   if (academyId) {

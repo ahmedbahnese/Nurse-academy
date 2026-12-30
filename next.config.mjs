@@ -100,6 +100,17 @@ const nextConfig = {
   // `ignoreDuringBuilds` flag was removed): the build fails on new
   // violations again. Lint is also enforced via `pnpm lint`.
   experimental: {
+    // Batch 31: tree-shake the editor packages (admin/instructor only,
+    // never public pages) so only the used TipTap pieces are bundled.
+    optimizePackageImports: [
+      "@tiptap/react",
+      "@tiptap/starter-kit",
+      "@tiptap/extension-image",
+      "@tiptap/extension-link",
+      "@tiptap/extension-table",
+      "@tiptap/extension-text-align",
+      "@tiptap/extension-underline"
+    ],
     serverActions: {
       // Preview forwards server actions through the stable internal app origin.
       allowedOrigins: ["127.0.0.1:3000"]

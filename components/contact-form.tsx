@@ -80,6 +80,15 @@ function ContactFormInner({ onSent }: { onSent: () => void }) {
             : "Your message could not be sent and was not stored. Please try again later, or see the help center."}
         </p>
       )}
+      {/* Batch 31 honeypot: hidden from people (display:none, aria-hidden,
+          out of tab order); bots that fill every field reveal themselves
+          and the server rejects the submission. */}
+      <div aria-hidden="true" style={{ display: "none" }}>
+        <label>
+          Website
+          <input name="website" type="text" tabIndex={-1} autoComplete="off" />
+        </label>
+      </div>
       <div className={styles.grid}>
         <label className={styles.field}>
           {ar ? "الاسم" : "Name"}

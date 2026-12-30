@@ -7,12 +7,23 @@ import styles from "./multi-file-resource-upload.module.css";
 // Multi-file lesson-resource upload. Each selected file becomes a queue item
 // uploaded with its own XMLHttpRequest (fetch has no upload-progress events),
 // so every file gets an independent progress bar, cancel and retry.
-// Server-side validation in POST /api/instructor/upload-resource is
-// authoritative (MIME allowlist + 50 MB); the client pre-check below only
-// surfaces an obvious rejection early and is never trusted.
+// Server-side validation is authoritative (MIME allowlist + 50 MB); the
+// client pre-check below only surfaces an obvious rejection early and is
+// never trusted.
+//
+// Batch 31B direct-to-storage flow (fixes >~4.5 MB files dying at the
+// Vercel function body limit when proxied through the API route):
+//   1. POST /api/instructor/upload-url  -> signed upload URL (JSON only)
+//   2. XHR PUT the bytes straight to storage (progress = 0-95%)
+//   3. POST /api/instructor/upload-complete -> verifies + inserts the row
+// If step 1/2 fails and the file is small enough for the old proxied
+// route (<= 4 MB), fall back to POST /api/instructor/upload-resource once.
+// No fallback after a successful PUT (step 3 failure retries the whole
+// direct flow instead, so no duplicate object+row pair is created).
 const ACCEPT = "application/pdf,image/jpeg,image/png,image/webp,audio/mpeg,audio/wav,video/mp4,video/webm";
 const ALLOWED_MIME_TYPES = new Set(ACCEPT.split(","));
 const MAX_BYTES = 50 * 1024 * 1024;
+const FALLBACK_MAX_BYTES = 4 * 1024 * 1024;
 
 type Status = "queued" | "uploading" | "done" | "failed" | "cancelled";
 type QueueItem = { key: string; name: string; size: number; status: Status; progress: number; error: string };
@@ -31,6 +42,7 @@ function errorMessage(code: string, isEnglish: boolean) {
     "file-upload-error": ["تعذر رفع الملف إلى التخزين.", "Could not upload the file to storage."],
     "resource-save-error": ["تعذر حفظ سجل المورد.", "Could not save the resource record."],
     forbidden: ["غير مصرّح بهذه الدورة.", "Not allowed for this course."],
+    invalid: ["طلب رفع غير صالح.", "Invalid upload request."],
     unauthenticated: ["انتهت الجلسة، سجّل الدخول مجددًا.", "Session expired, please sign in again."],
     "network-error": ["تعذر الاتصال بالخادم.", "Could not reach the server."],
   };
@@ -43,16 +55,16 @@ export default function MultiFileResourceUpload({ courseId, lessonId, isEnglish 
   const [items, setItems] = useState<QueueItem[]>([]);
   const filesRef = useRef(new Map<string, File>());
   const xhrRef = useRef(new Map<string, XMLHttpRequest>());
+  const abortRef = useRef(new Map<string, AbortController>());
   const keyCounter = useRef(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const patchItem = (key: string, patch: Partial<QueueItem>) =>
     setItems((prev) => prev.map((item) => (item.key === key ? { ...item, ...patch } : item)));
 
-  const startUpload = (item: QueueItem) => {
-    const file = filesRef.current.get(item.key);
-    if (!file) return;
-    patchItem(item.key, { status: "uploading", progress: 0, error: "" });
+  // Old proxied route, kept as the small-file fallback (and it still
+  // works standalone). Progress here is the whole 0-100%.
+  const startLegacyUpload = (item: QueueItem, file: File) => {
     const xhr = new XMLHttpRequest();
     xhrRef.current.set(item.key, xhr);
     const formData = new FormData();
@@ -85,6 +97,102 @@ export default function MultiFileResourceUpload({ courseId, lessonId, isEnglish 
     xhr.send(formData);
   };
 
+  const startUpload = (item: QueueItem) => {
+    const file = filesRef.current.get(item.key);
+    if (!file) return;
+    patchItem(item.key, { status: "uploading", progress: 0, error: "" });
+    const controller = new AbortController();
+    abortRef.current.set(item.key, controller);
+    const meta = { course_id: courseId, lesson_id: lessonId, file_name: file.name, mime_type: file.type, size: file.size };
+    // "put-done" failures must not fall back to the legacy route (the
+    // object is already in storage; a legacy upload would duplicate it).
+    let stage: "sign" | "put" | "put-done" = "sign";
+
+    const fail = (code: string) => {
+      abortRef.current.delete(item.key);
+      xhrRef.current.delete(item.key);
+      if (stage !== "put-done" && file.size <= FALLBACK_MAX_BYTES && code !== "forbidden" && code !== "unauthenticated") {
+        patchItem(item.key, { progress: 0 });
+        startLegacyUpload(item, file);
+        return;
+      }
+      patchItem(item.key, { status: "failed", error: errorMessage(code, isEnglish) });
+    };
+
+    void (async () => {
+      try {
+        const signResponse = await fetch("/api/instructor/upload-url", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(meta),
+          signal: controller.signal,
+        });
+        const signed = (await signResponse.json().catch(() => ({}))) as {
+          provider?: string; upload_url?: string; storage_path?: string; headers?: Record<string, string>; error?: string;
+        };
+        if (!signResponse.ok || !signed.upload_url || !signed.storage_path || !signed.provider) {
+          fail(signed.error ?? "file-upload-error");
+          return;
+        }
+
+        stage = "put";
+        await new Promise<void>((resolve, reject) => {
+          const xhr = new XMLHttpRequest();
+          xhrRef.current.set(item.key, xhr);
+          xhr.upload.onprogress = (event) => {
+            // Reserve the last 5% for the finalize call.
+            if (event.lengthComputable) patchItem(item.key, { progress: Math.round((event.loaded / event.total) * 95) });
+          };
+          xhr.onload = () => {
+            xhrRef.current.delete(item.key);
+            if (xhr.status >= 200 && xhr.status < 300) resolve();
+            else reject(new Error("file-upload-error"));
+          };
+          xhr.onerror = () => { xhrRef.current.delete(item.key); reject(new Error("network-error")); };
+          xhr.onabort = () => { xhrRef.current.delete(item.key); reject(new Error("cancelled")); };
+          xhr.open("PUT", signed.upload_url as string);
+          for (const [name, value] of Object.entries(signed.headers ?? {})) xhr.setRequestHeader(name, value);
+          if (signed.provider === "b2") {
+            // Raw bytes; Content-Type header was signed server-side.
+            xhr.send(file);
+          } else {
+            // Supabase signed upload: same multipart shape supabase-js
+            // uploadToSignedUrl sends (cacheControl + file part).
+            const formData = new FormData();
+            formData.append("cacheControl", "3600");
+            formData.append("", file);
+            xhr.send(formData);
+          }
+        });
+
+        stage = "put-done";
+        patchItem(item.key, { progress: 95 });
+        const completeResponse = await fetch("/api/instructor/upload-complete", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...meta, storage_path: signed.storage_path, provider: signed.provider }),
+          signal: controller.signal,
+        });
+        const completed = (await completeResponse.json().catch(() => ({}))) as { error?: string };
+        abortRef.current.delete(item.key);
+        if (!completeResponse.ok) {
+          patchItem(item.key, { status: "failed", error: errorMessage(completed.error ?? "resource-save-error", isEnglish) });
+          return;
+        }
+        patchItem(item.key, { status: "done", progress: 100 });
+        router.refresh();
+      } catch (error) {
+        const code = error instanceof Error ? error.message : "network-error";
+        if (code === "cancelled" || controller.signal.aborted) {
+          abortRef.current.delete(item.key);
+          patchItem(item.key, { status: "cancelled", progress: 0 });
+          return;
+        }
+        fail(code === "file-upload-error" || code === "network-error" ? code : "network-error");
+      }
+    })();
+  };
+
   const addFiles = (fileList: FileList | null) => {
     if (!fileList?.length) return;
     const added: QueueItem[] = [];
@@ -112,13 +220,18 @@ export default function MultiFileResourceUpload({ courseId, lessonId, isEnglish 
 
   const cancelItem = (item: QueueItem) => {
     const xhr = xhrRef.current.get(item.key);
-    if (xhr && item.status === "uploading") xhr.abort();
-    else removeItem(item.key);
+    if (item.status === "uploading" && (xhr || abortRef.current.has(item.key))) {
+      // Abort whichever stage is in flight (sign/finalize fetch or PUT).
+      abortRef.current.get(item.key)?.abort();
+      xhr?.abort();
+      if (!xhr) patchItem(item.key, { status: "cancelled", progress: 0 });
+    } else removeItem(item.key);
   };
 
   const removeItem = (key: string) => {
     filesRef.current.delete(key);
     xhrRef.current.delete(key);
+    abortRef.current.delete(key);
     setItems((prev) => prev.filter((item) => item.key !== key));
   };
 

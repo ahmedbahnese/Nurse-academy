@@ -8,12 +8,12 @@ import { enrollCourseAction } from "@/app/courses/actions";
 import { ManagedCourseCard } from "@/components/managed-course-card";
 import type { CourseCardData } from "@/lib/course-cards";
 
-type PublishedExam = { id: string; title_ar: string; title_en: string; duration_minutes: number | null; pass_percent: number };
-type PublishedAssignment = { id: string; title_ar: string; title_en: string; due_at: string | null; allow_resubmission: boolean };
-type MyAssignmentSubmission = { id: string; assignment_id: string; attempt_number: number; status: string; grade: number | null; submitted_at: string };
-type EnrollmentState = { isSignedIn: boolean; isStudent: boolean; isEnrolled: boolean };
+export type PublishedExam = { id: string; title_ar: string; title_en: string; duration_minutes: number | null; pass_percent: number };
+export type PublishedAssignment = { id: string; title_ar: string; title_en: string; due_at: string | null; allow_resubmission: boolean };
+export type MyAssignmentSubmission = { id: string; assignment_id: string; attempt_number: number; status: string; grade: number | null; submitted_at: string };
+export type EnrollmentState = { isSignedIn: boolean; isStudent: boolean; isEnrolled: boolean };
 /** Publishing academy (Batch 18) — null until the course is linked to one. */
-type CourseAcademy = { slug: string; name_ar: string; name_en: string };
+export type CourseAcademy = { slug: string; name_ar: string; name_en: string };
 
 const enrollNotices: Record<string, { ar: string; en: string }> = {
   done: { ar: "تم تسجيلك في الدورة بنجاح. يمكنك متابعة التعلم الآن.", en: "You are now enrolled. You can start learning right away." },
@@ -24,7 +24,7 @@ const enrollNotices: Record<string, { ar: string; en: string }> = {
   error: { ar: "تعذر إكمال التسجيل. حاول مرة أخرى لاحقًا.", en: "Enrollment could not be completed. Please try again later." }
 };
 
-export function ManagedCourseDetail({ course, academy = null, exams = [], assignments = [], assignmentSubmissions = [], enrollment = { isSignedIn: false, isStudent: false, isEnrolled: false }, firstLessonSlug = null, enrollStatus = "", nav = null, relatedCourses = [] }: { course: ManagedCourse; academy?: CourseAcademy | null; exams?: PublishedExam[]; assignments?: PublishedAssignment[]; assignmentSubmissions?: MyAssignmentSubmission[]; enrollment?: EnrollmentState; firstLessonSlug?: string | null; enrollStatus?: string; nav?: CourseNav | null; relatedCourses?: CourseCardData[] }) {
+export function ManagedCourseDetail({ course, academy = null, exams = [], assignments = [], assignmentSubmissions = [], enrollment = { isSignedIn: false, isStudent: false, isEnrolled: false }, enrollmentPending = false, firstLessonSlug = null, enrollStatus = "", nav = null, relatedCourses = [] }: { course: ManagedCourse; academy?: CourseAcademy | null; exams?: PublishedExam[]; assignments?: PublishedAssignment[]; assignmentSubmissions?: MyAssignmentSubmission[]; enrollment?: EnrollmentState; enrollmentPending?: boolean; firstLessonSlug?: string | null; enrollStatus?: string; nav?: CourseNav | null; relatedCourses?: CourseCardData[] }) {
   const notice = enrollNotices[enrollStatus];
   const continueHref = firstLessonSlug ? `/courses/${course.slug}/lessons/${firstLessonSlug}` : "/dashboard";
   const latestSubmissionByAssignment = new Map<string, MyAssignmentSubmission>();
@@ -101,7 +101,12 @@ export function ManagedCourseDetail({ course, academy = null, exams = [], assign
           <div className="detail-card course-enroll-card course-enroll-sticky">
             <h2>التسجيل في الدورة</h2>
             {notice && <p className="form-message" role="status">{notice.ar}<br /><span dir="ltr">{notice.en}</span></p>}
-            {enrollment.isEnrolled ? (
+            {enrollmentPending ? (
+              // Batch 31C: the ISR shell is the guest view; while the
+              // signed-in state loads, show a neutral check instead of
+              // a wrong enroll/login CTA for an enrolled student.
+              <p aria-busy="true">جارٍ التحقق من حالة تسجيلك…<br /><span dir="ltr">Checking your enrollment…</span></p>
+            ) : enrollment.isEnrolled ? (
               <>
                 <p>أنت مسجل في هذه الدورة.</p>
                 <p dir="ltr">You are enrolled in this course.</p>
@@ -157,7 +162,7 @@ export function ManagedCourseDetail({ course, academy = null, exams = [], assign
         </section>
       )}
       {exams.length > 0 && <section className="section section-tight course-exams-section"><div className="container"><div className="section-heading"><div><span className="section-kicker">ASSESSMENT</span><h2>الامتحانات المنشورة</h2><p>ابدأ الامتحان من حسابك بعد التسجيل في الدورة.</p></div></div><div className="course-exams-grid">{exams.map((exam) => <article className="detail-card course-exam-card" key={exam.id}><h3><BilingualText en={exam.title_en} ar={exam.title_ar} /></h3><small>درجة النجاح: {exam.pass_percent}٪ من الدرجة{exam.duration_minutes ? ` · المدة: ${exam.duration_minutes} دقيقة` : ""}</small><Link className="button button-secondary button-small" href={`/courses/${course.slug}/exams/${exam.id}`}>عرض الامتحان</Link></article>)}</div></div></section>}
-      {assignments.length > 0 && <section className="section section-tight course-exams-section"><div className="container"><div className="section-heading"><div><span className="section-kicker">ASSIGNMENTS</span><h2>الواجبات المنشورة</h2><p>{enrollment.isEnrolled ? "سلّم إجابتك النصية لكل واجب، وتابع حالة التصحيح والدرجة." : "سجّل في الدورة لتسليم الواجبات ومتابعة تصحيحها."}</p></div></div><div className="course-exams-grid">{assignments.map((assignment) => { const latest = latestSubmissionByAssignment.get(assignment.id); return <article className="detail-card course-exam-card" key={assignment.id}><h3><BilingualText en={assignment.title_en} ar={assignment.title_ar} /></h3><small>موعد التسليم: {formatDue(assignment.due_at)}{assignment.allow_resubmission ? " · إعادة التسليم مسموحة" : ""}</small>{latest ? <small>{latest.status === "graded" ? `تم التصحيح — الدرجة: ${latest.grade ?? "—"}` : `مُسلَّمة (المحاولة ${latest.attempt_number}) — بانتظار التصحيح`}</small> : <small>لم تُسلَّم بعد</small>}{enrollment.isEnrolled ? <Link className="button button-secondary button-small" href={`/courses/${course.slug}/assignments/${assignment.id}`}>{latest ? "عرض الواجب وتسليماتك" : "عرض الواجب وتسليمه"}</Link> : <small>التسليم متاح بعد التسجيل في الدورة.</small>}</article>; })}</div></div></section>}
+      {assignments.length > 0 && <section className="section section-tight course-exams-section"><div className="container"><div className="section-heading"><div><span className="section-kicker">ASSIGNMENTS</span><h2>الواجبات المنشورة</h2><p>{enrollment.isEnrolled ? "سلّم إجابتك النصية لكل واجب، وتابع حالة التصحيح والدرجة." : "سجّل في الدورة لتسليم الواجبات ومتابعة تصحيحها."}</p></div></div><div className="course-exams-grid">{assignments.map((assignment) => { const latest = latestSubmissionByAssignment.get(assignment.id); return <article className="detail-card course-exam-card" key={assignment.id}><h3><BilingualText en={assignment.title_en} ar={assignment.title_ar} /></h3><small>موعد التسليم: {formatDue(assignment.due_at)}{assignment.allow_resubmission ? " · إعادة التسليم مسموحة" : ""}</small>{enrollmentPending ? <small aria-busy="true">…</small> : latest ? <small>{latest.status === "graded" ? `تم التصحيح — الدرجة: ${latest.grade ?? "—"}` : `مُسلَّمة (المحاولة ${latest.attempt_number}) — بانتظار التصحيح`}</small> : <small>لم تُسلَّم بعد</small>}{enrollmentPending ? null : enrollment.isEnrolled ? <Link className="button button-secondary button-small" href={`/courses/${course.slug}/assignments/${assignment.id}`}>{latest ? "عرض الواجب وتسليماتك" : "عرض الواجب وتسليمه"}</Link> : <small>التسليم متاح بعد التسجيل في الدورة.</small>}</article>; })}</div></div></section>}
       {relatedCourses.length > 0 && (
         <section className="section section-tight">
           <div className="container">
