@@ -292,3 +292,12 @@
   font-size: 13px;
   line-height: 1.7;
 }
+
+/* Batch 30 glass surfaces */
+.inboxItem, .inboxItemUnread, .thread {
+  border-color: rgba(255,255,255,.85); border-radius: 20px;
+  background: linear-gradient(155deg, rgba(255,255,255,.92), rgba(246,242,250,.78));
+  box-shadow: 0 14px 34px rgba(80,58,140,.10), inset 0 1px 0 #fff;
+}
+.messageMine { border-radius: 20px; box-shadow: 0 10px 24px rgba(105,91,214,.22), inset 0 1px 0 rgba(255,255,255,.4); }
+.messageTheirs { border-radius: 20px; box-shadow: 0 8px 20px rgba(80,58,140,.08), inset 0 1px 0 #fff; }

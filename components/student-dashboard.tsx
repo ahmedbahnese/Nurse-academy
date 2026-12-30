@@ -12,6 +12,7 @@ import type { OverallProgress } from "@/lib/learning-stats";
 import { updateStudentLanguageAction } from "@/app/dashboard/actions";
 import { DashboardActions } from "@/components/dashboard-controls";
 import { useLanguage } from "@/components/language-provider";
+import { GlassProgress } from "@/components/glass-ui";
 
 type Locale = "ar" | "en";
 type DashboardCourse = {
@@ -382,7 +383,7 @@ export function StudentDashboard(props: Props) {
             return <article className="student-continue-card" key={course.id}>
               <div className={`student-course-art student-pastel-${pastel} student-continue-art`}><span className="student-course-art-symbol" aria-hidden="true"><Icon name="book" size={24} /></span><span className="student-course-decoration" aria-hidden="true" /></div>
               <div className="student-continue-body"><h3><CourseTitle titleEn={course.title_en} titleAr={course.title_ar} /></h3><p>{course.completedLessons} / {course.lessonCount} {ar ? "دروس مكتملة" : "lessons complete"}</p>
-                <div className="student-progress-track" role="progressbar" aria-label={`${title} ${ar ? "التقدم" : "progress"}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={course.progress}><span style={{ width: `${course.progress}%` }} /></div>
+                <GlassProgress value={course.progress} label={`${title} ${ar ? "التقدم" : "progress"}`} />
                 <div className="student-continue-footer"><strong>{course.progress >= 100 ? <span className="b26-done-chip"><span aria-hidden="true">✓</span> {course.progress}%</span> : `${course.progress}%`}</strong><Link href={courseHref} className="student-course-cta">{ar ? "متابعة التعلم" : "Continue"}<Icon name="arrow" size={14} /></Link></div>
               </div>
             </article>;
@@ -410,7 +411,7 @@ export function StudentDashboard(props: Props) {
               <div className="student-course-card-body"><div className="student-course-title-row"><h3><button type="button" className="student-course-title-button" onClick={() => setDetailCourse(course)} aria-label={ar ? `${title} — عرض التفاصيل` : `${title} — view details`}><CourseTitle titleEn={course.title_en} titleAr={course.title_ar} /></button></h3><span className="student-enrolled-date"><Icon name="calendar" size={12} />{displayDate(course.enrolledAt, locale)}</span></div>
                 {description ? <p className="student-course-description">{description}</p> : <p className="student-course-description student-course-description-muted">{ar ? "لم يضف ناشر الدورة وصفًا بعد." : "The course publisher has not added a description."}</p>}
                 <div className="student-course-facts"><span><Icon name="lesson" size={14} />{course.lessonCount} {ar ? "درس" : "lessons"}</span><span><Icon name="resource" size={14} />{course.resourceCount} {ar ? "مورد" : "resources"}</span>{(() => { const cert = certificates.find((item) => item.courseSlug === course.slug); return cert ? <Link href={`/certificates/${cert.id}`} className="b26-cert-fact"><span aria-hidden="true">✓</span> {ar ? "شهادة صادرة" : "Certificate issued"}</Link> : <span><Icon name="certificate" size={14} />{certificatesError ? (ar ? "الشهادة: غير متاح" : "Certificate: unavailable") : (ar ? "لا شهادة بعد" : "No certificate yet")}</span>; })()}</div>
-                <div className="student-progress-row"><div className="student-progress-meta"><span>{ar ? "التقدم" : "Progress"}</span><strong>{course.progress}%</strong></div><div className="student-progress-track" role="progressbar" aria-label={`${title} ${ar ? "التقدم" : "progress"}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={course.progress}><span style={{ width: `${course.progress}%` }} /></div></div>
+                <div className="student-progress-row"><div className="student-progress-meta"><span>{ar ? "التقدم" : "Progress"}</span><strong>{course.progress}%</strong></div><GlassProgress value={course.progress} label={`${title} ${ar ? "التقدم" : "progress"}`} /></div>
                 <div className="student-course-card-footer"><span className="student-course-lesson-count">{course.completedLessons} / {course.lessonCount} {ar ? "دروس مكتملة" : "lessons complete"}</span><Link href={courseHref} className="student-course-cta">{buttonText}<Icon name="arrow" size={14} /></Link></div>
               </div>
             </article>;

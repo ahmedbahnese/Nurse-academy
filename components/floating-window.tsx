@@ -131,7 +131,7 @@ export function FloatingWindow({
         role="dialog"
         aria-modal="true"
         aria-label={typeof title === "string" ? title : undefined}
-        className="floating-window"
+        className="floating-window glass-sheet"
         style={style}
       >
         <div

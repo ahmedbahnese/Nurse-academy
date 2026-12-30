@@ -165,7 +165,7 @@ export function MobileNav({
 
   return (
     <>
-      <nav className="mobile-bottom-nav" aria-label={ar ? "التنقل السفلي" : "Bottom navigation"}>
+      <nav className="mobile-bottom-nav glass-bottom-nav" aria-label={ar ? "التنقل السفلي" : "Bottom navigation"}>
         {bottomItems.map((item) => (
           <Link
             key={item.href + item.icon}
@@ -182,7 +182,7 @@ export function MobileNav({
       {drawerOpen ? (
         <div className="mobile-drawer-backdrop" onClick={() => setDrawerOpen(false)}>
           <aside
-            className="mobile-drawer"
+            className="mobile-drawer glass-drawer"
             role="dialog"
             aria-modal="true"
             aria-label={ar ? "القائمة الجانبية" : "Side menu"}

@@ -106,3 +106,16 @@
     width: 100%;
   }
 }
+
+/* Batch 30 glass dropzone */
+.picker input[type="file"] {
+  width: 100%; min-height: 52px; padding: 8px;
+  border: 2px dashed rgba(152,121,199,.5); border-radius: 16px;
+  background: linear-gradient(155deg, rgba(255,255,255,.88), rgba(234,226,245,.55));
+  font-size: 12px;
+}
+.queueItem {
+  border-color: rgba(255,255,255,.85); border-radius: 16px;
+  background: linear-gradient(155deg, rgba(255,255,255,.92), rgba(246,242,250,.78));
+  box-shadow: 0 10px 26px rgba(80,58,140,.09), inset 0 1px 0 #fff;
+}

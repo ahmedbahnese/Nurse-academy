@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ADMIN_HUB_GROUPS, ADMIN_HUB_ITEMS, filterAdminHubItems } from "@/lib/admin-hub";
 import { useLanguage } from "@/components/language-provider";
+import { GlassBadge } from "@/components/glass-ui";
 
 /**
  * Batch 26 — complete admin control hub. Grouped cards for every admin
@@ -63,10 +64,10 @@ export function AdminControlHub({ counts }: { counts: Record<string, number | nu
                       <span className="b26-hub-card-top">
                         <strong>{ar ? item.titleAr : item.titleEn}</strong>
                         {item.countKey && (
-                          <span className="b26-hub-badge">
+                          <GlassBadge>
                             {count === null || count === undefined ? "—" : count}{" "}
                             {ar ? item.countLabelAr : item.countLabelEn}
-                          </span>
+                          </GlassBadge>
                         )}
                       </span>
                       <span className="b26-hub-desc">{ar ? item.descAr : item.descEn}</span>
