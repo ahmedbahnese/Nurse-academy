@@ -1,10 +1,33 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { FloatingWindow, FloatingWindowActions } from "@/components/floating-window";
 import { deleteMediaAction, uploadMediaAction } from "@/app/admin/media/actions";
 import type { MediaAsset } from "@/lib/supabase/types";
 import styles from "./media-manager.module.css";
+
+// Batch 33 direct-to-storage flow (fixes >~4.5 MB files dying at the
+// Vercel function body limit when proxied through the server action):
+//   1. POST /api/admin/media-upload-url      -> signed upload URL (JSON)
+//   2. XHR PUT the bytes straight to storage (progress = 0-95%)
+//   3. POST /api/admin/media-upload-complete -> verifies + inserts row
+// If step 1/2 fails and the file is small enough for the legacy server
+// action (<= 4 MB), fall back to it once. No fallback after a successful
+// PUT (step 3 failure retries the whole direct flow instead, so no
+// duplicate object+row pair is created). Server-side validation is
+// authoritative; the client pre-check below is a UX hint only.
+const ACCEPT = "application/pdf,image/jpeg,image/png,image/webp,audio/mpeg,audio/wav,video/mp4,video/webm";
+const ALLOWED_MIME_TYPES = new Set(ACCEPT.split(","));
+const MAX_BYTES = 50 * 1024 * 1024;
+const FALLBACK_MAX_BYTES = 4 * 1024 * 1024;
+
+type UploadState =
+  | { status: "idle" }
+  | { status: "uploading"; progress: number }
+  | { status: "done" }
+  | { status: "cancelled" }
+  | { status: "failed"; error: string };
 
 type Props = { assets: MediaAsset[]; status?: string; ar: boolean };
 
@@ -17,7 +40,9 @@ const noticeCopy: Record<string, { ar: string; en: string }> = {
   "media-save-error": { ar: "تم رفع الملف لكن تعذر حفظ سجله. أعد المحاولة.", en: "The file uploaded but its record could not be saved. Try again." },
   "media-delete-error": { ar: "تعذر حذف الملف. أعد المحاولة.", en: "The file could not be deleted. Try again." },
   "media-not-found": { ar: "الملف غير موجود.", en: "File not found." },
-  "invalid-media": { ar: "بيانات الملف غير صالحة.", en: "Invalid file data." }
+  "invalid-media": { ar: "بيانات الملف غير صالحة.", en: "Invalid file data." },
+  forbidden: { ar: "غير مصرّح برفع الوسائط.", en: "Not allowed to upload media." },
+  unauthenticated: { ar: "انتهت الجلسة، سجّل الدخول مجددًا.", en: "Session expired, please sign in again." }
 };
 
 function formatBytes(bytes: number) {
@@ -31,8 +56,134 @@ function formatDate(value: string) {
 }
 
 export default function MediaManager({ assets, status = "", ar }: Props) {
+  const router = useRouter();
   const [confirmAsset, setConfirmAsset] = useState<MediaAsset | null>(null);
+  const [upload, setUpload] = useState<UploadState>({ status: "idle" });
+  const inputRef = useRef<HTMLInputElement>(null);
+  const xhrRef = useRef<XMLHttpRequest | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
   const notice = status ? noticeCopy[status] : null;
+
+  const failWith = (code: string) => {
+    const copy = noticeCopy[code];
+    setUpload({
+      status: "failed",
+      error: copy ? (ar ? copy.ar : copy.en) : ar ? "فشل الرفع. أعد المحاولة." : "Upload failed. Try again.",
+    });
+  };
+
+  const startUpload = (file: File) => {
+    // Client pre-check only; the server re-validates MIME + size.
+    if (file.size === 0 || file.size > MAX_BYTES) return failWith("file-invalid");
+    if (!ALLOWED_MIME_TYPES.has(file.type)) return failWith("file-type-invalid");
+    setUpload({ status: "uploading", progress: 0 });
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const meta = { file_name: file.name, mime_type: file.type, size: file.size };
+    // "put-done" failures must not fall back to the legacy action (the
+    // object is already in storage; a legacy upload would duplicate it).
+    let stage: "sign" | "put" | "put-done" = "sign";
+
+    const fail = (code: string) => {
+      abortRef.current = null;
+      xhrRef.current = null;
+      if (stage !== "put-done" && file.size <= FALLBACK_MAX_BYTES && code !== "forbidden" && code !== "unauthenticated") {
+        const formData = new FormData();
+        formData.append("file", file);
+        // Legacy server action; it always redirects with ?status=…
+        void uploadMediaAction(formData).catch((error: unknown) => {
+          const digest = (error as { digest?: string })?.digest ?? "";
+          if (!digest.startsWith("NEXT_REDIRECT")) failWith(code);
+        });
+        return;
+      }
+      failWith(code);
+    };
+
+    void (async () => {
+      try {
+        const signResponse = await fetch("/api/admin/media-upload-url", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(meta),
+          signal: controller.signal,
+        });
+        const signed = (await signResponse.json().catch(() => ({}))) as {
+          provider?: string; upload_url?: string; storage_path?: string; headers?: Record<string, string>; error?: string;
+        };
+        if (!signResponse.ok || !signed.upload_url || !signed.storage_path || !signed.provider) {
+          fail(signed.error ?? "media-upload-error");
+          return;
+        }
+
+        stage = "put";
+        await new Promise<void>((resolve, reject) => {
+          const xhr = new XMLHttpRequest();
+          xhrRef.current = xhr;
+          xhr.upload.onprogress = (event) => {
+            // Reserve the last 5% for the finalize call.
+            if (event.lengthComputable) {
+              setUpload({ status: "uploading", progress: Math.round((event.loaded / event.total) * 95) });
+            }
+          };
+          xhr.onload = () => {
+            xhrRef.current = null;
+            if (xhr.status >= 200 && xhr.status < 300) resolve();
+            else reject(new Error("media-upload-error"));
+          };
+          xhr.onerror = () => { xhrRef.current = null; reject(new Error("media-upload-error")); };
+          xhr.onabort = () => { xhrRef.current = null; reject(new Error("cancelled")); };
+          xhr.open("PUT", signed.upload_url as string);
+          for (const [name, value] of Object.entries(signed.headers ?? {})) xhr.setRequestHeader(name, value);
+          if (signed.provider === "b2") {
+            // Raw bytes; Content-Type header was signed server-side.
+            xhr.send(file);
+          } else {
+            // Supabase signed upload: same multipart shape supabase-js
+            // uploadToSignedUrl sends (cacheControl + file part).
+            const formData = new FormData();
+            formData.append("cacheControl", "3600");
+            formData.append("", file);
+            xhr.send(formData);
+          }
+        });
+
+        stage = "put-done";
+        setUpload({ status: "uploading", progress: 95 });
+        const completeResponse = await fetch("/api/admin/media-upload-complete", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...meta, storage_path: signed.storage_path, provider: signed.provider }),
+          signal: controller.signal,
+        });
+        const completed = (await completeResponse.json().catch(() => ({}))) as { error?: string };
+        abortRef.current = null;
+        if (!completeResponse.ok) {
+          failWith(completed.error ?? "media-save-error");
+          return;
+        }
+        setUpload({ status: "done" });
+        if (inputRef.current) inputRef.current.value = "";
+        router.refresh();
+      } catch (error) {
+        const code = error instanceof Error ? error.message : "media-upload-error";
+        if (code === "cancelled" || controller.signal.aborted) {
+          abortRef.current = null;
+          setUpload({ status: "cancelled" });
+          return;
+        }
+        fail(code === "media-upload-error" ? code : "media-upload-error");
+      }
+    })();
+  };
+
+  const cancelUpload = () => {
+    abortRef.current?.abort();
+    xhrRef.current?.abort();
+    if (!xhrRef.current) setUpload({ status: "cancelled" });
+  };
+
+  const uploading = upload.status === "uploading";
   return (
     <div className={styles.manager}>
       {notice && (
@@ -40,21 +191,55 @@ export default function MediaManager({ assets, status = "", ar }: Props) {
           {ar ? notice.ar : notice.en}
         </p>
       )}
-      <form action={uploadMediaAction} encType="multipart/form-data" className={styles.upload}>
+      <form
+        className={styles.upload}
+        onSubmit={(event) => {
+          event.preventDefault();
+          const file = inputRef.current?.files?.[0];
+          if (file && !uploading) startUpload(file);
+        }}
+      >
         <div className={styles.uploadField}>
           <label htmlFor="media-file">{ar ? "رفع ملف جديد إلى مكتبة الوسائط" : "Upload a new file to the media library"}</label>
           <input
+            ref={inputRef}
             id="media-file"
             name="file"
             type="file"
             required
+            disabled={uploading}
             accept=".pdf,.jpg,.jpeg,.png,.webp,.mp3,.wav,.mp4,.webm,application/pdf,image/jpeg,image/png,image/webp,audio/mpeg,audio/wav,video/mp4,video/webm"
           />
           <small>{ar ? "الحد الأقصى 50 ميغابايت. الأنواع المسموحة: PDF وJPG وPNG وWebP وMP3 وWAV وMP4 وWebM. يُتحقق من النوع والحجم على الخادم." : "Max 50 MB. Allowed: PDF, JPG, PNG, WebP, MP3, WAV, MP4, WebM. Type and size are validated on the server."}</small>
+          {upload.status === "uploading" && (
+            <div className={styles.progressTrack} role="progressbar" aria-valuenow={upload.progress} aria-valuemin={0} aria-valuemax={100}>
+              <div className={styles.progressFill} style={{ width: `${upload.progress}%` }} />
+            </div>
+          )}
+          {upload.status === "uploading" && (
+            <small role="status">{ar ? `جارٍ الرفع ${upload.progress}٪` : `Uploading ${upload.progress}%`}</small>
+          )}
+          {upload.status === "done" && (
+            <small role="status">{ar ? "تم رفع الملف وحفظه." : "File uploaded and saved."}</small>
+          )}
+          {upload.status === "cancelled" && (
+            <small role="status">{ar ? "أُلغي الرفع." : "Upload cancelled."}</small>
+          )}
+          {upload.status === "failed" && (
+            <small role="alert" className={styles.errorText}>{upload.error}</small>
+          )}
         </div>
-        <button className="button button-primary" type="submit">
-          {ar ? "رفع الملف" : "Upload file"}
-        </button>
+        {uploading ? (
+          <button className="button button-danger" type="button" onClick={cancelUpload}>
+            {ar ? "إلغاء الرفع" : "Cancel upload"}
+          </button>
+        ) : (
+          <button className="button button-primary" type="submit">
+            {upload.status === "failed" || upload.status === "cancelled"
+              ? ar ? "إعادة المحاولة" : "Retry"
+              : ar ? "رفع الملف" : "Upload file"}
+          </button>
+        )}
       </form>
       {assets.length === 0 ? (
         <div className={styles.empty}>

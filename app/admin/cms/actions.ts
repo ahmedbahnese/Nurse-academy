@@ -78,7 +78,7 @@ export async function createCmsPageAction(formData: FormData): Promise<never> {
     redirect("/admin/cms/new?status=page-error");
   }
   revalidatePath("/admin/cms");
-  if (fields.status === "published") revalidatePath(`/cms/${fields.slug}`);
+  if (fields.status === "published") { revalidatePath(`/cms/${fields.slug}`); revalidatePath("/sitemap.xml"); }
   redirect(`/admin/cms/${data.id}?status=page-saved`);
 }
 
@@ -105,6 +105,7 @@ export async function updateCmsPageAction(formData: FormData): Promise<never> {
   }
   revalidatePath("/admin/cms");
   revalidatePath(`/cms/${fields.slug}`);
+  revalidatePath("/sitemap.xml");
   if (existing.slug !== fields.slug) revalidatePath(`/cms/${existing.slug}`);
   redirect(`/admin/cms/${id}?status=page-saved`);
 }
@@ -123,6 +124,7 @@ export async function publishCmsPageAction(formData: FormData): Promise<never> {
   if (error) redirect(`/admin/cms/${id}?status=page-error`);
   revalidatePath("/admin/cms");
   revalidatePath(`/cms/${existing.slug}`);
+  revalidatePath("/sitemap.xml");
   redirect(`/admin/cms/${id}?status=page-published`);
 }
 
@@ -140,5 +142,6 @@ export async function unpublishCmsPageAction(formData: FormData): Promise<never>
   if (error) redirect(`/admin/cms/${id}?status=page-error`);
   revalidatePath("/admin/cms");
   revalidatePath(`/cms/${existing.slug}`);
+  revalidatePath("/sitemap.xml");
   redirect(`/admin/cms/${id}?status=page-unpublished`);
 }

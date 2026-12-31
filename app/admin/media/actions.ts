@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { randomUUID } from "node:crypto";
 import { requireRole } from "@/lib/auth";
+import { deleteObject, isB2MediaEnabled } from "@/lib/b2-storage";
 import { createClient } from "@/lib/supabase/server";
 
 const MAX_MEDIA_BYTES = 50 * 1024 * 1024;
@@ -29,10 +30,13 @@ function uuid(value: string) {
 }
 
 /**
- * Upload a file to the private `course-resources` bucket and record it in
- * media_assets. MIME type and size are validated here on the server (the
- * bucket also enforces its own 50MB limit + MIME allowlist), never
- * client-only.
+ * Legacy proxied upload (small-file fallback only since Batch 33 — the
+ * primary flow is direct-to-storage via /api/admin/media-upload-url +
+ * media-upload-complete, because this server action's request body is
+ * capped at ~4.5 MB by Vercel). Upload a file to the private
+ * `course-resources` bucket and record it in media_assets. MIME type and
+ * size are validated here on the server (the bucket also enforces its
+ * own 50MB limit + MIME allowlist), never client-only.
  *
  * LIVE PREREQUISITE (staged, not applied): the bucket's storage policies
  * only allow object names matching ^course/<course-uuid>/... — media objects
@@ -85,6 +89,16 @@ export async function deleteMediaAction(formData: FormData): Promise<never> {
   const { data: asset } = await supabase.from("media_assets").select("id,storage_path").eq("id", id).maybeSingle();
   if (!asset) redirect("/admin/media?status=media-not-found");
   if (asset.storage_path) {
+    // Batch 33: while B2 media is enabled the object may live only in B2
+    // (uploaded direct-to-B2) or in both (migrated) — remove from B2 too,
+    // otherwise the row delete would orphan the B2 object forever.
+    if (isB2MediaEnabled()) {
+      try {
+        await deleteObject(asset.storage_path);
+      } catch {
+        redirect("/admin/media?status=media-delete-error");
+      }
+    }
     const removed = await supabase.storage.from("course-resources").remove([asset.storage_path]);
     if (removed.error && !/not found|no such/i.test(removed.error.message)) {
       redirect("/admin/media?status=media-delete-error");

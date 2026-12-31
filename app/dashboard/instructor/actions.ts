@@ -9,6 +9,7 @@ import { sanitizeLessonHtml } from "@/lib/sanitize";
 import { autoFillBilingual, autoFillBilingualHtml } from "@/lib/translate";
 import { parseVideoUrl } from "@/lib/video";
 import { parseChecklist } from "@/lib/checklist";
+import { parseTopicList, resolveUniqueSlug, slugifyTitle } from "@/lib/quick-course";
 
 function text(formData: FormData, key: string, max = 5000) {
   const value = formData.get(key);
@@ -17,6 +18,98 @@ function text(formData: FormData, key: string, max = 5000) {
 function uuid(value: string) { return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value); }
 function position(value: string) { const parsed = Number(value); return Number.isInteger(parsed) && parsed >= 0 && parsed <= 10000 ? parsed : 0; }
 function back(courseId: string, status: string): never { redirect(`/dashboard/instructor/courses/${courseId}?status=${status}`); }
+
+const TEACHER_LESSON_PLACEHOLDER_AR = "محتوى الدرس لم يُكتب بعد — أضف فيديو تعليميًا أو نصًا أو قائمة تحقق من محرر الدرس.";
+const TEACHER_LESSON_PLACEHOLDER_EN = "Lesson content not written yet — add an instructional video, text, or a checklist from the lesson editor.";
+
+/**
+ * Teacher course creation (Batch 33, Ahmed: «المدرس يقدر ينشي دورة»).
+ * A teacher (or admin) creates their OWN course, always as a draft with
+ * created_by = themselves; teacher may publish own course (enforced here,
+ * in updateInstructorCourseAction, and by the DB trigger in
+ * stage/sitting-2026-12-31-teacher-courses.sql). Optional pasted topic
+ * list builds section+lesson drafts exactly like the admin quick
+ * creator. Self-assignment in course_teachers is attempted so the
+ * course shows in the assigned list and admin assignment UI; ownership
+ * access itself comes from created_by via private.can_manage_course.
+ *
+ * Until the sitting SQL is applied live, the courses INSERT is rejected
+ * by RLS (42501) and this fails gracefully with
+ * ?status=course-create-unavailable — no partial row, honest message.
+ */
+export async function createTeacherCourseAction(formData: FormData) {
+  const user = await requireCourseManager();
+  const newPage = "/dashboard/instructor/new-course";
+  const titleAr = text(formData, "title_ar", 160);
+  const topicsRaw = text(formData, "topics", 20000);
+  const { topics, errors } = topicsRaw ? parseTopicList(topicsRaw) : { topics: [], errors: [] as string[] };
+  if (!titleAr || errors.length) redirect(`${newPage}?status=${errors.length ? "topics-invalid" : "invalid"}`);
+  const [title, description, category, level] = await Promise.all([
+    autoFillBilingual(titleAr, text(formData, "title_en", 160)),
+    autoFillBilingual(text(formData, "description_ar"), text(formData, "description_en")),
+    autoFillBilingual(text(formData, "category_ar", 100) || "التمريض", text(formData, "category_en", 100) || "Nursing"),
+    autoFillBilingual(text(formData, "level_ar", 80), text(formData, "level_en", 80)),
+  ]);
+  const translationFailed = title.failed || description.failed || category.failed || level.failed;
+  const supabase = await createClient();
+  const { data: existingSlugs } = await supabase.from("courses").select("slug").limit(5000);
+  const taken = new Set((existingSlugs ?? []).map((row) => row.slug as string));
+  const base = slugifyTitle(title.en) || slugifyTitle(title.ar) || `course-${Date.now().toString(36)}`;
+  const slug = resolveUniqueSlug(base, taken);
+  const { data: course, error: courseError } = await supabase.from("courses").insert({
+    title_ar: title.ar,
+    title_en: title.en,
+    slug,
+    description_ar: description.ar,
+    description_en: description.en,
+    category_ar: category.ar,
+    category_en: category.en,
+    level_ar: level.ar,
+    level_en: level.en,
+    status: "draft",
+    created_by: user.id,
+  }).select("id").single();
+  if (courseError || !course) {
+    // 42501 = RLS rejection: the teacher-insert policy is not live yet.
+    redirect(`${newPage}?status=${courseError?.code === "42501" ? "course-create-unavailable" : "course-error"}`);
+  }
+  // Best-effort self-assignment (admin assignment UI + assigned list).
+  // Ownership access does not depend on it (created_by), so a failure
+  // here never blocks the created draft.
+  await supabase.from("course_teachers").insert({ course_id: course.id, teacher_id: user.id, assigned_by: user.id });
+  let partial = false;
+  for (const [index, topic] of topics.entries()) {
+    const { data: section, error: sectionError } = await supabase.from("course_sections").insert({
+      course_id: course.id,
+      position: index,
+      title_ar: topic.title_ar,
+      title_en: "",
+    }).select("id").single();
+    if (sectionError || !section) { partial = true; break; }
+    const { error: lessonError } = await supabase.from("course_lessons").insert({
+      section_id: section.id,
+      position: 0,
+      slug: `lesson-${index + 1}`,
+      title_ar: topic.title_ar,
+      title_en: "",
+      summary_ar: topic.title_ar,
+      summary_en: "",
+      content_ar: TEACHER_LESSON_PLACEHOLDER_AR,
+      content_en: TEACHER_LESSON_PLACEHOLDER_EN,
+      lesson_type: "text",
+      status: "draft",
+      duration_minutes: topic.duration_minutes,
+      video_url: null,
+      video_allow_external: false,
+      checklist: [],
+    });
+    if (lessonError) { partial = true; break; }
+  }
+  revalidatePath("/dashboard/instructor");
+  revalidatePath("/admin");
+  if (partial) redirect(`/dashboard/instructor/courses/${course.id}?status=course-quick-partial`);
+  redirect(`/dashboard/instructor/courses/${course.id}?status=${translationFailed ? "course-teacher-created-no-translation" : "course-teacher-created"}`);
+}
 
 export async function updateInstructorCourseAction(formData: FormData) {
   const user = await requireCourseManager();
@@ -41,6 +134,14 @@ export async function updateInstructorCourseAction(formData: FormData) {
   };
   if (!payload.title_ar && !payload.title_en) back(courseId, "invalid");
   const supabase = await createClient();
+  // Batch 33 (Ahmed amendment): a teacher may publish/unpublish ONLY
+  // their own created course; admin unchanged. Assigned teachers who
+  // did not create the course cannot change its status. Publish
+  // completeness gate below still applies. DB trigger enforces same.
+  if (!user.roles.includes("admin")) {
+    const { data: current } = await supabase.from("courses").select("status,created_by").eq("id", courseId).maybeSingle();
+    if (current && current.status !== status && current.created_by !== user.id) back(courseId, "publish-admin-only");
+  }
   if (status === "published") {
     const { data: publishSections } = await supabase.from("course_sections").select("id").eq("course_id", courseId).limit(500);
     const ids = (publishSections ?? []).map((item) => item.id);

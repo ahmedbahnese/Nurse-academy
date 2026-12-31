@@ -352,3 +352,66 @@
     flex-wrap: wrap;
   }
 }
+
+/* Batch 33 Nurse AI chat (rendered only when a provider key is set). */
+.chatLog {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.chatBubble {
+  max-width: 85%;
+  padding: 12px 16px;
+  border-radius: 16px;
+  font-size: 14px;
+  line-height: 1.9;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chatUser {
+  justify-self: start;
+  background: var(--pastel-lavender);
+  border: 1px solid var(--line);
+}
+
+.chatAssistant {
+  justify-self: end;
+  background: var(--surface);
+  border: 1px solid var(--primary-lavender);
+}
+
+.chatForm {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+}
+
+.chatForm textarea {
+  flex: 1;
+  min-height: 48px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 16px;
+  resize: vertical;
+}
+
+.chatError {
+  color: #b3261e;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+@media (max-width: 640px) {
+  .chatBubble {
+    max-width: 100%;
+  }
+  .chatForm {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

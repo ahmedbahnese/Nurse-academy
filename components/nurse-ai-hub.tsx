@@ -10,15 +10,16 @@ type PublishedCourse = { id: string; title_ar: string; title_en: string; slug: s
 /**
  * Nurse AI — HONEST interface.
  *
- * No AI provider is connected (provider=disabled by design). There is no
- * AI chat on this page, nothing here is AI-generated, and no message or
- * account data is sent to any external service. The chat input was removed
- * entirely rather than left disabled, so nothing on the page can be mistaken
- * for a working chat. What the page does offer instead:
- *  - real published courses (loaded from the database, with honest empty states);
- *  - a static, pre-written first-aid reference (clearly labelled as such);
- *  - a future-plans section describing what Nurse AI will do once a free
- *    provider is connected — framed as plans, never as current capability.
+ * Batch 33: a free provider chain (Gemini primary, Groq fallback) is
+ * wired server-side in lib/nurse-ai.ts + /api/nurse-ai/chat, gated by
+ * env keys. The server page passes aiEnabled only when a real key is
+ * configured:
+ *  - aiEnabled=false (no keys): exactly the old honest state — no chat
+ *    input at all, nothing AI-generated, nothing sent externally.
+ *  - aiEnabled=true: chat appears with education scope + 123 emergency
+ *    disclaimer; answers come from the provider, quota-limited daily.
+ * Real published courses and the static first-aid reference stay either
+ * way, clearly labelled.
  */
 type FirstAidEntry = { id: string; titleAr: string; titleEn: string; bodyAr: string; bodyEn: string };
 
@@ -105,7 +106,47 @@ const FUTURE_PLANS = [
   }
 ];
 
-export function NurseAiHub({ locale, courses, loadError }: { locale: Locale; courses: PublishedCourse[]; loadError: boolean }) {
+type ChatTurn = { role: "user" | "assistant"; content: string };
+
+export function NurseAiHub({ locale, courses, loadError, aiEnabled = false }: { locale: Locale; courses: PublishedCourse[]; loadError: boolean; aiEnabled?: boolean }) {
+  const [chatTurns, setChatTurns] = useState<ChatTurn[]>([]);
+  const [chatInput, setChatInput] = useState("");
+  const [chatBusy, setChatBusy] = useState(false);
+  const [chatError, setChatError] = useState("");
+
+  const sendChat = async () => {
+    const message = chatInput.trim();
+    if (!message || chatBusy) return;
+    setChatBusy(true);
+    setChatError("");
+    setChatInput("");
+    const history = chatTurns.slice(-6);
+    setChatTurns((prev) => [...prev, { role: "user", content: message }]);
+    try {
+      const response = await fetch("/api/nurse-ai/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message, history }),
+      });
+      const data = (await response.json().catch(() => ({}))) as { text?: string; error?: string };
+      if (!response.ok || !data.text) {
+        const messages: Record<string, [string, string]> = {
+          quota: ["وصلت إلى الحد اليومي المجاني لمحادثات Nurse AI. جرّب غدًا.", "You reached today's free Nurse AI limit. Try tomorrow."],
+          "not-configured": ["Nurse AI غير مفعّل بعد — لم يُربط مزود.", "Nurse AI is not enabled yet — no provider is connected."],
+          "provider-failed": ["تعذر الوصول إلى مزود الذكاء الاصطناعي الآن. أعد المحاولة بعد قليل.", "The AI provider could not be reached. Try again shortly."],
+          unauthenticated: ["انتهت الجلسة، سجّل الدخول مجددًا.", "Session expired, please sign in again."],
+        };
+        const entry = messages[data.error ?? ""] ?? ["تعذر إرسال الرسالة. أعد المحاولة.", "The message could not be sent. Try again."];
+        setChatError(locale === "ar" ? entry[0] : entry[1]);
+        return;
+      }
+      setChatTurns((prev) => [...prev, { role: "assistant", content: data.text as string }]);
+    } catch {
+      setChatError(locale === "ar" ? "تعذر الاتصال بالخادم. أعد المحاولة." : "Could not reach the server. Try again.");
+    } finally {
+      setChatBusy(false);
+    }
+  };
   const [query, setQuery] = useState("");
   const ar = locale === "ar";
   const visibleCourses = useMemo(() => {
@@ -120,17 +161,24 @@ export function NurseAiHub({ locale, courses, loadError }: { locale: Locale; cou
         <div>
           <span className="section-kicker">NURSE ACADEMY · AI</span>
           <h1>{ar ? "Nurse AI — مساعد التعلّم" : "Nurse AI — learning assistant"}</h1>
-          <p>{ar ? "دورات منشورة حقيقية ومرجع إسعافات أولية ثابت — بلا محادثة ذكاء اصطناعي حتى الآن." : "Real published courses and a static first-aid reference — with no AI chat yet."}</p>
+          <p>{aiEnabled ? (ar ? "مساعد تعلّم تمريض بالذكاء الاصطناعي، مع دورات منشورة حقيقية ومرجع إسعافات أولية ثابت." : "An AI nursing-learning assistant, with real published courses and a static first-aid reference.") : (ar ? "دورات منشورة حقيقية ومرجع إسعافات أولية ثابت — بلا محادثة ذكاء اصطناعي حتى الآن." : "Real published courses and a static first-aid reference — with no AI chat yet.")}</p>
         </div>
         <Link className="button button-secondary button-small" href="/dashboard">{ar ? "العودة إلى لوحة الحساب" : "Back to account"}</Link>
       </header>
 
       {/* Honest status — first thing on the page, Arabic-first, bilingual. */}
       <div className={styles.statusBanner} role="status">
-        <strong>{ar ? "Nurse AI غير متصل بأي مزود ذكاء اصطناعي بعد" : "Nurse AI is not connected to any AI provider yet"}</strong>
-        <p>{ar
-          ? "لا توجد محادثة ذكاء اصطناعي في هذه الصفحة، ولا يوجد أي محتوى مولّد بالذكاء الاصطناعي هنا. لا تُرسل هذه الصفحة رسائلك أو بيانات حسابك إلى أي خدمة خارجية. كل ما تراه أدناه محتوى ثابت مكتوب مسبقًا أو سجلات حقيقية من المنصة."
-          : "There is no AI chat on this page, and nothing here is AI-generated. This page sends no messages or account data to any external service. Everything below is pre-written static content or real records from the platform."}</p>
+        {aiEnabled ? <>
+          <strong>{ar ? "Nurse AI متصل بمزود مجاني — للتعليم التمريضي فقط" : "Nurse AI is connected to a free provider — nursing education only"}</strong>
+          <p>{ar
+            ? "المحادثة أسفل الصفحة تجيب عن أسئلة التعلّم التمريضي والتحضير للامتحانات. ليست بديلًا عن الطبيب أو الفريق المشرف، ولا تُشخّص ولا تصف جرعات أدوية. في الطوارئ اتصل بالإسعاف 123 فورًا. تُحفظ محادثاتك في حسابك، وتوجد حدود يومية مجانية."
+            : "The chat below answers nursing-learning and exam-preparation questions. It is not a substitute for a doctor or the supervising team, and it does not diagnose or prescribe dosages. In an emergency call 123 immediately. Your chats are stored in your account, with a free daily limit."}</p>
+        </> : <>
+          <strong>{ar ? "Nurse AI غير متصل بأي مزود ذكاء اصطناعي بعد" : "Nurse AI is not connected to any AI provider yet"}</strong>
+          <p>{ar
+            ? "لا توجد محادثة ذكاء اصطناعي في هذه الصفحة، ولا يوجد أي محتوى مولّد بالذكاء الاصطناعي هنا. لا تُرسل هذه الصفحة رسائلك أو بيانات حسابك إلى أي خدمة خارجية. كل ما تراه أدناه محتوى ثابت مكتوب مسبقًا أو سجلات حقيقية من المنصة."
+            : "There is no AI chat on this page, and nothing here is AI-generated. This page sends no messages or account data to any external service. Everything below is pre-written static content or real records from the platform."}</p>
+        </>}
       </div>
 
       <nav className={styles.sectionNav} aria-label={ar ? "أقسام Nurse AI" : "Nurse AI sections"}>
@@ -192,12 +240,40 @@ export function NurseAiHub({ locale, courses, loadError }: { locale: Locale; cou
         <Link className="button button-secondary" href="/opportunities">{ar ? "عرض الفرص المنشورة" : "View published opportunities"}</Link>
       </section>
 
-      {/* No chat input exists on this page — deliberately removed, not disabled.
-          A chat will only appear here after a free AI provider is connected. */}
+      {/* Chat input exists ONLY when a provider key is configured
+          (aiEnabled from the server page). Without keys there is no
+          input at all — deliberately removed, not disabled. */}
       <section className={styles.section} id="assistant" aria-labelledby="assistant-title">
-        <div className={styles.sectionHeading}><span className={styles.number}>06</span><div><p className="section-kicker">{ar ? "غير متصل بأي مزود" : "NO PROVIDER CONNECTED"}</p><h2 id="assistant-title">{ar ? "محادثة Nurse AI" : "Nurse AI chat"}</h2></div></div>
-        <p>{ar ? "لا توجد محادثة هنا بعد. لا يوجد حقل إدخال لأن لا شيء يجيب — لم يُربط مزود ذكاء اصطناعي، ولم يُرسَل أي سؤال إلى أي خدمة خارجية." : "There is no chat here yet. There is no input box because nothing would answer — no AI provider is connected, and no question is sent to any external service."}</p>
-        <div className={styles.empty}><strong>{ar ? "المحادثة غير مفعّلة" : "Chat is not enabled"}</strong><span>{ar ? "ستظهر المحادثة هنا فقط بعد ربط مزود ذكاء اصطناعي مجاني واعتماد الخصوصية." : "Chat will appear here only after a free AI provider is connected and privacy is approved."}</span></div>
+        <div className={styles.sectionHeading}><span className={styles.number}>06</span><div><p className="section-kicker">{aiEnabled ? (ar ? "مزود مجاني متصل" : "FREE PROVIDER CONNECTED") : (ar ? "غير متصل بأي مزود" : "NO PROVIDER CONNECTED")}</p><h2 id="assistant-title">{ar ? "محادثة Nurse AI" : "Nurse AI chat"}</h2></div></div>
+        {aiEnabled ? <>
+          <p>{ar ? "اسأل عن مفاهيم التمريض والإجراءات والتحضير للامتحانات. تعليم فقط — لا تشخيص ولا جرعات، وفي الطوارئ اتصل بـ 123." : "Ask about nursing concepts, procedures and exam preparation. Education only — no diagnosis or dosages, and in an emergency call 123."}</p>
+          {chatTurns.length > 0 && (
+            <div className={styles.chatLog} aria-live="polite">
+              {chatTurns.map((turn, index) => (
+                <div key={index} className={`${styles.chatBubble} ${turn.role === "user" ? styles.chatUser : styles.chatAssistant}`}>{turn.content}</div>
+              ))}
+              {chatBusy && <div className={`${styles.chatBubble} ${styles.chatAssistant}`}>{ar ? "جارٍ التفكير…" : "Thinking…"}</div>}
+            </div>
+          )}
+          {chatError && <p className={styles.chatError} role="alert">{chatError}</p>}
+          <form className={styles.chatForm} onSubmit={(event) => { event.preventDefault(); void sendChat(); }}>
+            <label className="sr-only" htmlFor="nurse-ai-input">{ar ? "سؤالك لـ Nurse AI" : "Your question for Nurse AI"}</label>
+            <textarea
+              id="nurse-ai-input"
+              value={chatInput}
+              onChange={(event) => setChatInput(event.target.value)}
+              maxLength={2000}
+              rows={3}
+              placeholder={ar ? "مثال: اشرح خطوات قياس العلامات الحيوية" : "Example: explain the steps of measuring vital signs"}
+            />
+            <button className="button button-primary" type="submit" disabled={chatBusy || !chatInput.trim()}>
+              {chatBusy ? (ar ? "جارٍ الإرسال…" : "Sending…") : (ar ? "إرسال" : "Send")}
+            </button>
+          </form>
+        </> : <>
+          <p>{ar ? "لا توجد محادثة هنا بعد. لا يوجد حقل إدخال لأن لا شيء يجيب — لم يُربط مزود ذكاء اصطناعي، ولم يُرسَل أي سؤال إلى أي خدمة خارجية." : "There is no chat here yet. There is no input box because nothing would answer — no AI provider is connected, and no question is sent to any external service."}</p>
+          <div className={styles.empty}><strong>{ar ? "المحادثة غير مفعّلة" : "Chat is not enabled"}</strong><span>{ar ? "ستظهر المحادثة هنا فقط بعد ربط مزود ذكاء اصطناعي مجاني واعتماد الخصوصية." : "Chat will appear here only after a free AI provider is connected and privacy is approved."}</span></div>
+        </>}
       </section>
 
       <p className={styles.privacyNote}>{ar ? "لا تُعرض في هذه الصفحة بيانات مرضى أو سجلات تعليمية لطالب آخر. الوظائف المقيدة موضحة بدل إيهامك بأنها تعمل." : "This page does not display patient data or another learner’s records. Restricted features are identified rather than presented as functional."}</p>

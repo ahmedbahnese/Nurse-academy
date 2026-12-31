@@ -20,25 +20,38 @@ type AssignedCourse = Pick<ManagedCourse, "id" | "title_ar" | "title_en" | "slug
 
 async function loadAssignedCourses(userId: string) {
   const supabase = await createClient();
-  const { data: assignments, error: assignmentError } = await supabase
-    .from("course_teachers")
-    .select("course_id")
-    .eq("teacher_id", userId)
-    .limit(500);
+  // Batch 33: assigned courses + courses this teacher created themselves
+  // (created_by), merged and de-duplicated. The created_by read returns
+  // nothing extra until the teacher-course sitting SQL is live if RLS
+  // hides own drafts — assigned courses keep working either way.
+  const [{ data: assignments, error: assignmentError }, { data: ownCourses, error: ownError }] = await Promise.all([
+    supabase.from("course_teachers").select("course_id").eq("teacher_id", userId).limit(500),
+    supabase
+      .from("courses")
+      .select("id,title_ar,title_en,slug,category_ar,category_en,status,updated_at")
+      .eq("created_by", userId)
+      .order("updated_at", { ascending: false })
+      .limit(500),
+  ]);
 
   const courseIds = [...new Set((assignments ?? []).map((assignment) => assignment.course_id))];
-  if (assignmentError || courseIds.length === 0) {
-    return { courses: [] as AssignedCourse[], hasError: Boolean(assignmentError) };
+  let assignedCourses: AssignedCourse[] = [];
+  let assignedLoadError = false;
+  if (courseIds.length > 0) {
+    const { data, error } = await supabase
+      .from("courses")
+      .select("id,title_ar,title_en,slug,category_ar,category_en,status,updated_at")
+      .in("id", courseIds)
+      .order("updated_at", { ascending: false })
+      .limit(500);
+    assignedCourses = (data ?? []) as AssignedCourse[];
+    assignedLoadError = Boolean(error);
   }
 
-  const { data, error } = await supabase
-    .from("courses")
-    .select("id,title_ar,title_en,slug,category_ar,category_en,status,updated_at")
-    .in("id", courseIds)
-    .order("updated_at", { ascending: false })
-    .limit(500);
-
-  return { courses: (data ?? []) as AssignedCourse[], hasError: Boolean(error) };
+  const byId = new Map<string, AssignedCourse>();
+  for (const course of [...assignedCourses, ...((ownCourses ?? []) as AssignedCourse[])]) byId.set(course.id, course);
+  const courses = [...byId.values()].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+  return { courses, hasError: Boolean(assignmentError) || assignedLoadError || Boolean(ownError) };
 }
 
 export default async function InstructorDashboardPage() {
@@ -60,6 +73,11 @@ export default async function InstructorDashboardPage() {
             <span className="instructor-kicker">NURSE ACADEMY · INSTRUCTOR SPACE</span>
             <h1>{isEnglish ? `Welcome back, ${name}` : `مرحبًا بعودتك، ${name}`}</h1>
             <p>{isEnglish ? "A focused view of the courses assigned to your instructor account." : "نظرة مركزة على الدورات المسندة إلى حسابك كمدرس."}</p>
+            <p>
+              <Link href="/dashboard/instructor/new-course" className="button button-primary">
+                {isEnglish ? "+ Create a new course (draft)" : "+ إنشاء دورة جديدة (مسودة)"}
+              </Link>
+            </p>
           </div>
           <div className="instructor-hero-mark" aria-hidden="true">✚</div>
         </section>

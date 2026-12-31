@@ -47,7 +47,7 @@ export function SiteFooter({
             {identity.logoUrl ? (
               // CMS logo URL (sanitized http/https or internal path).
               // eslint-disable-next-line @next/next/no-img-element
-              <img className="brand-mark brand-mark-image" src={identity.logoUrl} alt={siteName} />
+              <img className="brand-mark brand-mark-image" src={identity.logoUrl} alt={siteName} loading="lazy" decoding="async" />
             ) : (
               <BrandMark />
             )}

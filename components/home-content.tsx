@@ -115,7 +115,7 @@ export function HomeContent({
           <div className="hero-visual">
             {hero.imageUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img className="hero-cms-image" src={hero.imageUrl} alt={ar ? hero.titleAr : hero.titleEn} />
+              <img className="hero-cms-image" src={hero.imageUrl} alt={ar ? hero.titleAr : hero.titleEn} decoding="async" fetchPriority="high" />
             ) : (
               <div className="student-hero-art" aria-hidden="true"><div className="student-art-orbit" /><div className="student-art-book"><span /><span /><span /></div><div className="student-art-pencil" /><div className="student-art-plus">+</div><div className="student-art-spark">✦</div></div>
             )}

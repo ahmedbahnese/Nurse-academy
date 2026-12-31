@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 
 export const SITE_NAME = "Nurse Academy";
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://nurseacdemy.vercel.app").replace(/\/+$/, "");
-export const OG_IMAGE_PATH = "/og-image.png";
+// Batch 33: optimized PNG served by app/og-image/route.ts from an embedded
+// base64 module (binary public/og-image.png cannot travel via push-files).
+export const OG_IMAGE_PATH = "/og-image";
 
 export const DEFAULT_DESCRIPTION =
   "اكتشف دورات تعليمية في التمريض من نيرس أكاديمي. تصفح كتالوج الدورات المنشورة ومحتوى المعاينة مع توضيح العينات التجريبية.";

@@ -3,6 +3,7 @@ import { NurseAiHub } from "@/components/nurse-ai-hub";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createSeoMetadata } from "@/lib/seo";
+import { isNurseAiEnabled } from "@/lib/nurse-ai";
 
 type PublishedCourse = { id: string; title_ar: string; title_en: string; slug: string; category_ar: string; category_en: string };
 
@@ -26,5 +27,5 @@ export default async function NurseAiPage() {
     .eq("status", "published")
     .order("created_at", { ascending: false })
     .limit(30);
-  return <NurseAiHub locale={user.preferredLanguage} courses={(data ?? []) as PublishedCourse[]} loadError={Boolean(error)} />;
+  return <NurseAiHub locale={user.preferredLanguage} courses={(data ?? []) as PublishedCourse[]} loadError={Boolean(error)} aiEnabled={isNurseAiEnabled()} />;
 }

@@ -142,3 +142,23 @@
     flex: 1;
   }
 }
+
+/* Batch 33 direct-upload progress (mirrors multi-file-resource-upload). */
+.progressTrack {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--teal);
+  transition: width 160ms ease;
+}
+
+.errorText {
+  color: #b3261e;
+  font-weight: 700;
+}

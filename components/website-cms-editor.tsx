@@ -192,12 +192,17 @@ export function WebsiteCmsEditor({
       setPreviewKey((key) => key + 1);
     });
 
+  // Batch 33 one-click publish: the server saves the current draft and
+  // publishes that exact content, so unsaved edits are never a dead end.
   const publish = () => {
-    if (unsaved) {
-      setMessage("احفظ المسودة أولًا ثم انشر.");
-      return;
-    }
-    run(publishSettingsAction, "تم النشر فورًا. الزوار يرون التعديلات الآن (الصفحات المخزنة خلال دقيقة).");
+    run(
+      () => publishSettingsAction(draftJson),
+      "تم النشر فورًا. الزوار يرون التعديلات الآن (الصفحات المخزنة خلال دقيقة).",
+      () => {
+        setSavedJson(draftJson);
+        setPreviewKey((key) => key + 1);
+      }
+    );
   };
 
   const discard = () => {
