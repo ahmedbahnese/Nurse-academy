@@ -24,6 +24,7 @@ export function ResourceGallery({ items, ar }: { items: GalleryResource[]; ar: b
   const viewable = useMemo(() => items.filter((item) => item.href && item.kind !== "link"), [items]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [zoomed, setZoomed] = useState(false);
+  const [loadedId, setLoadedId] = useState<string | null>(null);
   const openIndex = openId ? viewable.findIndex((item) => item.id === openId) : -1;
   const current = openIndex >= 0 ? viewable[openIndex] : null;
 
@@ -41,6 +42,16 @@ export function ResourceGallery({ items, ar }: { items: GalleryResource[]; ar: b
     [openIndex, viewable]
   );
 
+  // Batch 34: warm first checklist page on lesson open + next page while viewing
+  useEffect(() => {
+    const first = viewable.find((i) => i.kind === "image");
+    if (first?.href) { const img = new Image(); img.src = first.href; }
+  }, [viewable]);
+  useEffect(() => {
+    if (openIndex < 0) return;
+    const next = viewable[(openIndex + 1) % viewable.length];
+    if (next?.kind === "image" && next.href) { const img = new Image(); img.src = next.href; }
+  }, [openIndex, viewable]);
   useEffect(() => {
     if (!current) return;
     const onKey = (event: KeyboardEvent) => {
@@ -97,15 +108,20 @@ export function ResourceGallery({ items, ar }: { items: GalleryResource[]; ar: b
               {current.kind === "image" ? (
                 // Signed, short-lived storage URL — next/image cannot
                 // optimize it, and the plain img keeps the exact file.
-                // eslint-disable-next-line @next/next/no-img-element
+                <>
+                {loadedId !== current.id && <div className="media-loading" role="status">{ar ? "جارٍ تحميل الصورة…" : "Loading image…"}</div>}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={current.href!}
+                  decoding="async"
+                  fetchPriority="high"
+                  onLoad={() => setLoadedId(current.id)}
                   alt={current.title_en || current.title_ar}
                   draggable={false}
                   onContextMenu={(event) => event.preventDefault()}
                   onClick={() => setZoomed((value) => !value)}
                   title={ar ? "اضغط للتكبير / التصغير" : "Click to zoom"}
-                />
+                /></>
               ) : (
                 <iframe src={current.href!} title={current.title_en || current.title_ar} />
               )}

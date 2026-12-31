@@ -55,6 +55,7 @@ export function LessonVideo({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const lastSaveRef = useRef(0);
   const [resumedAt, setResumedAt] = useState<number | null>(null);
+  const [buffering, setBuffering] = useState(false);
   // Batch 24: ✓ when the video is done (ended or >=90% actually
   // watched). Persisted on this device; navigator + status chips
   // update live via the na-video-done event.
@@ -195,7 +196,8 @@ export function LessonVideo({
 
   return (
     <div className="lesson-video-wrap">
-      <video ref={videoRef} src={src} controls playsInline preload={preload} controlsList="nodownload noremoteplayback" disablePictureInPicture onContextMenu={(event) => event.preventDefault()} />
+      <video ref={videoRef} src={src} controls playsInline preload={preload} onWaiting={() => setBuffering(true)} onCanPlay={() => setBuffering(false)} onPlaying={() => setBuffering(false)} controlsList="nodownload noremoteplayback" disablePictureInPicture onContextMenu={(event) => event.preventDefault()} />
+      {buffering && <div className="media-loading media-loading-video" role="status">{ar ? "جارٍ تحميل الفيديو…" : "Loading video…"}</div>}
       {/* Batch 25: no ✓ overlay on the video surface (Ahmed: «علامة
           الصح بقت ع الفيديو») — the lesson status chips above the
           player and the navigator rows carry the ✓. */}

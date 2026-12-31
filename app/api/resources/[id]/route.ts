@@ -57,9 +57,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   // breaking playback.
   const signedPromise: Promise<{ signedUrl: string | null }> = isB2MediaEnabled()
     ? Promise.resolve()
-        .then(() => ({ signedUrl: presignGetUrl(resource.storage_path, 300) }))
-        .catch(() => supabase.storage.from("course-resources").createSignedUrl(resource.storage_path, 300).then(({ data }) => ({ signedUrl: data?.signedUrl ?? null })))
-    : supabase.storage.from("course-resources").createSignedUrl(resource.storage_path, 300).then(({ data }) => ({ signedUrl: data?.signedUrl ?? null }));
+        .then(() => ({ signedUrl: presignGetUrl(resource.storage_path, 3600) }))
+        .catch(() => supabase.storage.from("course-resources").createSignedUrl(resource.storage_path, 3600).then(({ data }) => ({ signedUrl: data?.signedUrl ?? null })))
+    : supabase.storage.from("course-resources").createSignedUrl(resource.storage_path, 3600).then(({ data }) => ({ signedUrl: data?.signedUrl ?? null }));
   const [studentId, { data: lesson }, signed] = await Promise.all([
     studentIdPromise,
     supabase.from("course_lessons").select("id,section_id,status").eq("id", resource.lesson_id).eq("status", "published").maybeSingle(),
@@ -80,8 +80,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   if (!signed.signedUrl) return new NextResponse("Resource unavailable", { status: 404 });
 
   const response = NextResponse.redirect(signed.signedUrl, 302);
-  // Let the browser reuse this redirect (signed URL lives 300s) instead
+  // Let the browser reuse this redirect (signed URL lives 3600s; Batch 34: repeat views reuse redirect+media cache) instead
   // of re-running the authorization chain for every range/media load.
-  response.headers.set("Cache-Control", "private, max-age=240");
+  response.headers.set("Cache-Control", "private, max-age=3300, stale-while-revalidate=240");
   return response;
 }
