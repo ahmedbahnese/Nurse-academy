@@ -41,11 +41,19 @@ export function LessonVideo({
   src,
   storageKey,
   ar,
-  preloadMode
+  preloadMode,
+  primary,
+  poster
 }: {
   src: string;
   storageKey: string;
   ar: boolean;
+  /** Batch 35: first video on the lesson — preload="auto" on fast
+   *  links (see lib/video-preload) so playback starts instantly. */
+  primary?: boolean;
+  /** Instant still shown before the first frame (first checklist
+   *  image of the lesson, already cached by the gallery preload). */
+  poster?: string;
   /** "none" for secondary/resource videos (Batch 26): only the main
    *  lesson video may preload metadata; a lesson with several video
    *  resources otherwise fired every authorization chain + metadata
@@ -67,7 +75,7 @@ export function LessonVideo({
   // hydration, before any meaningful download.
   const connectionPreload = useSyncExternalStore(
     () => () => {},
-    () => preferredVideoPreload((navigator as Navigator & { connection?: ConnectionLike }).connection),
+    () => preferredVideoPreload((navigator as Navigator & { connection?: ConnectionLike }).connection, primary),
     () => "metadata" as const
   );
   const preload = preloadMode === "none" ? "none" : connectionPreload;
@@ -196,7 +204,7 @@ export function LessonVideo({
 
   return (
     <div className="lesson-video-wrap">
-      <video ref={videoRef} src={src} controls playsInline preload={preload} onWaiting={() => setBuffering(true)} onCanPlay={() => setBuffering(false)} onPlaying={() => setBuffering(false)} controlsList="nodownload noremoteplayback" disablePictureInPicture onContextMenu={(event) => event.preventDefault()} />
+      <video ref={videoRef} src={src} poster={poster} controls playsInline preload={preload} onWaiting={() => setBuffering(true)} onCanPlay={() => setBuffering(false)} onPlaying={() => setBuffering(false)} controlsList="nodownload noremoteplayback" disablePictureInPicture onContextMenu={(event) => event.preventDefault()} />
       {buffering && <div className="media-loading media-loading-video" role="status">{ar ? "جارٍ تحميل الفيديو…" : "Loading video…"}</div>}
       {/* Batch 25: no ✓ overlay on the video surface (Ahmed: «علامة
           الصح بقت ع الفيديو») — the lesson status chips above the

@@ -2,11 +2,15 @@ import { describe, expect, it } from "vitest";
 import { embedAutoplayUrl, preferredVideoPreload } from "../lib/video-preload";
 
 describe("preferredVideoPreload (audit H3)", () => {
-  it("defaults to metadata, never auto", () => {
+  it("defaults to metadata; auto only for primary on 4g (Batch 35)", () => {
     expect(preferredVideoPreload(undefined)).toBe("metadata");
     expect(preferredVideoPreload(null)).toBe("metadata");
     expect(preferredVideoPreload({})).toBe("metadata");
     expect(preferredVideoPreload({ effectiveType: "4g" })).toBe("metadata");
+    expect(preferredVideoPreload({ effectiveType: "4g" }, true)).toBe("auto");
+    // Unknown link (iOS Safari) never guesses fast, even primary.
+    expect(preferredVideoPreload(undefined, true)).toBe("metadata");
+    expect(preferredVideoPreload({}, true)).toBe("metadata");
   });
 
   it("downloads nothing until play on data-saver, 2g or 3g (Batch 26)", () => {
@@ -15,6 +19,8 @@ describe("preferredVideoPreload (audit H3)", () => {
     expect(preferredVideoPreload({ saveData: true, effectiveType: "4g" })).toBe("none");
     expect(preferredVideoPreload({ effectiveType: "2g" })).toBe("none");
     expect(preferredVideoPreload({ effectiveType: "slow-2g" })).toBe("none");
+    expect(preferredVideoPreload({ effectiveType: "3g" }, true)).toBe("none");
+    expect(preferredVideoPreload({ saveData: true, effectiveType: "4g" }, true)).toBe("none");
   });
 });
 

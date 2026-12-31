@@ -12,7 +12,10 @@ export type ConnectionLike = { saveData?: boolean; effectiveType?: string } | un
  * and reads as a hang; the native play button loads on tap instead,
  * and the resume seek still applies as metadata arrives.
  */
-export function preferredVideoPreload(connection: ConnectionLike): "metadata" | "none" {
+export function preferredVideoPreload(
+  connection: ConnectionLike,
+  primary = false
+): "auto" | "metadata" | "none" {
   if (!connection) return "metadata";
   if (connection.saveData) return "none";
   if (
@@ -22,6 +25,13 @@ export function preferredVideoPreload(connection: ConnectionLike): "metadata" | 
   ) {
     return "none";
   }
+  // Batch 35: the primary (first) lesson video preloads "auto" on a
+  // fast (4g-class) link so the authorization redirect + first B2
+  // ranges happen while the student reads, not after the tap — cold
+  // starts measured 8.69s vs 0.58s cached. Unknown connection (iOS
+  // Safari has no navigator.connection) stays "metadata": never
+  // guess a fast link and burn data. Secondary videos never auto.
+  if (primary && connection.effectiveType === "4g") return "auto";
   return "metadata";
 }
 
