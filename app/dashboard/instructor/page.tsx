@@ -76,6 +76,9 @@ export default async function InstructorDashboardPage() {
             <p>
               <Link href="/dashboard/instructor/new-course" className="button button-primary">
                 {isEnglish ? "+ Create a new course (draft)" : "+ إنشاء دورة جديدة (مسودة)"}
+              </Link>{" "}
+              <Link href="/dashboard/instructor/ai-builder" className="button">
+                {isEnglish ? "🤖 Teacher AI builder" : "🤖 مساعد المدرس بالذكاء الاصطناعي"}
               </Link>
             </p>
           </div>
