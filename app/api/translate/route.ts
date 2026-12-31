@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
 import { requireCourseManager } from "@/lib/auth";
+import { createRateLimiter } from "@/lib/free-tier";
 import { translateText, detectLanguage, type Language } from "@/lib/translate";
 
 export const dynamic = "force-dynamic";
+
+// Batch 36: free translation providers are quota-limited; burst guard.
+const translateLimiter = createRateLimiter(30, 60 * 1000);
 
 /**
  * POST /api/translate — translate a short text for the lesson editor's
@@ -12,8 +16,9 @@ export const dynamic = "force-dynamic";
  * editor then tells the creator to type the other language manually.
  */
 export async function POST(request: Request) {
+  let manager;
   try {
-    await requireCourseManager();
+    manager = await requireCourseManager();
   } catch {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
@@ -22,6 +27,9 @@ export async function POST(request: Request) {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: "invalid_json" }, { status: 400 });
+  }
+  if (translateLimiter.limited(manager.id)) {
+    return NextResponse.json({ error: "rate_limit" }, { status: 429 });
   }
   const row = body as Record<string, unknown>;
   const text = typeof row.text === "string" ? row.text.trim() : "";

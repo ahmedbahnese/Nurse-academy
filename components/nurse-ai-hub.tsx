@@ -133,6 +133,8 @@ export function NurseAiHub({ locale, courses, loadError, aiEnabled = false }: { 
         const messages: Record<string, [string, string]> = {
           quota: ["وصلت إلى الحد اليومي المجاني لمحادثات Nurse AI. جرّب غدًا.", "You reached today's free Nurse AI limit. Try tomorrow."],
           "not-configured": ["Nurse AI غير مفعّل بعد — لم يُربط مزود.", "Nurse AI is not enabled yet — no provider is connected."],
+          "provider-quota": ["وصلنا إلى حد الاستخدام المجاني اليومي للذكاء الاصطناعي. جرّب غدًا.", "Today's free AI usage limit was reached. Try tomorrow."],
+          "rate-limit": ["رسائل كثيرة بسرعة — انتظر دقيقة ثم أعد المحاولة.", "Too many messages quickly — wait a minute and retry."],
           "provider-failed": ["تعذر الوصول إلى مزود الذكاء الاصطناعي الآن. أعد المحاولة بعد قليل.", "The AI provider could not be reached. Try again shortly."],
           unauthenticated: ["انتهت الجلسة، سجّل الدخول مجددًا.", "Session expired, please sign in again."],
         };

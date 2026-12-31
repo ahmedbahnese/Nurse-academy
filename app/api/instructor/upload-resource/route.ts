@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { getCurrentUser } from "@/lib/auth";
+import { guardUpload } from "@/lib/free-tier-server";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -57,6 +58,8 @@ export async function POST(request: Request) {
   }
 
   const supabase = await createClient();
+  const guard = await guardUpload(supabase, user.id, file.size);
+  if (!guard.ok) return NextResponse.json({ error: guard.error }, { status: guard.status });
   const { data: lesson } = await supabase.from("course_lessons").select("id,section_id").eq("id", lessonId).maybeSingle();
   if (!lesson) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const { data: section } = await supabase.from("course_sections").select("id,course_id").eq("id", lesson.section_id).eq("course_id", courseId).maybeSingle();

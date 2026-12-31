@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { randomUUID } from "node:crypto";
 import { requireRole } from "@/lib/auth";
 import { deleteObject, isB2MediaEnabled } from "@/lib/b2-storage";
+import { guardUpload } from "@/lib/free-tier-server";
 import { createClient } from "@/lib/supabase/server";
 
 const MAX_MEDIA_BYTES = 50 * 1024 * 1024;
@@ -56,6 +57,8 @@ export async function uploadMediaAction(formData: FormData): Promise<never> {
   const safeName = file.name.toLowerCase().replace(/[^a-z0-9._-]+/g, "-").slice(-120) || "file";
   const storagePath = `media/${randomUUID()}-${safeName}`;
   const supabase = await createClient();
+  const guard = await guardUpload(supabase, admin.id, file.size);
+  if (!guard.ok) redirect(`/admin/media?status=${guard.error}`);
   const upload = await supabase.storage.from("course-resources").upload(storagePath, file, { contentType: file.type, upsert: false });
   if (upload.error) redirect("/admin/media?status=media-upload-error");
   const { error } = await supabase.from("media_assets").insert({

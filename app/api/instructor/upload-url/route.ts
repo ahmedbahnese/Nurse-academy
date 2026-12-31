@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { isB2MediaEnabled, presignPutUrl } from "@/lib/b2-storage";
 import { buildResourceStoragePath, lessonBelongsToCourse, validateResourceUploadMeta } from "@/lib/resource-upload";
+import { guardUpload } from "@/lib/free-tier-server";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -47,6 +48,8 @@ export async function POST(request: Request) {
   const { meta } = validated;
 
   const supabase = await createClient();
+  const guard = await guardUpload(supabase, user.id, meta.size);
+  if (!guard.ok) return NextResponse.json({ error: guard.error }, { status: guard.status });
   if (!(await lessonBelongsToCourse(supabase, meta.courseId, meta.lessonId))) {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }

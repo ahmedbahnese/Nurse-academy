@@ -42,6 +42,10 @@ const noticeCopy: Record<string, { ar: string; en: string }> = {
   "media-not-found": { ar: "الملف غير موجود.", en: "File not found." },
   "invalid-media": { ar: "بيانات الملف غير صالحة.", en: "Invalid file data." },
   forbidden: { ar: "غير مصرّح برفع الوسائط.", en: "Not allowed to upload media." },
+  "uploads-disabled": { ar: "الرفع موقوف مؤقتًا لحماية الحد المجاني.", en: "Uploads are paused to protect the free tier." },
+  "storage-budget": { ar: "وصل التخزين إلى حد الأمان المجاني — احذف ملفات قديمة أولًا.", en: "Storage reached the free-tier safety budget — delete old files first." },
+  "upload-rate-limit": { ar: "وصلت إلى حد الرفع في الساعة. جرّب لاحقًا.", en: "Hourly upload limit reached. Try later." },
+  "file-too-large": { ar: "الملف أكبر من الحد المسموح.", en: "File is larger than the allowed limit." },
   unauthenticated: { ar: "انتهت الجلسة، سجّل الدخول مجددًا.", en: "Session expired, please sign in again." }
 };
 
@@ -87,7 +91,7 @@ export default function MediaManager({ assets, status = "", ar }: Props) {
     const fail = (code: string) => {
       abortRef.current = null;
       xhrRef.current = null;
-      if (stage !== "put-done" && file.size <= FALLBACK_MAX_BYTES && code !== "forbidden" && code !== "unauthenticated") {
+      if (stage !== "put-done" && file.size <= FALLBACK_MAX_BYTES && code !== "forbidden" && code !== "unauthenticated" && code !== "uploads-disabled" && code !== "storage-budget" && code !== "upload-rate-limit" && code !== "file-too-large") {
         const formData = new FormData();
         formData.append("file", file);
         // Legacy server action; it always redirects with ?status=…

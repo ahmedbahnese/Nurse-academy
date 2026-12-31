@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { isB2MediaEnabled, presignPutUrl } from "@/lib/b2-storage";
 import { buildMediaStoragePath, validateMediaUploadMeta } from "@/lib/media-upload";
+import { guardUpload } from "@/lib/free-tier-server";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -46,6 +47,8 @@ export async function POST(request: Request) {
   if ("error" in validated) return NextResponse.json({ error: validated.error }, { status: 400 });
   const { meta } = validated;
 
+  const guard = await guardUpload(await createClient(), user.id, meta.size);
+  if (!guard.ok) return NextResponse.json({ error: guard.error }, { status: guard.status });
   const storagePath = buildMediaStoragePath(meta);
 
   if (isB2MediaEnabled()) {

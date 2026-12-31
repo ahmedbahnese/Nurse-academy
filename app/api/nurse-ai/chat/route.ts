@@ -9,9 +9,15 @@ import {
   isNurseAiEnabled,
   type NurseAiTurn,
 } from "@/lib/nurse-ai";
+import { createRateLimiter } from "@/lib/free-tier";
+import { globalAiAnswersToday } from "@/lib/free-tier-server";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
+
+// Burst guard: 6 messages/minute/user (in-memory per instance). The
+// hard daily caps below are counted from the database.
+const burstLimiter = createRateLimiter(6, 60 * 1000);
 
 /**
  * POST /api/nurse-ai/chat — Nurse AI learning assistant (Batch 33).
@@ -62,6 +68,9 @@ export async function POST(request: Request) {
   if (!isNurseAiEnabled()) {
     return NextResponse.json({ error: "not-configured" }, { status: 503 });
   }
+  if (burstLimiter.limited(user.id)) {
+    return NextResponse.json({ error: "rate-limit" }, { status: 429 });
+  }
   const config = getNurseAiConfig();
   const supabase = await createClient();
 
@@ -84,10 +93,22 @@ export async function POST(request: Request) {
     }
   }
 
+  // Global daily cap across all users (Batch 36): counted exactly when
+  // the service key is configured; when it is not, the per-user cap +
+  // provider 429 handling still bound spend, and the admin card labels
+  // the global number as unavailable rather than guessing.
+  const globalToday = await globalAiAnswersToday(cairoDayStartIso());
+  if (globalToday !== null && globalToday >= config.globalDailyLimit) {
+    return NextResponse.json({ error: "quota" }, { status: 429 });
+  }
+
   let answer;
   try {
     answer = await askNurseAi(history, message);
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.name === "NurseAiQuotaError") {
+      return NextResponse.json({ error: "provider-quota" }, { status: 429 });
+    }
     return NextResponse.json({ error: "provider-failed" }, { status: 502 });
   }
 

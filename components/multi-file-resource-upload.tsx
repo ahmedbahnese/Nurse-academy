@@ -44,6 +44,10 @@ function errorMessage(code: string, isEnglish: boolean) {
     forbidden: ["غير مصرّح بهذه الدورة.", "Not allowed for this course."],
     invalid: ["طلب رفع غير صالح.", "Invalid upload request."],
     unauthenticated: ["انتهت الجلسة، سجّل الدخول مجددًا.", "Session expired, please sign in again."],
+    "uploads-disabled": ["الرفع موقوف مؤقتًا لحماية الحد المجاني.", "Uploads are paused to protect the free tier."],
+    "storage-budget": ["وصل التخزين إلى حد الأمان المجاني — احذف ملفات قديمة أو راجع الإدارة.", "Storage reached the free-tier safety budget — delete old files or contact admin."],
+    "upload-rate-limit": ["وصلت إلى حد الرفع في الساعة. جرّب لاحقًا.", "Hourly upload limit reached. Try later."],
+    "file-too-large": ["الملف أكبر من الحد المسموح.", "File is larger than the allowed limit."],
     "network-error": ["تعذر الاتصال بالخادم.", "Could not reach the server."],
   };
   const entry = messages[code] ?? (isEnglish ? ["Upload failed.", "Upload failed."] : ["فشل الرفع.", "Upload failed."]);
@@ -111,7 +115,7 @@ export default function MultiFileResourceUpload({ courseId, lessonId, isEnglish 
     const fail = (code: string) => {
       abortRef.current.delete(item.key);
       xhrRef.current.delete(item.key);
-      if (stage !== "put-done" && file.size <= FALLBACK_MAX_BYTES && code !== "forbidden" && code !== "unauthenticated") {
+      if (stage !== "put-done" && file.size <= FALLBACK_MAX_BYTES && code !== "forbidden" && code !== "unauthenticated" && code !== "uploads-disabled" && code !== "storage-budget" && code !== "upload-rate-limit" && code !== "file-too-large") {
         patchItem(item.key, { progress: 0 });
         startLegacyUpload(item, file);
         return;

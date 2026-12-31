@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AdminControlHub } from "@/components/admin-control-hub";
+import { FreeTierUsageCard } from "@/components/free-tier-usage";
+import { isB2MediaEnabled } from "@/lib/b2-storage";
+import { getFreeTierConfig, storageBudgetFor } from "@/lib/free-tier";
+import { estimateStorageBytes, globalAiAnswersToday } from "@/lib/free-tier-server";
+import { cairoDayStartIso } from "@/lib/nurse-ai";
 import { requireRole } from "@/lib/auth";
 import { createPrivateMetadata } from "@/lib/seo";
 import { createClient } from "@/lib/supabase/server";
@@ -50,6 +55,13 @@ export default async function AdminControlPage() {
     enabledModules
   };
 
+  const freeTierConfig = getFreeTierConfig();
+  const b2Enabled = isB2MediaEnabled();
+  const [storageEstimate, aiToday] = await Promise.all([
+    estimateStorageBytes(supabase),
+    globalAiAnswersToday(cairoDayStartIso()),
+  ]);
+
   return (
     <main className="b26-page" dir={ar ? "rtl" : "ltr"}>
       <div className="b26-shell b26-shell-wide">
@@ -68,6 +80,15 @@ export default async function AdminControlPage() {
           </Link>
         </div>
         <AdminControlHub counts={counts} />
+        <FreeTierUsageCard
+          ar={ar}
+          config={freeTierConfig}
+          b2Enabled={b2Enabled}
+          storage={storageEstimate}
+          storageBudgetBytes={storageBudgetFor(b2Enabled, freeTierConfig)}
+          users={users}
+          aiToday={aiToday}
+        />
       </div>
     </main>
   );

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getStudentId } from "@/lib/auth";
 import { isB2MediaEnabled, presignGetUrl } from "@/lib/b2-storage";
+import { getFreeTierConfig } from "@/lib/free-tier";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -34,6 +35,10 @@ export const dynamic = "force-dynamic";
  * the URL is only returned after every gate below passes.
  */
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const freeTier = getFreeTierConfig();
+  // Emergency egress brake (Batch 36): stops NEW signed URLs only.
+  if (freeTier.mediaDeliveryDisabled) return new NextResponse("Media paused", { status: 503 });
+  const ttl = freeTier.signedUrlTtlSeconds;
   const { id } = await params;
   const supabase = await createClient();
   // Started, not awaited: claims run in wave 1 next to the resource
@@ -57,9 +62,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   // breaking playback.
   const signedPromise: Promise<{ signedUrl: string | null }> = isB2MediaEnabled()
     ? Promise.resolve()
-        .then(() => ({ signedUrl: presignGetUrl(resource.storage_path, 3600) }))
-        .catch(() => supabase.storage.from("course-resources").createSignedUrl(resource.storage_path, 3600).then(({ data }) => ({ signedUrl: data?.signedUrl ?? null })))
-    : supabase.storage.from("course-resources").createSignedUrl(resource.storage_path, 3600).then(({ data }) => ({ signedUrl: data?.signedUrl ?? null }));
+        .then(() => ({ signedUrl: presignGetUrl(resource.storage_path, ttl) }))
+        .catch(() => supabase.storage.from("course-resources").createSignedUrl(resource.storage_path, ttl).then(({ data }) => ({ signedUrl: data?.signedUrl ?? null })))
+    : supabase.storage.from("course-resources").createSignedUrl(resource.storage_path, ttl).then(({ data }) => ({ signedUrl: data?.signedUrl ?? null }));
   const [studentId, { data: lesson }, signed] = await Promise.all([
     studentIdPromise,
     supabase.from("course_lessons").select("id,section_id,status").eq("id", resource.lesson_id).eq("status", "published").maybeSingle(),
@@ -82,6 +87,6 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const response = NextResponse.redirect(signed.signedUrl, 302);
   // Let the browser reuse this redirect (signed URL lives 3600s; Batch 34: repeat views reuse redirect+media cache) instead
   // of re-running the authorization chain for every range/media load.
-  response.headers.set("Cache-Control", "private, max-age=3300, stale-while-revalidate=240");
+  response.headers.set("Cache-Control", `private, max-age=${Math.max(60, ttl - 300)}, stale-while-revalidate=240`);
   return response;
 }

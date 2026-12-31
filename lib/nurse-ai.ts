@@ -20,6 +20,8 @@
  *   GROQ_MODEL            optional, default openai/gpt-oss-120b
  *   GROQ_FALLBACK_MODEL   optional, default qwen/qwen3.8-27b
  *   NURSE_AI_DAILY_LIMIT  optional per-user daily answers, default 20
+ *   NURSE_AI_GLOBAL_DAILY_LIMIT optional all-users daily cap, default 200
+ *   FREE_TIER_AI_DISABLED=1 kill switch (Batch 36 free-tier guardrails)
  */
 
 type Env = Record<string, string | undefined>;
@@ -31,6 +33,8 @@ export type NurseAiConfig = {
   groqModel: string;
   groqFallbackModel: string;
   dailyLimit: number;
+  globalDailyLimit: number;
+  disabled: boolean;
 };
 
 function clean(value: string | undefined): string {
@@ -39,6 +43,8 @@ function clean(value: string | undefined): string {
 
 export function getNurseAiConfig(env: Env = process.env): NurseAiConfig {
   const limit = Number(clean(env.NURSE_AI_DAILY_LIMIT));
+  const globalLimit = Number(clean(env.NURSE_AI_GLOBAL_DAILY_LIMIT));
+  const disabledFlag = clean(env.FREE_TIER_AI_DISABLED || env.NURSE_AI_DISABLED).toLowerCase();
   return {
     geminiKey: clean(env.GEMINI_API_KEY),
     geminiModel: clean(env.GEMINI_MODEL) || "gemini-3.6-flash",
@@ -46,13 +52,24 @@ export function getNurseAiConfig(env: Env = process.env): NurseAiConfig {
     groqModel: clean(env.GROQ_MODEL) || "openai/gpt-oss-120b",
     groqFallbackModel: clean(env.GROQ_FALLBACK_MODEL) || "qwen/qwen3.8-27b",
     dailyLimit: Number.isInteger(limit) && limit > 0 && limit <= 500 ? limit : 20,
+    globalDailyLimit: Number.isInteger(globalLimit) && globalLimit > 0 && globalLimit <= 5000 ? globalLimit : 200,
+    disabled: ["1", "true", "yes", "on"].includes(disabledFlag),
   };
 }
 
 /** Enabled only when at least one real provider key is configured. */
 export function isNurseAiEnabled(env: Env = process.env): boolean {
   const config = getNurseAiConfig(env);
-  return Boolean(config.geminiKey || config.groqKey);
+  return !config.disabled && Boolean(config.geminiKey || config.groqKey);
+}
+
+/** Provider free quota exhausted (HTTP 429) — distinct so the route can
+ *  answer gracefully instead of a generic failure. */
+export class NurseAiQuotaError extends Error {
+  constructor(provider: string) {
+    super(`${provider} quota`);
+    this.name = "NurseAiQuotaError";
+  }
 }
 
 export const NURSE_AI_SYSTEM_PROMPT = [
@@ -115,6 +132,7 @@ async function callGemini(config: NurseAiConfig, history: NurseAiTurn[], message
       signal: AbortSignal.timeout(30000),
     }
   );
+  if (response.status === 429) throw new NurseAiQuotaError("gemini");
   if (!response.ok) throw new Error(`gemini ${response.status}`);
   const data = (await response.json()) as {
     candidates?: { content?: { parts?: { text?: string }[] } }[];
@@ -140,6 +158,7 @@ async function callGroq(config: NurseAiConfig, model: string, history: NurseAiTu
     }),
     signal: AbortSignal.timeout(30000),
   });
+  if (response.status === 429) throw new NurseAiQuotaError("groq");
   if (!response.ok) throw new Error(`groq ${response.status}`);
   const data = (await response.json()) as { choices?: { message?: { content?: string } }[] };
   const text = (data.choices?.[0]?.message?.content ?? "").trim();
